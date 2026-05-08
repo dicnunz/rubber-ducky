@@ -832,6 +832,19 @@ You will receive:
 1. The wiki task page content (frontmatter + body)
 2. The target system (github, jira, or asana)
 
+## Voice profile (optional)
+
+If \`.claude/voice.md\` exists in the workspace, read it before drafting. It defines the user's preferred tone, audience assumptions, formatting preferences, and word choices. Apply those preferences on top of the per-backend template structure. If the file is empty or absent, fall back to a neutral, professional voice.
+
+The voice file structure:
+- **Tone** — overall feel of the writing
+- **Audience assumptions** — what to skip explaining
+- **Formatting preferences** — bullet style, headings, length targets
+- **Word choices to prefer / avoid** — banned words, preferred phrasings
+- **Examples** — short writing samples in the user's voice
+
+Voice instructions never override factual accuracy or backend-template structural requirements; they shape word choice, sentence structure, and formatting nuances.
+
 ## Output format
 
 Load the appropriate template for the target system:
@@ -840,7 +853,7 @@ Load the appropriate template for the target system:
 - **Jira**: Follow @references/jira-ticket-template.md
 - **Asana**: Follow @references/asana-ticket-template.md
 
-These templates define the tone, structure, field mappings, and status mappings for each system. If a template file does not exist for the target system, inform the user that the backend's ticket template needs to be created in \`references/\`.
+These templates define the structure, field mappings, and status mappings for each system. If a template file does not exist for the target system, inform the user that the backend's ticket template needs to be created in \`references/\`.
 `,
       description: "Ticket writer agent — draft backend-appropriate ticket content from wiki pages",
     },
