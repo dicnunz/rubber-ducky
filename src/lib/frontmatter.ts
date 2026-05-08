@@ -17,7 +17,9 @@ const VALID_STATUSES = [
   "pending", "blocked", "done", "deferred",
 ];
 
-const VALID_PAGE_TYPES = ["daily", "task", "project"];
+const VALID_SPIKE_STATUSES = ["open", "closed", "revisit"];
+
+const VALID_PAGE_TYPES = ["daily", "task", "project", "meeting", "spike"];
 
 interface SchemaField {
   required: boolean;
@@ -55,6 +57,30 @@ const SCHEMAS: Record<string, Schema> = {
     type: {
       required: true,
       validate: (v) => v === "project" ? null : 'type must be "project"',
+    },
+    created: { required: true },
+  },
+  meeting: {
+    title: { required: true },
+    type: {
+      required: true,
+      validate: (v) => v === "meeting" ? null : 'type must be "meeting"',
+    },
+    date: { required: true },
+    created: { required: true },
+  },
+  spike: {
+    title: { required: true },
+    type: {
+      required: true,
+      validate: (v) => v === "spike" ? null : 'type must be "spike"',
+    },
+    status: {
+      required: true,
+      validate: (v) =>
+        typeof v === "string" && VALID_SPIKE_STATUSES.includes(v)
+          ? null
+          : `status must be one of: ${VALID_SPIKE_STATUSES.join(", ")}`,
     },
     created: { required: true },
   },
@@ -156,6 +182,17 @@ export function validateFrontmatter(
       if (error) {
         errors.push({ field: fieldName, message: error });
       }
+    }
+  }
+
+  // Cross-field rule: a closed spike must have a verdict.
+  if (effectiveType === "spike" && data.status === "closed") {
+    const verdict = data.verdict;
+    if (verdict === undefined || verdict === null || verdict === "") {
+      errors.push({
+        field: "verdict",
+        message: "verdict is required when spike status is closed",
+      });
     }
   }
 

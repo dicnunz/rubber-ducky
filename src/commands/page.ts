@@ -87,6 +87,89 @@ export function registerPageCommand(program: Command): void {
         handleError(error, jsonMode);
       }
     });
+
+  // page create meeting <title> [--date] [--start] [--end] [--attendees] [--project]
+  create
+    .command("meeting")
+    .description("Create a meeting page")
+    .argument("<title>", "Meeting title")
+    .option("--date <date>", "Meeting date in YYYY-MM-DD (defaults to today)")
+    .option("--start <time>", "Start time HH:MM")
+    .option("--end <time>", "End time HH:MM")
+    .option("--attendees <names>", "Comma-separated attendee names")
+    .option("--project <slug>", "Project slug to associate this meeting with")
+    .action(
+      async (
+        title: string,
+        opts: {
+          date?: string;
+          start?: string;
+          end?: string;
+          attendees?: string;
+          project?: string;
+        },
+        cmd: Command
+      ) => {
+        const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+        const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+        const workspaceRoot = findWorkspaceRoot();
+        if (!workspaceRoot) {
+          return handleNoWorkspace(jsonMode);
+        }
+
+        try {
+          const attendees = opts.attendees
+            ? opts.attendees.split(",").map((s) => s.trim()).filter(Boolean)
+            : undefined;
+          const result = createPage(workspaceRoot, "meeting", {
+            title,
+            date: opts.date,
+            start: opts.start,
+            end: opts.end,
+            attendees,
+            project: opts.project,
+          });
+          outputResult(result, jsonMode);
+        } catch (error) {
+          handleError(error, jsonMode);
+        }
+      }
+    );
+
+  // page create spike <title> [--project] [--vendor]
+  create
+    .command("spike")
+    .description("Create a spike (investigation) page")
+    .argument("<title>", "Spike title")
+    .option("--project <slug>", "Project slug to associate this spike with")
+    .option("--vendor <name>", "Vendor or system being investigated")
+    .action(
+      async (
+        title: string,
+        opts: { project?: string; vendor?: string },
+        cmd: Command
+      ) => {
+        const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+        const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+        const workspaceRoot = findWorkspaceRoot();
+        if (!workspaceRoot) {
+          return handleNoWorkspace(jsonMode);
+        }
+
+        try {
+          const result = createPage(workspaceRoot, "spike", {
+            title,
+            project: opts.project,
+            vendor: opts.vendor,
+          });
+          outputResult(result, jsonMode);
+        } catch (error) {
+          handleError(error, jsonMode);
+        }
+      }
+    );
 }
 
 function handleNoWorkspace(jsonMode: boolean): void {

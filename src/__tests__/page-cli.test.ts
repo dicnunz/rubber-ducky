@@ -276,4 +276,127 @@ describe("page CLI", () => {
       expect(content).toContain("## Notes");
     });
   });
+
+  describe("page create meeting", () => {
+    it("creates a meeting page with date-prefixed filename", () => {
+      const output = runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "meeting",
+          "Q2 kickoff",
+          "--date",
+          "2026-05-08",
+          "--start",
+          "09:00",
+          "--end",
+          "10:00",
+          "--attendees",
+          "Brandt, Kelly",
+          "--project",
+          "horizon-meyer",
+        ],
+        tmpDir
+      );
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(result.pageType).toBe("meeting");
+      expect(result.relativePath).toBe(
+        "wiki/meetings/2026-05-08-q2-kickoff.md"
+      );
+    });
+
+    it("meeting page has expected frontmatter", () => {
+      runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "meeting",
+          "Q2 kickoff",
+          "--date",
+          "2026-05-08",
+          "--start",
+          "09:00",
+          "--end",
+          "10:00",
+          "--attendees",
+          "Brandt, Kelly",
+          "--project",
+          "horizon-meyer",
+        ],
+        tmpDir
+      );
+
+      const content = fs.readFileSync(
+        path.join(tmpDir, "wiki", "meetings", "2026-05-08-q2-kickoff.md"),
+        "utf-8"
+      );
+      const match = content.match(/^---\n([\s\S]*?)\n---/);
+      const fm = parseYaml(match![1]);
+
+      expect(fm.type).toBe("meeting");
+      expect(fm.date).toBe("2026-05-08");
+      expect(fm.start).toBe("09:00");
+      expect(fm.end).toBe("10:00");
+      expect(fm.attendees).toEqual(["Brandt", "Kelly"]);
+      expect(fm.project).toBe("horizon-meyer");
+    });
+  });
+
+  describe("page create spike", () => {
+    it("creates a spike page", () => {
+      const output = runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "spike",
+          "Evaluate Klaviyo",
+          "--project",
+          "app-audit",
+          "--vendor",
+          "Klaviyo",
+        ],
+        tmpDir
+      );
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(result.pageType).toBe("spike");
+      expect(result.relativePath).toBe("wiki/spikes/evaluate-klaviyo.md");
+    });
+
+    it("spike page has expected frontmatter", () => {
+      runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "spike",
+          "Evaluate Klaviyo",
+          "--project",
+          "app-audit",
+          "--vendor",
+          "Klaviyo",
+        ],
+        tmpDir
+      );
+
+      const content = fs.readFileSync(
+        path.join(tmpDir, "wiki", "spikes", "evaluate-klaviyo.md"),
+        "utf-8"
+      );
+      const match = content.match(/^---\n([\s\S]*?)\n---/);
+      const fm = parseYaml(match![1]);
+
+      expect(fm.type).toBe("spike");
+      expect(fm.status).toBe("open");
+      expect(fm.verdict).toBeNull();
+      expect(fm.vendor).toBe("Klaviyo");
+      expect(fm.project).toBe("app-audit");
+    });
+  });
 });

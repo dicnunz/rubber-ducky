@@ -8,6 +8,8 @@ import {
   generateDailyPage,
   generateTaskPage,
   generateProjectPage,
+  generateMeetingPage,
+  generateSpikePage,
   createPage,
 } from "../lib/page.js";
 import { parseFrontmatter, validateFrontmatter } from "../lib/frontmatter.js";
@@ -245,6 +247,132 @@ describe("generateProjectPage", () => {
     expect(parsed!.body).toContain("## Description");
     expect(parsed!.body).toContain("## Tasks");
     expect(parsed!.body).toContain("## Notes");
+  });
+});
+
+describe("generateMeetingPage", () => {
+  it("generates a meeting page with date-prefixed slugified filename", () => {
+    const result = generateMeetingPage("Q2 kickoff", { date: "2026-05-08" });
+
+    expect(result.filename).toBe("2026-05-08-q2-kickoff.md");
+    expect(result.directory).toBe("wiki/meetings");
+  });
+
+  it("has all expected meeting frontmatter fields", () => {
+    const result = generateMeetingPage("Q2 kickoff", {
+      date: "2026-05-08",
+      start: "09:00",
+      end: "10:00",
+      attendees: ["Brandt", "Kelly"],
+      project: "horizon-meyer",
+    });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.title).toBe("Q2 kickoff");
+    expect(parsed!.data.type).toBe("meeting");
+    expect(parsed!.data.date).toBe("2026-05-08");
+    expect(parsed!.data.start).toBe("09:00");
+    expect(parsed!.data.end).toBe("10:00");
+    expect(parsed!.data.attendees).toEqual(["Brandt", "Kelly"]);
+    expect(parsed!.data.project).toBe("horizon-meyer");
+  });
+
+  it("passes frontmatter validation for meeting type", () => {
+    const result = generateMeetingPage("Q2 kickoff", { date: "2026-05-08" });
+    const parsed = parseFrontmatter(result.content);
+    const errors = validateFrontmatter(parsed!.data, "meeting");
+
+    expect(errors).toEqual([]);
+  });
+
+  it("includes meeting body sections", () => {
+    const result = generateMeetingPage("Q2 kickoff", { date: "2026-05-08" });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.body).toContain("## Agenda");
+    expect(parsed!.body).toContain("## Notes");
+    expect(parsed!.body).toContain("## Decisions");
+    expect(parsed!.body).toContain("## Action items");
+  });
+
+  it("defaults attendees to empty array", () => {
+    const result = generateMeetingPage("Standup", { date: "2026-05-08" });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.attendees).toEqual([]);
+  });
+});
+
+describe("generateSpikePage", () => {
+  it("generates a spike page with slugified filename", () => {
+    const result = generateSpikePage("Evaluate Klaviyo");
+
+    expect(result.filename).toBe("evaluate-klaviyo.md");
+    expect(result.directory).toBe("wiki/spikes");
+  });
+
+  it("has all expected spike frontmatter fields", () => {
+    const result = generateSpikePage("Evaluate Klaviyo", {
+      project: "app-audit",
+      vendor: "Klaviyo",
+    });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.title).toBe("Evaluate Klaviyo");
+    expect(parsed!.data.type).toBe("spike");
+    expect(parsed!.data.status).toBe("open");
+    expect(parsed!.data.verdict).toBeNull();
+    expect(parsed!.data.vendor).toBe("Klaviyo");
+    expect(parsed!.data.project).toBe("app-audit");
+  });
+
+  it("passes frontmatter validation when status is open", () => {
+    const result = generateSpikePage("Evaluate Klaviyo");
+    const parsed = parseFrontmatter(result.content);
+    const errors = validateFrontmatter(parsed!.data, "spike");
+
+    expect(errors).toEqual([]);
+  });
+
+  it("rejects closed spike with no verdict", () => {
+    const result = generateSpikePage("Evaluate Klaviyo");
+    const parsed = parseFrontmatter(result.content);
+    const data = { ...parsed!.data, status: "closed" };
+    const errors = validateFrontmatter(data, "spike");
+
+    expect(errors.some((e) => e.field === "verdict")).toBe(true);
+  });
+
+  it("accepts closed spike with verdict", () => {
+    const result = generateSpikePage("Evaluate Klaviyo");
+    const parsed = parseFrontmatter(result.content);
+    const data = {
+      ...parsed!.data,
+      status: "closed",
+      verdict: "Not worth it; cost-prohibitive at our scale",
+    };
+    const errors = validateFrontmatter(data, "spike");
+
+    expect(errors).toEqual([]);
+  });
+
+  it("rejects invalid spike status", () => {
+    const result = generateSpikePage("Evaluate Klaviyo");
+    const parsed = parseFrontmatter(result.content);
+    const data = { ...parsed!.data, status: "in-progress" };
+    const errors = validateFrontmatter(data, "spike");
+
+    expect(errors.some((e) => e.field === "status")).toBe(true);
+  });
+
+  it("includes spike body sections including Verdict", () => {
+    const result = generateSpikePage("Evaluate Klaviyo");
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.body).toContain("## Question");
+    expect(parsed!.body).toContain("## Approach");
+    expect(parsed!.body).toContain("## Findings");
+    expect(parsed!.body).toContain("## Verdict");
   });
 });
 

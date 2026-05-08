@@ -32,7 +32,14 @@ const IGNORED_DIRS = new Set([".obsidian", ".git", "node_modules", ".claude"]);
 
 // User-facing content dirs that start empty. Git doesn't track empty folders,
 // so scaffolded workspaces drop a `.gitkeep` in each to keep them in the repo.
-export const GITKEEP_DIRS = new Set(["wiki/daily", "wiki/tasks", "wiki/projects", "raw"]);
+export const GITKEEP_DIRS = new Set([
+  "wiki/daily",
+  "wiki/tasks",
+  "wiki/projects",
+  "wiki/meetings",
+  "wiki/spikes",
+  "raw",
+]);
 
 function collectMdFiles(dir: string, baseDir: string): ExistingFile[] {
   const files: ExistingFile[] = [];

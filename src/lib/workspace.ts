@@ -47,6 +47,8 @@ const DIRS = [
   "wiki/daily",
   "wiki/tasks",
   "wiki/projects",
+  "wiki/meetings",
+  "wiki/spikes",
   "raw",
   "references",
   ".obsidian",

@@ -21,6 +21,10 @@ export interface CreatePageOptions {
   source?: string;
   ref?: string;
   project?: string;
+  start?: string;
+  end?: string;
+  attendees?: string[];
+  vendor?: string;
 }
 
 /**
@@ -134,6 +138,98 @@ export function generateTaskPage(
 }
 
 /**
+ * Generate a meeting page with correct frontmatter and body sections.
+ */
+export function generateMeetingPage(
+  title: string,
+  opts?: {
+    date?: string;
+    start?: string;
+    end?: string;
+    attendees?: string[];
+    project?: string;
+  }
+): PageGeneratorResult {
+  const meetingDate = opts?.date ?? new Date().toISOString().split("T")[0];
+  const now = new Date().toISOString();
+
+  const frontmatter = {
+    title,
+    type: "meeting",
+    date: meetingDate,
+    start: opts?.start ?? null,
+    end: opts?.end ?? null,
+    attendees: opts?.attendees ?? [],
+    project: opts?.project ?? null,
+    related: [],
+    tags: [],
+    created: now,
+    updated: now,
+  };
+
+  const yaml = yamlStringify(frontmatter).trimEnd();
+  const body = `## Agenda
+
+## Notes
+
+## Decisions
+
+## Action items
+
+## Related
+`;
+
+  return {
+    filename: `${meetingDate}-${slugify(title)}.md`,
+    directory: "wiki/meetings",
+    content: `---\n${yaml}\n---\n${body}`,
+  };
+}
+
+/**
+ * Generate a spike (investigation) page with correct frontmatter and body sections.
+ */
+export function generateSpikePage(
+  title: string,
+  opts?: { project?: string; vendor?: string }
+): PageGeneratorResult {
+  const now = new Date().toISOString();
+
+  const frontmatter = {
+    title,
+    type: "spike",
+    status: "open",
+    verdict: null,
+    vendor: opts?.vendor ?? null,
+    project: opts?.project ?? null,
+    related: [],
+    tags: [],
+    created: now,
+    updated: now,
+  };
+
+  const yaml = yamlStringify(frontmatter).trimEnd();
+  const body = `## Question
+
+## Approach
+
+## Findings
+
+## Verdict
+
+<!-- One-line summary that future-self reads first. Required when status: closed. -->
+
+## Related
+`;
+
+  return {
+    filename: `${slugify(title)}.md`,
+    directory: "wiki/spikes",
+    content: `---\n${yaml}\n---\n${body}`,
+  };
+}
+
+/**
  * Generate a project page with correct frontmatter and body sections.
  */
 export function generateProjectPage(title: string): PageGeneratorResult {
@@ -189,6 +285,23 @@ export function createPage(
     case "project":
       if (!opts?.title) throw new Error("Title is required for project pages");
       generated = generateProjectPage(opts.title);
+      break;
+    case "meeting":
+      if (!opts?.title) throw new Error("Title is required for meeting pages");
+      generated = generateMeetingPage(opts.title, {
+        date: opts.date,
+        start: opts.start,
+        end: opts.end,
+        attendees: opts.attendees,
+        project: opts.project,
+      });
+      break;
+    case "spike":
+      if (!opts?.title) throw new Error("Title is required for spike pages");
+      generated = generateSpikePage(opts.title, {
+        project: opts.project,
+        vendor: opts.vendor,
+      });
       break;
     default:
       throw new Error(`Unknown page type: ${pageType}`);
