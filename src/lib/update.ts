@@ -53,6 +53,14 @@ Run this skill whenever the user greets with "good morning", "morning", "gm", or
 
 ## Behavior
 
+### Step 0 — Session continuity check
+
+Read today's daily page frontmatter (if it exists). If \`morning_brief\` is already set to today's date, the user already ran the morning routine today. Resume rather than re-running:
+
+> You already ran your morning brief today. Want a quick re-orientation, or pick up where you left off?
+
+If \`morning_brief\` is unset/false, continue with the full routine.
+
 ### Step 1 — Ensure today's daily page exists
 
 Run via Bash:
@@ -62,6 +70,19 @@ rubber-ducky page create daily
 \`\`\`
 
 If the page already exists, this is a no-op (the CLI will report it exists). Continue either way.
+
+### Step 1a — Kick off the linter in parallel
+
+Run the **linter** agent in the background while you gather context in Step 2. Its findings (stale tasks, drift, broken links, ASAP hygiene if enabled) become a separate card in the brief, not buried inline:
+
+\`\`\`
+Agent({
+  subagent_type: "linter",
+  prompt: "Run morning linter checks for the wrap-up brief"
+})
+\`\`\`
+
+This is opportunistic — run it if the linter agent is configured; skip silently otherwise.
 
 ### Step 2 — Gather context
 
@@ -75,17 +96,19 @@ Read the following files to build situational awareness:
 
 ### Step 3 — Present the morning brief
 
-Output a prioritized summary in this order:
+Output a prioritized summary as separate cards, in this order:
 
 1. **ASAP items** — handle first, these are urgent
 2. **Deadline items due today** — time-sensitive
 3. **Upcoming deadlines (next 3 days)** — awareness items
 4. **Carried-over items** — unfinished from yesterday
-5. **In-progress tasks** — continue work
-6. **Blocked tasks** — check if unblocked, escalate if still stuck
-7. **To-do tasks** — pick up next if capacity allows
+5. **Quick wins** — tasks tagged \`access\`, \`admin\`, \`provisioning\` or otherwise short-unblocking; surface them so a 5-minute win is visible
+6. **In-progress tasks** — continue work
+7. **Blocked tasks** — check if unblocked, escalate if still stuck
+8. **To-do tasks** — pick up next if capacity allows
+9. **Linter findings** — present the linter agent's output (from Step 1a) as a distinct card so issues are visible without overwhelming the brief
 
-Suggest a focus task for the day based on priority and deadlines.
+Suggest a focus task. **Focus is never empty**: if no obvious candidate emerges, fall back to yesterday's \`active_task\` or the highest-priority item in \`current-status.md\` (if that file exists in the workspace).
 
 ### Step 4 — Set the morning-brief flag
 
@@ -127,6 +150,12 @@ Run this skill whenever the user signals the end of their day — "wrap up", "wr
 
 ## Behavior
 
+### Step 0 — Session continuity check
+
+Read today's daily page frontmatter. If \`wrap_up\` is already set to a timestamp from today, the user has already wrapped up. Confirm: "You wrapped up at <time> — want to amend that or start fresh?"
+
+If \`active_task\` is set on today's page, ask before continuing: "You still have <active task> marked as active — ready to wrap up?" This prevents accidental wrap-up mid-flow.
+
 ### Step 1 — Read today's daily page
 
 Read today's daily page from \`wiki/daily/YYYY-MM-DD.md\`. If no daily page exists, create one first:
@@ -134,6 +163,21 @@ Read today's daily page from \`wiki/daily/YYYY-MM-DD.md\`. If no daily page exis
 \`\`\`
 rubber-ducky page create daily
 \`\`\`
+
+### Step 1a — Run linter in parallel (delegated)
+
+Kick off the **linter** agent in the background while gathering context. Its findings (drift, stale tasks, broken links) will be presented as a separate card later, not buried inline:
+
+\`\`\`
+Agent({
+  subagent_type: "linter",
+  prompt: "Run wrap-up linter checks on this workspace"
+})
+\`\`\`
+
+### Step 1b — Refresh from backends (when configured)
+
+If backends are configured and the user wants accurate end-of-day state, run \`/pull-active\` (or invoke its underlying CLIs) to refresh task status from the backends. This catches any external transitions that happened during the day. Optional — skip if the user is wrapping up offline.
 
 ### Step 2 — Identify tasks touched today
 
@@ -191,6 +235,28 @@ rubber-ducky frontmatter set wiki/daily/YYYY-MM-DD.md wrap_up true
 \`\`\`
 rubber-ducky frontmatter set wiki/daily/YYYY-MM-DD.md active_task null
 \`\`\`
+
+### Step 7a — ASAP sweep (when asap.md exists)
+
+If \`wiki/asap.md\` exists, scan it for items the user might want to close out. For each pending item, ask:
+- "Is this resolved?" → \`rubber-ducky asap resolve <index>\`
+- "Should this become a task?" → \`rubber-ducky page create task "<title>"\`
+- Skip / leave for later
+
+Garbage-collect resolved items in batch at the end (so the file doesn't accumulate cruft).
+
+### Step 7b — Linter findings card
+
+The linter agent from Step 1a has finished. Present its findings as a distinct card in the wrap-up output:
+
+\`\`\`
+─── Linter findings ───
+<count> issue(s):
+- <rule>: <count> — <one-line description>
+...
+\`\`\`
+
+Don't fix the issues automatically. Surface them so the user knows; offer "Want to address any of these now?"
 
 ### Step 8 — Vocabulary check (optional, non-blocking)
 
@@ -430,11 +496,13 @@ If the task already has a backend reference (\`gh_ref\`, \`jira_ref\`, or \`asan
 
 ### Step 2 — Identify target backend
 
-Read \`workspace.md\` frontmatter to get configured backends. If multiple backends are configured, ask the user which one to push to. If only one backend is configured, use it.
+Read \`workspace.md\` frontmatter to get configured backends. If multiple, ask the user which to push to. If only one, use it. If none, stop.
+
+If the workspace has \`repo_labels\` configured AND the task references a particular repo (in body or activity log), pre-fill the appropriate \`repo:<name>\` label. If the repo association isn't obvious, ask: "What repo does this work live in?" so the right label gets attached.
 
 ### Step 3 — Draft ticket content
 
-Use the **ticket-writer** agent to draft backend-appropriate content:
+Use the **ticket-writer** agent. The agent reads \`@references/<backend>-ticket-template.md\` for structure and \`.claude/voice.md\` (if present) for tone:
 
 \`\`\`
 Agent({
@@ -443,38 +511,85 @@ Agent({
 })
 \`\`\`
 
-### Step 4 — Show write-back preview
+### Step 4 — Walk through any NEEDS_INPUT items
 
-**MANDATORY**: Before executing ANY external write, show a structured preview:
+If the draft contains \`NEEDS_INPUT\` placeholders (fields the agent couldn't infer), walk the user through each in plain prose:
+
+> The draft needs a few details before pushing:
+>   1. Priority? (high / med / low)
+>   2. Component or area?
+>
+> Or say "ship it" and I'll push as-is with reasonable defaults.
+
+The "ship it" shortcut accepts whatever defaults the agent picked.
+
+### Step 5 — Show structured preview
+
+Before any external write, show the full ticket as it will be created:
 
 \`\`\`
-Action:  push
-Backend: <backend-name>
-Target:  (new ticket)
-Payload:
-  title: <title>
-  description: <description summary>
-  labels: <tags>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+PUSH PREVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Backend:     <name>
+Target:      (new ticket)
+
+Title:       <title>
+Priority:    <priority>
+Labels:      <tags + repo label>
+Description:
+  <first 200 chars>...
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Confirm? (yes / no / edit)
 \`\`\`
 
-Ask the user to confirm: "Proceed with creating this ticket? (yes/no)"
+**One confirmation covers the full push** — the create call, frontmatter update, and back-link comments. Don't re-ask partway through.
 
-**Do NOT proceed without explicit confirmation.**
+### Step 6 — Execute the push
 
-### Step 5 — Execute push
+After confirmation, use the backend's push capability to create the ticket. Capture the new ref returned by the backend.
 
-Only after confirmation, use the backend's push capability to create the ticket.
+### Step 7 — Update wiki frontmatter
 
-### Step 6 — Update wiki and log
+Update the task page:
+- \`<backend>_ref\` set to the new ticket's identifier
+- \`pushed\` set to the current ISO timestamp
+- If pushing to Jira: also set \`jira_needed: yes\` (overrides any prior value, since pushing implies "yes, Jira was needed")
 
-1. Update the task page frontmatter with the new backend reference (\`gh_ref\`, \`jira_ref\`, or \`asana_ref\`) and set \`pushed\` to the current ISO timestamp. **When pushing to Jira**, also set \`jira_needed: yes\` — this must override any prior value (including \`no\`) regardless of the page's current \`jira_needed\` state
-2. Append an audit entry to \`wiki/log.md\`:
-   \`\`\`
-   rubber-ducky log append "[write-back] push → <backend> (<ref>)"
-   \`\`\`
-3. Run \`rubber-ducky index rebuild\` to update the index
+### Step 8 — Post back-link comments if cross-referenced
+
+If the source task originated in one backend (e.g., an Asana intake) and was just pushed to another (e.g., Jira), post a one-line cross-reference comment:
+- On the source ticket: a comment with the new ticket's URL
+- On the new ticket: a comment with the source ticket's URL
+
+This keeps the audit trail bidirectional. Comments are URL-only — no commentary.
+
+### Step 9 — Audit log + index rebuild
+
+\`\`\`
+rubber-ducky log append "[write-back] push → <backend> (<ref>)"
+rubber-ducky index rebuild
+\`\`\`
+
+### Step 10 — Board placement check
+
+Some backends create new tickets in a default backlog state that doesn't appear on active boards. If you suspect that's happened — the ticket exists but won't be visible to teammates without manual action — surface it as an ASAP item:
+
+\`\`\`
+rubber-ducky asap add "Move <ref> onto the active board"
+\`\`\`
+
+Skip this step for backends where new-ticket creation lands the issue on the active view automatically (most GitHub setups).
+
+## Rules
+
+- One user confirmation covers the full push (create + frontmatter + back-links + audit). Don't fragment.
+- If the backend create call fails, do not update wiki frontmatter — the user should know the push didn't succeed.
+- Back-link comments are one-liners with URL only; no commentary.
 `,
-      description: "Push skill — create external ticket from wiki task page",
+      description: "Push skill — draft, preview, push, back-link, audit",
     },
     {
       relativePath: ".claude/commands/comment.md",
@@ -545,33 +660,43 @@ Change a task's status in both the wiki and the external backend.
 
 Read the task page. Extract current status and backend reference (\`gh_ref\`, \`jira_ref\`, or \`asana_ref\`).
 
-### Step 2 — Validate the transition
+### Step 2 — Validate the target status
 
-Check that the target status is valid: backlog, to-do, in-progress, in-review, pending, blocked, done, deferred.
+Target must be one of: backlog, to-do, in-progress, in-review, pending, blocked, done, deferred. If \`current → target\` is the same, tell the user and stop.
 
-### Step 3 — Show write-back preview
+### Step 3 — Resolve the backend mapping
 
-**MANDATORY**: Before executing ANY external write, show a structured preview:
+Each backend maps these canonical statuses to its native states. Check \`@references/status-mapping.md\` (per-workspace) for the workspace's mapping table. If the file is missing, infer the mapping from the backend's own conventions (Jira workflow names, Asana custom field options, GitHub state + labels) — but flag uncertainty in the preview.
+
+If the target status has no valid transition path from \`current\` in the backend (e.g., a Jira workflow that forbids \`pending → in-progress\` directly), present the available transitions and ask the user to pick one rather than forcing an invalid call.
+
+Some statuses are wiki-only and have no backend equivalent (e.g., \`pending\`, \`deferred\` in many backends). For those, transition the wiki only and note in the preview that the backend is unchanged.
+
+### Step 4 — Show write-back preview
+
+Show a structured preview before any external write:
 
 \`\`\`
-Action:  transition
-Backend: <backend-name>
-Target:  <ref>
-Payload:
-  from: <current-status>
-  to: <target-status>
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+TRANSITION PREVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task:    [[<task title>]]
+Wiki:    <current> → <target>
+Backend: <name> (<ref>) — <native-from> → <native-to>
+         [or: wiki-only; backend unchanged]
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Confirm? (yes / no)
 \`\`\`
 
-Ask the user to confirm: "Transition status? (yes/no)"
+**Nothing is written until the user says yes.**
 
-**Do NOT proceed without explicit confirmation.**
+### Step 5 — Execute the transition
 
-### Step 4 — Execute transition
+After confirmation:
 
-Only after confirmation:
-
-1. If the task has a backend reference AND the backend supports transition:
-   - Use the backend's transition capability
+1. If the task has a backend reference AND the backend supports the transition: use the backend's transition capability with the native status name from Step 3.
 2. Update the wiki task page status via CLI:
    \`\`\`
    rubber-ducky frontmatter set <task-file> status <target-status>
@@ -582,12 +707,18 @@ Only after confirmation:
    rubber-ducky frontmatter set <task-file> closed <now-iso>
    \`\`\`
 
-### Step 5 — Log the transition
+### Step 6 — Log the transition
 
 Append an audit entry to \`wiki/log.md\`:
 \`\`\`
 rubber-ducky log append "[write-back] transition → <backend> (<ref>): <from> → <to>"
 \`\`\`
+
+## Rules
+
+- Backend transition fails → don't update wiki status (the user should know the external state is still old).
+- Backend has no valid path from current to target → present alternatives, don't force an invalid call.
+- Status is wiki-only (no backend mapping) → update wiki, leave backend untouched, note in preview.
 `,
       description: "Transition skill — sync status across wiki and backend",
     },
@@ -754,61 +885,116 @@ Report: "Started: <task title> (status: in-progress)" and, if applicable, "Backe
       relativePath: ".claude/commands/close.md",
       content: `# Close
 
-Close a task: set status to done and sync with external backend.
+Close a task: draft a resolution comment, optionally sync with each linked backend, set wiki to done, and redirect to next active task.
 
 ## Arguments
 
-\`$ARGUMENTS\` — Path to the task page (e.g., \`wiki/tasks/fix-login-bug.md\`)
+\`$ARGUMENTS\` — A task ref or path. Accepts wiki path (\`wiki/tasks/fix-login-bug.md\`), an external ref the task is linked to, or a title fragment.
 
 ## Behavior
 
-### Step 1 — Close the task locally
+### Step 1 — Resolve the target
 
-Run via Bash:
+Find the task page from \`$ARGUMENTS\`. Read its frontmatter to identify:
+- The wiki path
+- All backend refs (\`gh_ref\`, \`jira_ref\`, \`asana_ref\`)
+- Current \`status\`
+- The \`source\` field (the originating backend; treated as the *primary* close target unless the user clearly meant a different one)
+
+If \`status\` is already \`done\`, tell the user and stop.
+
+### Step 2 — Draft a resolution comment
+
+Read the task page — especially the \`## Activity log\`, body description, and any solution-shaped sections — and draft a concise closing comment:
+- 2–4 sentences or short bullets
+- Summarize what was done and how
+- Skip implementation noise; future readers want the *why* and the *outcome*
+
+Show the draft and ask: "Use this comment, edit it, or write your own?" The user can override; **a closing comment is always posted** (at minimum a one-liner) — skipping is not an option.
+
+### Step 3 — Show the close preview
+
+Show a structured preview before any external write:
 
 \`\`\`
-rubber-ducky task close $ARGUMENTS
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+CLOSE PREVIEW
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Task:        [[<task title>]]
+Wiki status: <current> → done
+Wiki closed: <today>
+Primary:     <backend> — transition to done + post comment
+
+Comment:
+> <first 200 chars of comment>...
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Confirm? (yes / no / edit)
 \`\`\`
 
-This sets the task status to done, sets the closed date, updates the daily page, and appends to the wiki log.
+**Nothing is written until the user says yes.**
 
-### Step 2 — Check for backend reference
+### Step 4 — Close the wiki page
 
-Read the task page frontmatter. Check if it has a backend reference (\`gh_ref\`, \`jira_ref\`, or \`asana_ref\`).
-
-If no backend reference exists, the task is local-only — skip to Step 5.
-
-### Step 3 — Show write-back preview
-
-**MANDATORY**: If a backend reference exists, show a structured preview before any external write:
+Run via Bash (this updates wiki status, closed date, daily page, and \`wiki/log.md\` atomically):
 
 \`\`\`
-Action:  transition
-Backend: <backend-name>
-Target:  <ref>
-Payload:
-  from: <current-status>
-  to: done
+rubber-ducky task close <wiki-path>
 \`\`\`
 
-Ask the user to confirm: "Also transition to done in <backend>? (yes/no)"
+### Step 5 — Transition + comment in primary backend
 
-**Do NOT proceed with the backend write without explicit confirmation.**
+Use the appropriate backend's transition capability to set the external status to done. Per-backend specifics (status names, custom field IDs, comment posting) live in @references/backend-setup.md and the backend's own ticket template — check those.
 
-### Step 4 — Transition in backend
+Post the closing comment to the primary backend.
 
-Only after confirmation, use the backend's transition capability to set the external status to done.
+If the primary transition fails before the wiki close, do not update the wiki — the user should know the external system is still open.
 
-Append an audit entry to \`wiki/log.md\`:
+### Step 6 — Offer to close linked backends
+
+If the task has additional backend refs beyond the primary, ask separately for each:
+
 \`\`\`
-rubber-ducky log append "[write-back] transition → <backend> (<ref>): <from> → done"
+This task also has a linked <backend>: <ref>
+Close that too? (yes / no)
 \`\`\`
 
-### Step 5 — Confirm
+On yes:
 
-Report: "Closed: <task title> (status: done)" and, if applicable, "Backend status synced."
+\`\`\`
+Use the same closing comment, or draft a new one? (same / new)
+\`\`\`
+
+- \`same\` → post the same comment, transition to done.
+- \`new\` → draft a fresh comment, show it for approval, then post + transition.
+
+If a linked-backend close fails, warn the user but don't reverse the primary close.
+
+### Step 7 — Redirect to next active task
+
+Look for an obvious next task: other in-progress tasks on today's daily page; \`active_task\` on a current-status file if one exists; an ASAP item. If something obvious comes up, suggest it ("Ready to get back to <task>?"). Otherwise ask what to work on next.
+
+### Step 8 — Confirm
+
+Report:
+
+\`\`\`
+Closed: <task title>
+Wiki:    done
+<Backend>: <ref> transitioned to done, comment posted
+\`\`\`
+
+Plus any additional linked-backend results from Step 6.
+
+## Rules
+
+- Nothing is written externally until the user confirms.
+- A closing comment is always posted (the user can edit it; skipping isn't an option).
+- If the primary backend transition fails before the wiki close, do not update the wiki.
+- \`closed:\` is today's date. If the user wants to backdate, they edit frontmatter directly.
 `,
-      description: "Close skill — finish task with optional backend sync",
+      description: "Close skill — draft resolution comment, sync backends, redirect to next task",
     },
     {
       relativePath: ".claude/agents/ticket-writer.md",
