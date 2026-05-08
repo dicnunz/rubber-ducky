@@ -19,6 +19,8 @@ const VALID_STATUSES = [
 
 const VALID_SPIKE_STATUSES = ["open", "closed", "revisit"];
 
+const VALID_PROJECT_STATUSES = ["backlog", "active", "completed", "archived"];
+
 const VALID_PAGE_TYPES = ["daily", "task", "project", "meeting", "spike"];
 
 interface SchemaField {
@@ -57,6 +59,13 @@ const SCHEMAS: Record<string, Schema> = {
     type: {
       required: true,
       validate: (v) => v === "project" ? null : 'type must be "project"',
+    },
+    status: {
+      required: false,
+      validate: (v) =>
+        typeof v === "string" && VALID_PROJECT_STATUSES.includes(v)
+          ? null
+          : `status must be one of: ${VALID_PROJECT_STATUSES.join(", ")}`,
     },
     created: { required: true },
   },

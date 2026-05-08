@@ -174,6 +174,14 @@ describe("generateTaskPage", () => {
     expect(parsed!.data.project).toBeNull();
   });
 
+  it("includes gh_comment_count field defaulting to null", () => {
+    const result = generateTaskPage("Fix login bug");
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data).toHaveProperty("gh_comment_count");
+    expect(parsed!.data.gh_comment_count).toBeNull();
+  });
+
   it("populates project from options", () => {
     const result = generateTaskPage("Fix login bug", {
       project: "horizon-meyer",
@@ -238,6 +246,26 @@ describe("generateProjectPage", () => {
     const errors = validateFrontmatter(parsed!.data, "project");
 
     expect(errors).toEqual([]);
+  });
+
+  it("rejects invalid project status", () => {
+    const result = generateProjectPage("Q2 Migration");
+    const parsed = parseFrontmatter(result.content);
+    const data = { ...parsed!.data, status: "in-progress" };
+    const errors = validateFrontmatter(data, "project");
+
+    expect(errors.some((e) => e.field === "status")).toBe(true);
+  });
+
+  it("accepts all valid project statuses", () => {
+    const result = generateProjectPage("Q2 Migration");
+    const parsed = parseFrontmatter(result.content);
+
+    for (const status of ["backlog", "active", "completed", "archived"]) {
+      const data = { ...parsed!.data, status };
+      const errors = validateFrontmatter(data, "project");
+      expect(errors).toEqual([]);
+    }
   });
 
   it("includes body sections for grouping tasks", () => {
