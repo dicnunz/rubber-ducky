@@ -217,6 +217,102 @@ describe("generateWorkspaceMd", () => {
     expect(frontmatter.backends[0]).not.toHaveProperty("naming_source");
     expect(frontmatter.backends[0]).not.toHaveProperty("naming_case");
   });
+
+  it("emits ref_pattern on backends when provided", () => {
+    const backends: BackendConfig[] = [
+      { type: "jira", project_key: "WEB", ref_pattern: "WEB-\\d+" },
+    ];
+    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
+    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const frontmatter = parseYaml(match![1]);
+
+    expect(frontmatter.backends[0].ref_pattern).toBe("WEB-\\d+");
+  });
+
+  it("emits intake config when provided", () => {
+    const content = generateWorkspaceMd({
+      name: "Test",
+      purpose: "Testing",
+      intake: {
+        primary_backend: "asana",
+        primary_project: "ECOMM",
+        mirror_to: "jira",
+        mirror_project: "WEB",
+      },
+    });
+    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const frontmatter = parseYaml(match![1]);
+
+    expect(frontmatter.intake.primary_backend).toBe("asana");
+    expect(frontmatter.intake.primary_project).toBe("ECOMM");
+    expect(frontmatter.intake.mirror_to).toBe("jira");
+    expect(frontmatter.intake.mirror_project).toBe("WEB");
+  });
+
+  it("omits intake when not provided", () => {
+    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing" });
+    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const frontmatter = parseYaml(match![1]);
+
+    expect(frontmatter).not.toHaveProperty("intake");
+  });
+
+  it("omits empty intake fields", () => {
+    const content = generateWorkspaceMd({
+      name: "Test",
+      purpose: "Testing",
+      intake: {
+        primary_backend: "asana",
+        primary_project: "ECOMM",
+      },
+    });
+    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const frontmatter = parseYaml(match![1]);
+
+    expect(frontmatter.intake.primary_backend).toBe("asana");
+    expect(frontmatter.intake).not.toHaveProperty("mirror_to");
+    expect(frontmatter.intake).not.toHaveProperty("mirror_project");
+  });
+
+  it("emits repo_labels when provided", () => {
+    const content = generateWorkspaceMd({
+      name: "Test",
+      purpose: "Testing",
+      repo_labels: [
+        { repo: "myorg/horizon-meyer", label: "repo:horizon-meyer" },
+        { repo: "myorg/meyer-rebuy", label: "repo:meyer-rebuy" },
+      ],
+    });
+    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const frontmatter = parseYaml(match![1]);
+
+    expect(frontmatter.repo_labels).toHaveLength(2);
+    expect(frontmatter.repo_labels[0].repo).toBe("myorg/horizon-meyer");
+    expect(frontmatter.repo_labels[0].label).toBe("repo:horizon-meyer");
+  });
+
+  it("omits repo_labels when not provided or empty", () => {
+    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing" });
+    const match = content.match(/^---\n([\s\S]*?)\n---/);
+    const frontmatter = parseYaml(match![1]);
+
+    expect(frontmatter).not.toHaveProperty("repo_labels");
+  });
+});
+
+describe("generateVoiceMd", () => {
+  it("produces a non-empty markdown template", async () => {
+    const { generateVoiceMd } = await import("../lib/templates.js");
+    const content = generateVoiceMd();
+
+    expect(content).toContain("# Voice Profile");
+    expect(content).toContain("## Tone");
+    expect(content).toContain("## Audience assumptions");
+    expect(content).toContain("## Formatting preferences");
+    expect(content).toContain("## Word choices to prefer");
+    expect(content).toContain("## Word choices to avoid");
+    expect(content).toContain("## Examples");
+  });
 });
 
 describe("generateClaudeMd", () => {

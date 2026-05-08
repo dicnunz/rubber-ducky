@@ -3,7 +3,16 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { parse as parseYaml } from "yaml";
-import { createWorkspace, migrateWorkspace, detectExistingContent, updateWorkspaceBackend, type WorkspaceOptions } from "../lib/workspace.js";
+import {
+  createWorkspace,
+  migrateWorkspace,
+  detectExistingContent,
+  updateWorkspaceBackend,
+  loadWorkspaceConfig,
+  defaultRefPatternForBackend,
+  refPatternForBackend,
+  type WorkspaceOptions,
+} from "../lib/workspace.js";
 import type { BackendConfig, VocabularyOptions } from "../lib/templates.js";
 
 describe("createWorkspace", () => {
@@ -669,5 +678,129 @@ describe("updateWorkspaceBackend", () => {
     const asana = (fm.backends as BackendConfig[])[0];
     expect(asana.naming_source).toBe("gid");
     expect(asana).not.toHaveProperty("naming_case");
+  });
+});
+
+describe("createWorkspace + new config abstractions", () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rubber-ducky-config-test-"));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("scaffolds wiki/meetings and wiki/spikes directories", async () => {
+    const target = path.join(tmpDir, "ws");
+    const result = await createWorkspace({
+      name: "Test",
+      purpose: "Testing",
+      targetDir: target,
+    });
+
+    expect(fs.existsSync(path.join(result.workspacePath, "wiki", "meetings"))).toBe(true);
+    expect(fs.existsSync(path.join(result.workspacePath, "wiki", "spikes"))).toBe(true);
+    expect(fs.existsSync(path.join(result.workspacePath, "wiki", "meetings", ".gitkeep"))).toBe(true);
+    expect(fs.existsSync(path.join(result.workspacePath, "wiki", "spikes", ".gitkeep"))).toBe(true);
+  });
+
+  it("scaffolds .claude/voice.md template", async () => {
+    const target = path.join(tmpDir, "ws");
+    const result = await createWorkspace({
+      name: "Test",
+      purpose: "Testing",
+      targetDir: target,
+    });
+
+    const voicePath = path.join(result.workspacePath, ".claude", "voice.md");
+    expect(fs.existsSync(voicePath)).toBe(true);
+    const content = fs.readFileSync(voicePath, "utf-8");
+    expect(content).toContain("# Voice Profile");
+    expect(content).toContain("## Tone");
+  });
+
+  it("persists intake and repo_labels via loadWorkspaceConfig", async () => {
+    const target = path.join(tmpDir, "ws");
+    await createWorkspace({
+      name: "Test",
+      purpose: "Testing",
+      targetDir: target,
+      intake: {
+        primary_backend: "asana",
+        primary_project: "ECOMM",
+        mirror_to: "jira",
+        mirror_project: "WEB",
+      },
+      repo_labels: [
+        { repo: "myorg/horizon-meyer", label: "repo:horizon-meyer" },
+      ],
+    });
+
+    const cfg = loadWorkspaceConfig(target);
+    expect(cfg.intake?.primary_backend).toBe("asana");
+    expect(cfg.intake?.primary_project).toBe("ECOMM");
+    expect(cfg.intake?.mirror_to).toBe("jira");
+    expect(cfg.intake?.mirror_project).toBe("WEB");
+    expect(cfg.repo_labels).toEqual([
+      { repo: "myorg/horizon-meyer", label: "repo:horizon-meyer" },
+    ]);
+  });
+
+  it("loadWorkspaceConfig returns undefined intake/repo_labels when absent", async () => {
+    const target = path.join(tmpDir, "ws");
+    await createWorkspace({
+      name: "Test",
+      purpose: "Testing",
+      targetDir: target,
+    });
+
+    const cfg = loadWorkspaceConfig(target);
+    expect(cfg.intake).toBeUndefined();
+    expect(cfg.repo_labels).toBeUndefined();
+  });
+
+  it("loadWorkspaceConfig surfaces backend ref_pattern", async () => {
+    const target = path.join(tmpDir, "ws");
+    await createWorkspace({
+      name: "Test",
+      purpose: "Testing",
+      targetDir: target,
+      backends: [
+        { type: "jira", project_key: "WEB", ref_pattern: "WEB-\\d+" },
+      ],
+    });
+
+    const cfg = loadWorkspaceConfig(target);
+    expect(cfg.backends[0].ref_pattern).toBe("WEB-\\d+");
+  });
+});
+
+describe("ref pattern resolution", () => {
+  it("returns sensible defaults per backend type", () => {
+    expect(defaultRefPatternForBackend("jira")).toBe("[A-Z][A-Z0-9_]+-\\d+");
+    expect(defaultRefPatternForBackend("github")).toBe(
+      "[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+#\\d+"
+    );
+    expect(defaultRefPatternForBackend("asana")).toBeNull();
+  });
+
+  it("explicit ref_pattern on a backend wins over default", () => {
+    const backend: BackendConfig = {
+      type: "jira",
+      ref_pattern: "CUSTOM-\\d+",
+    };
+    expect(refPatternForBackend(backend)).toBe("CUSTOM-\\d+");
+  });
+
+  it("falls back to default when ref_pattern is absent", () => {
+    const backend: BackendConfig = { type: "jira" };
+    expect(refPatternForBackend(backend)).toBe("[A-Z][A-Z0-9_]+-\\d+");
+  });
+
+  it("returns null for asana when no explicit pattern is set", () => {
+    const backend: BackendConfig = { type: "asana" };
+    expect(refPatternForBackend(backend)).toBeNull();
   });
 });

@@ -11,9 +11,12 @@ import {
   generateEnvExample,
   generateBackendSkills,
   generateReferenceFiles,
+  generateVoiceMd,
   type BackendConfig,
   type VocabularyOptions,
   type IngestScope,
+  type IntakeConfig,
+  type RepoLabel,
 } from "./templates.js";
 import { getBundledTemplates } from "./update.js";
 import {
@@ -32,6 +35,8 @@ export interface WorkspaceOptions {
   backends?: BackendConfig[];
   vocabulary?: VocabularyOptions;
   ingest_scope?: IngestScope;
+  intake?: IntakeConfig;
+  repo_labels?: RepoLabel[];
 }
 
 export interface WorkspaceResult {
@@ -148,7 +153,14 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
   }
 
   // Generate and write core config files
-  const templateOpts = { name, purpose, backends: opts.backends, ingest_scope: opts.ingest_scope };
+  const templateOpts = {
+    name,
+    purpose,
+    backends: opts.backends,
+    ingest_scope: opts.ingest_scope,
+    intake: opts.intake,
+    repo_labels: opts.repo_labels,
+  };
 
   const coreFiles: Array<{ name: string; content: string }> = [
     { name: "workspace.md", content: generateWorkspaceMd(templateOpts) },
@@ -157,6 +169,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
     { name: "wiki/status-mapping.md", content: generateStatusMappingMd(opts.backends) },
     { name: ".gitignore", content: generateGitignore() },
     { name: ".env.example", content: generateEnvExample(opts.backends) },
+    { name: ".claude/voice.md", content: generateVoiceMd() },
   ];
 
   for (const file of coreFiles) {
@@ -242,7 +255,7 @@ export async function migrateWorkspace(opts: WorkspaceOptions): Promise<Workspac
   };
 }
 
-export type { IngestScope } from "./templates.js";
+export type { IngestScope, IntakeConfig, RepoLabel } from "./templates.js";
 
 export interface WorkspaceConfig {
   name: string;
@@ -252,6 +265,8 @@ export interface WorkspaceConfig {
   backends: BackendConfig[];
   workspaceRoot: string;
   ingest_scope?: IngestScope;
+  intake?: IntakeConfig;
+  repo_labels?: RepoLabel[];
 }
 
 /**
@@ -304,7 +319,36 @@ export function loadWorkspaceConfig(workspaceRoot: string): WorkspaceConfig {
     backends: frontmatter.backends ?? [],
     workspaceRoot,
     ingest_scope: frontmatter.ingest_scope,
+    intake: frontmatter.intake,
+    repo_labels: frontmatter.repo_labels,
   };
+}
+
+/**
+ * Default ticket-reference regex per backend type, used when a backend doesn't
+ * declare its own `ref_pattern`. Returns null if there's no sensible default
+ * (e.g. Asana, where refs are workspace-specific identifier fields).
+ */
+export function defaultRefPatternForBackend(
+  backendType: BackendConfig["type"]
+): string | null {
+  switch (backendType) {
+    case "jira":
+      return "[A-Z][A-Z0-9_]+-\\d+";
+    case "github":
+      return "[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+#\\d+";
+    case "asana":
+      return null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Resolve the ref pattern for a backend: explicit config wins, falls back to default.
+ */
+export function refPatternForBackend(backend: BackendConfig): string | null {
+  return backend.ref_pattern ?? defaultRefPatternForBackend(backend.type);
 }
 
 /**

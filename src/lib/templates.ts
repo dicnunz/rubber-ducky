@@ -11,6 +11,15 @@ export interface BackendConfig {
   identifier_field?: string;
   naming_source?: "identifier" | "title" | "gid";
   naming_case?: "preserve" | "lower" | "upper";
+  /**
+   * Regex (as string) matching this backend's ticket reference format.
+   * Used by linter to validate task `ref` values and by ingest commands to
+   * detect refs in source content.
+   * Examples: "WEB-\\d+" (Jira), "ECOMM-\\d+" (Asana with identifier field),
+   *           "[a-z0-9-]+/[a-z0-9-]+#\\d+" (GitHub).
+   * If absent, a sensible default per backend type is used.
+   */
+  ref_pattern?: string;
 }
 
 export interface VocabularyOptions {
@@ -21,11 +30,51 @@ export interface VocabularyOptions {
 
 export type IngestScope = "mine" | "all" | "ask";
 
+/**
+ * Defines an intake-then-mirror workflow (e.g., Meyer's Asana → Jira pattern).
+ * Optional. Workspaces without a two-tier intake leave this unset.
+ */
+export interface IntakeConfig {
+  /** Backend where new tickets originate (e.g. "asana"). */
+  primary_backend: "github" | "jira" | "asana";
+  /** Project / board / repo identifier in the primary backend (e.g. "ECOMM"). */
+  primary_project: string;
+  /** Optional: backend tickets get mirrored to (e.g. "jira"). */
+  mirror_to?: "github" | "jira" | "asana";
+  /** Project identifier in the mirror backend (e.g. "WEB"). Required when mirror_to is set. */
+  mirror_project?: string;
+}
+
+/**
+ * Maps a repo to a label that should be applied to tracking tickets.
+ * E.g. { repo: "MeyerCorporation/horizon-meyer", label: "repo:horizon-meyer" }.
+ */
+export interface RepoLabel {
+  repo: string;
+  label: string;
+}
+
 export interface TemplateOptions {
   name: string;
   purpose: string;
   backends?: BackendConfig[];
   ingest_scope?: IngestScope;
+  intake?: IntakeConfig;
+  repo_labels?: RepoLabel[];
+}
+
+/**
+ * Drop keys whose values are undefined or empty strings, returning a new object.
+ * Used to keep workspace.md frontmatter clean when optional fields are omitted.
+ */
+function pruneEmpty<T extends Record<string, unknown>>(obj: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined && v !== null && v !== "") {
+      (out as Record<string, unknown>)[k] = v;
+    }
+  }
+  return out;
 }
 
 export function generateWorkspaceMd(opts: TemplateOptions): string {
@@ -45,6 +94,7 @@ export function generateWorkspaceMd(opts: TemplateOptions): string {
     if (b.identifier_field) entry.identifier_field = b.identifier_field;
     if (b.naming_source) entry.naming_source = b.naming_source;
     if (b.naming_case) entry.naming_case = b.naming_case;
+    if (b.ref_pattern) entry.ref_pattern = b.ref_pattern;
     return entry;
   });
 
@@ -58,6 +108,22 @@ export function generateWorkspaceMd(opts: TemplateOptions): string {
 
   if (opts.ingest_scope) {
     frontmatter.ingest_scope = opts.ingest_scope;
+  }
+
+  if (opts.intake) {
+    frontmatter.intake = pruneEmpty({
+      primary_backend: opts.intake.primary_backend,
+      primary_project: opts.intake.primary_project,
+      mirror_to: opts.intake.mirror_to,
+      mirror_project: opts.intake.mirror_project,
+    });
+  }
+
+  if (opts.repo_labels && opts.repo_labels.length > 0) {
+    frontmatter.repo_labels = opts.repo_labels.map((rl) => ({
+      repo: rl.repo,
+      label: rl.label,
+    }));
   }
 
   const body = `# ${opts.name}
@@ -1534,6 +1600,53 @@ export function generateEnvExample(backends?: BackendConfig[]): string {
  * Protects credentials, ignores OS/editor junk, and keeps
  * the repo clean without blocking normal workspace files.
  */
+/**
+ * Generate the voice profile template (.claude/voice.md).
+ * Consumed by the draft-generator agent to produce ticket / page drafts in the
+ * user's preferred tone. The generated file is a starting template; users edit
+ * it to capture their actual voice. Optional — the draft-generator falls back
+ * to neutral defaults when this file is absent.
+ */
+export function generateVoiceMd(): string {
+  return `# Voice Profile
+
+This file defines the tone, style, and conventions the \`draft-generator\` agent
+uses when producing tickets, PRs, summaries, and other written artifacts on your
+behalf. Fill in the sections below to teach the agent how *you* would write.
+
+If this file is empty or missing, the draft-generator falls back to a neutral,
+professional voice.
+
+## Tone
+
+<!-- One paragraph describing the overall feel. E.g.:
+"Decisive, concise, assumes deep technical knowledge in the audience.
+Reads like a senior engineer writing to themselves." -->
+
+## Audience assumptions
+
+<!-- Who reads what you write? What can you skip explaining? E.g.:
+"Audience is technical: engineers, PMs with eng background. Skip basic
+explanations of HTTP, REST, common patterns. Define domain-specific terms once." -->
+
+## Formatting preferences
+
+<!-- E.g. bullet style, code-block usage, headings, length targets. -->
+
+## Word choices to prefer
+
+<!-- Words and phrasings you use deliberately. -->
+
+## Word choices to avoid
+
+<!-- Banned words, corporate filler, hedge phrases, etc. -->
+
+## Examples
+
+<!-- Paste 1–3 short examples of writing that sounds like you. -->
+`;
+}
+
 export function generateGitignore(): string {
   return `# Credentials — never commit tokens or secrets
 .env
