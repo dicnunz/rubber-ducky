@@ -157,6 +157,34 @@ function addToTasksTouched(workspaceRoot: string, dailyFile: string, taskFile: s
 }
 
 /**
+ * Add a project slug to the daily page's projects_touched array (deduplicating).
+ * No-op if project is null/undefined.
+ */
+function addToProjectsTouched(
+  workspaceRoot: string,
+  dailyFile: string,
+  project: unknown
+): void {
+  if (typeof project !== "string" || project.length === 0) return;
+
+  const fullPath = path.join(workspaceRoot, dailyFile);
+  let content = fs.readFileSync(fullPath, "utf-8");
+  const parsed = parseFrontmatter(content);
+
+  if (!parsed) return;
+
+  const touched = Array.isArray(parsed.data.projects_touched)
+    ? [...(parsed.data.projects_touched as string[])]
+    : [];
+
+  if (!touched.includes(project)) {
+    touched.push(project);
+    content = setFrontmatterField(content, "projects_touched", touched);
+    fs.writeFileSync(fullPath, content, "utf-8");
+  }
+}
+
+/**
  * Start a task: set status to in-progress, update daily page, add activity log.
  */
 export function startTask(
@@ -190,6 +218,9 @@ export function startTask(
 
   // Add to tasks_touched
   addToTasksTouched(workspaceRoot, dailyFile, taskFile);
+
+  // Add to projects_touched if task has a project
+  addToProjectsTouched(workspaceRoot, dailyFile, task.data.project);
 
   return {
     taskFile,
@@ -248,6 +279,9 @@ export function closeTask(
 
   // Add to tasks_touched
   addToTasksTouched(workspaceRoot, dailyFile, taskFile);
+
+  // Add to projects_touched if task has a project
+  addToProjectsTouched(workspaceRoot, dailyFile, task.data.project);
 
   // Append to wiki/log.md
   const logResult = appendLog(workspaceRoot, `Closed task: ${taskTitle}`);

@@ -36,14 +36,15 @@ export function registerPageCommand(program: Command): void {
       }
     });
 
-  // page create task <title> [--source] [--ref]
+  // page create task <title> [--source] [--ref] [--project]
   create
     .command("task")
     .description("Create a task page")
     .argument("<title>", "Task title")
     .option("--source <source>", "Source backend (e.g. jira, github, asana)")
     .option("--ref <ref>", "External reference ID")
-    .action(async (title: string, opts: { source?: string; ref?: string }, cmd: Command) => {
+    .option("--project <slug>", "Project slug to associate this task with (matches wiki/projects/<slug>/)")
+    .action(async (title: string, opts: { source?: string; ref?: string; project?: string }, cmd: Command) => {
       const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
       const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
 
@@ -57,6 +58,7 @@ export function registerPageCommand(program: Command): void {
           title,
           source: opts.source,
           ref: opts.ref,
+          project: opts.project,
         });
         outputResult(result, jsonMode);
       } catch (error) {

@@ -20,6 +20,7 @@ export interface CreatePageOptions {
   date?: string;
   source?: string;
   ref?: string;
+  project?: string;
 }
 
 /**
@@ -58,6 +59,7 @@ export function generateDailyPage(date?: string): PageGeneratorResult {
     morning_brief: false,
     wrap_up: false,
     tasks_touched: [],
+    projects_touched: [],
   };
 
   const yaml = yamlStringify(frontmatter).trimEnd();
@@ -86,7 +88,7 @@ export function generateDailyPage(date?: string): PageGeneratorResult {
  */
 export function generateTaskPage(
   title: string,
-  opts?: { source?: string; ref?: string }
+  opts?: { source?: string; ref?: string; project?: string }
 ): PageGeneratorResult {
   const now = new Date().toISOString();
 
@@ -95,6 +97,7 @@ export function generateTaskPage(
     type: "task",
     ref: opts?.ref ?? null,
     source: opts?.source ?? null,
+    project: opts?.project ?? null,
     status: "backlog",
     priority: null,
     assignee: null,
@@ -180,6 +183,7 @@ export function createPage(
       generated = generateTaskPage(opts.title, {
         source: opts.source,
         ref: opts.ref,
+        project: opts.project,
       });
       break;
     case "project":

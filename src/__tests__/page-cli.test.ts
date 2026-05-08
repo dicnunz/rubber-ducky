@@ -73,6 +73,7 @@ describe("page CLI", () => {
       expect(fm.created).toBeDefined();
       expect(fm.morning_brief).toBe(false);
       expect(fm.tasks_touched).toEqual([]);
+      expect(fm.projects_touched).toEqual([]);
     });
 
     it("daily page has correct body sections", () => {
@@ -164,6 +165,43 @@ describe("page CLI", () => {
 
       expect(fm.source).toBe("jira");
       expect(fm.ref).toBe("PROJ-123");
+    });
+
+    it("populates project flag", () => {
+      runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "task",
+          "Fix login bug",
+          "--project",
+          "horizon-meyer",
+        ],
+        tmpDir
+      );
+
+      const content = fs.readFileSync(
+        path.join(tmpDir, "wiki", "tasks", "fix-login-bug.md"),
+        "utf-8"
+      );
+      const match = content.match(/^---\n([\s\S]*?)\n---/);
+      const fm = parseYaml(match![1]);
+
+      expect(fm.project).toBe("horizon-meyer");
+    });
+
+    it("project defaults to null when --project not given", () => {
+      runCli(["--json", "page", "create", "task", "Fix login bug"], tmpDir);
+
+      const content = fs.readFileSync(
+        path.join(tmpDir, "wiki", "tasks", "fix-login-bug.md"),
+        "utf-8"
+      );
+      const match = content.match(/^---\n([\s\S]*?)\n---/);
+      const fm = parseYaml(match![1]);
+
+      expect(fm.project).toBeNull();
     });
 
     it("task page has correct body sections", () => {

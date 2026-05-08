@@ -84,6 +84,14 @@ describe("generateDailyPage", () => {
     expect(parsed!.data).toHaveProperty("morning_brief");
     expect(parsed!.data).toHaveProperty("wrap_up");
     expect(parsed!.data).toHaveProperty("tasks_touched");
+    expect(parsed!.data).toHaveProperty("projects_touched");
+  });
+
+  it("has projects_touched defaulting to empty array", () => {
+    const result = generateDailyPage("2024-03-15");
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.projects_touched).toEqual([]);
   });
 
   it("has wrap_up defaulting to false", () => {
@@ -153,7 +161,24 @@ describe("generateTaskPage", () => {
     expect(parsed!.data).toHaveProperty("jira_ref");
     expect(parsed!.data).toHaveProperty("asana_ref");
     expect(parsed!.data).toHaveProperty("gh_ref");
+    expect(parsed!.data).toHaveProperty("project");
     expect(parsed!.data).toHaveProperty("comment_count");
+  });
+
+  it("project defaults to null", () => {
+    const result = generateTaskPage("Fix login bug");
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.project).toBeNull();
+  });
+
+  it("populates project from options", () => {
+    const result = generateTaskPage("Fix login bug", {
+      project: "horizon-meyer",
+    });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.project).toBe("horizon-meyer");
   });
 
   it("passes frontmatter validation for task type", () => {

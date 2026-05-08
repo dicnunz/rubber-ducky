@@ -86,6 +86,32 @@ describe("task start CLI", () => {
     expect(parsed!.data.tasks_touched).toContain("wiki/tasks/fix-bug.md");
   });
 
+  it("adds project to projects_touched on daily page when task has a project", () => {
+    runCli(
+      ["--json", "page", "create", "task", "Project task", "--project", "horizon-meyer"],
+      tmpDir
+    );
+    runCli(
+      ["--json", "task", "start", "wiki/tasks/project-task.md", "--date", "2024-03-15"],
+      tmpDir
+    );
+
+    const content = fs.readFileSync(path.join(tmpDir, "wiki", "daily", "2024-03-15.md"), "utf-8");
+    const parsed = parseFrontmatter(content);
+    expect(parsed!.data.projects_touched).toContain("horizon-meyer");
+  });
+
+  it("does not modify projects_touched when task has no project", () => {
+    runCli(
+      ["--json", "task", "start", "wiki/tasks/fix-bug.md", "--date", "2024-03-15"],
+      tmpDir
+    );
+
+    const content = fs.readFileSync(path.join(tmpDir, "wiki", "daily", "2024-03-15.md"), "utf-8");
+    const parsed = parseFrontmatter(content);
+    expect(parsed!.data.projects_touched).toEqual([]);
+  });
+
   it("creates daily page if it does not exist", () => {
     runCli(
       ["--json", "task", "start", "wiki/tasks/fix-bug.md", "--date", "2024-06-01"],
