@@ -32,6 +32,12 @@ Interactive triage of the ASAP list. For each item, you act on it, convert it to
 
 Stress-test a plan. Relentlessly challenges your assumptions, surfaces risks, identifies blind spots until you reach a shared understanding. Useful before committing to a design or before kicking off a big piece of work.
 
+### `/meeting-note`
+
+Capture a substantive meeting as a structured wiki page. Walks the user through metadata (title, date, start/end, attendees, optional project), invokes `rubber-ducky page create meeting` to scaffold `wiki/meetings/<date>-<slug>.md`, then guides population of the Agenda / Notes / Decisions / Action items / Related sections. Cross-links from related task pages and the daily page. Offers to promote action items to tasks via `/new-ticket`.
+
+Use this for meetings worth referencing later (vendor demos, planning, design reviews). Short standups belong inline on the daily page, not as standalone meeting pages.
+
 ### `/ubiquitous-language`
 
 Scan the current conversation for domain terms and propose additions to your controlled vocabulary in `UBIQUITOUS_LANGUAGE.md`. Prevents drift between how you talk about things and how they're recorded.

@@ -73,15 +73,24 @@ rubber-ducky doctor lint --json
 
 ### `page create <type> [args]`
 
-Create a daily, task, or project page.
+Create a daily, task, project, meeting, or spike page.
 
 ```bash
 rubber-ducky page create daily                     # today's daily page
 rubber-ducky page create task "Fix auth timeout"   # new task
-rubber-ducky page create project "API v2"          # new project
+rubber-ducky page create task "Cart bug" --project horizon-meyer  # task scoped to a project
+rubber-ducky page create project "API v2"          # new project (initiative)
+rubber-ducky page create meeting "Q2 kickoff" --date 2026-05-08 --start 09:00 --end 10:00 --attendees "Brandt, Kelly"
+rubber-ducky page create spike "Evaluate Klaviyo" --project app-audit --vendor Klaviyo
 ```
 
-Daily pages are idempotent — if today's page exists, the command is a no-op and reports it exists.
+Page-type details:
+
+- **daily** — `wiki/daily/YYYY-MM-DD.md`. Idempotent; if today's page exists the command reports it and exits without error.
+- **task** — `wiki/tasks/<slug>.md`. Optional `--source <backend>`, `--ref <id>`, `--project <slug>`.
+- **project** — `wiki/projects/<slug>.md`. Folder-note convention: when project notes grow, promote to `wiki/projects/<slug>/` directory alongside the file.
+- **meeting** — `wiki/meetings/<date>-<slug>.md`. Optional `--date`, `--start`, `--end`, `--attendees`, `--project`.
+- **spike** — `wiki/spikes/<slug>.md`. Optional `--project`, `--vendor`. Spike status starts at `open`; closing requires a `verdict`.
 
 ### `frontmatter get <file> <field>`
 

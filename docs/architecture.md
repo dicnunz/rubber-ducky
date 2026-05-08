@@ -129,6 +129,43 @@ Ingest is where most of the surface area lives — it's how external data gets i
 
 A new backend's `-ingest.ts` module (e.g., `asana-ingest.ts`) is mostly the per-backend glue: authenticate, fetch the source data, map fields into the shared `TaskPage` shape. The shared layer does everything else.
 
+## Workspace-level config abstractions
+
+Beyond per-page schema, several workspace-level config concepts shape how
+generic skills and agents adapt to a specific instance without hardcoding:
+
+- **`projects/` folder convention** — `wiki/projects/<slug>.md` is a folder-note
+  page; when project content grows, a sibling `wiki/projects/<slug>/` folder
+  holds project-specific page types. Tasks/meetings/spikes scope to a project
+  via the optional `project: <slug>` frontmatter field. Folder existence is
+  the only registration; there's no projects array to maintain.
+
+- **Voice profile (`.claude/voice.md`)** — optional markdown file describing
+  the user's tone, audience assumptions, formatting preferences, and word
+  choices. The `ticket-writer` agent reads it before drafting; absent or empty
+  files fall back to a neutral professional voice. Other generative skills
+  can opt in to consume it as the workspace grows.
+
+- **Intake workflow (`workspace.md` `intake:` section)** — captures patterns
+  like "tickets originate in primary backend X / project Y, then mirror to
+  backend Z / project W." Intake-shaped skills consume this config rather
+  than hardcoding any specific two-tier pattern.
+
+- **Per-backend `ref_pattern`** — regex (as string) on each backend config
+  that matches its ticket reference format. Linter and ingest commands use
+  `refPatternForBackend(backend)` from `src/lib/workspace.ts`, which falls
+  back to sensible defaults (Jira `[A-Z][A-Z0-9_]+-\d+`, GitHub
+  `[a-zA-Z0-9._-]+/[a-zA-Z0-9._-]+#\d+`) when no explicit pattern is set.
+
+- **`repo_labels`** — array of `{ repo, label }` mappings. Push-shaped skills
+  attach the matching label to tracking tickets. Generic; instance fills its
+  repo list.
+
+The boundary is clear: **framework code is generic; values live in the
+workspace's config files.** When an audit-driven feature feels Meyer-specific,
+the right move is usually to introduce a config schema that makes it
+parametrizable, not to hardcode the Meyer values.
+
 ## How a contribution lands
 
 This mental model informs most contribution decisions:
