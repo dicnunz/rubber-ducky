@@ -26,7 +26,19 @@ export interface LintResult {
 
 export interface LinterOptions {
   backendExec?: (args: string[]) => string;
+  /**
+   * Default stale threshold (in days) applied to any task whose status is
+   * not overridden by `staleDaysPerStatus`. Default: 7.
+   */
   staleDays?: number;
+  /**
+   * Per-status stale thresholds. When a status appears here, its value
+   * overrides `staleDays` for tasks with that status. Useful for instances
+   * that want, say, 14 days for in-progress but 27 for blocked.
+   * Status keys use the controlled vocabulary (e.g. `in-progress`, `blocked`,
+   * `in-review`).
+   */
+  staleDaysPerStatus?: Record<string, number>;
 }
 
 const DEFAULT_STALE_DAYS = 7;
@@ -52,11 +64,18 @@ export function runLinter(
   const pages = scanAllPages(workspaceRoot);
   const vocabulary = loadVocabulary(workspaceRoot);
 
-  findings.push(...checkStaleTasks(pages, options?.staleDays ?? DEFAULT_STALE_DAYS));
+  findings.push(
+    ...checkStaleTasks(
+      pages,
+      options?.staleDays ?? DEFAULT_STALE_DAYS,
+      options?.staleDaysPerStatus
+    )
+  );
   findings.push(...checkOrphanPages(workspaceRoot, pages));
   findings.push(...checkBrokenWikilinks(workspaceRoot, pages));
   findings.push(...checkFrontmatter(pages));
   findings.push(...checkVocabulary(pages, vocabulary));
+  findings.push(...checkEmptyDailyPages(pages));
   findings.push(...checkBackendDrift(workspaceRoot, pages, options));
 
   return {
@@ -104,15 +123,29 @@ function scanAllPages(workspaceRoot: string): PageEntry[] {
   return pages;
 }
 
-function checkStaleTasks(pages: PageEntry[], staleDays: number): LintFinding[] {
+function checkStaleTasks(
+  pages: PageEntry[],
+  staleDays: number,
+  staleDaysPerStatus?: Record<string, number>
+): LintFinding[] {
   const findings: LintFinding[] = [];
   const now = Date.now();
-  const threshold = staleDays * 24 * 60 * 60 * 1000;
+
+  // Statuses worth checking for staleness. Other statuses (backlog, done,
+  // deferred) aren't expected to update — checking would just generate noise.
+  const trackedStatuses = new Set(
+    staleDaysPerStatus
+      ? ["in-progress", ...Object.keys(staleDaysPerStatus)]
+      : ["in-progress"]
+  );
 
   for (const page of pages) {
     if (page.type !== "task") continue;
     const status = page.data.status as string | undefined;
-    if (status !== "in-progress") continue;
+    if (!status || !trackedStatuses.has(status)) continue;
+
+    const thresholdDays = staleDaysPerStatus?.[status] ?? staleDays;
+    const threshold = thresholdDays * 24 * 60 * 60 * 1000;
 
     const updated = page.data.updated as string | undefined;
     if (!updated) continue;
@@ -126,7 +159,49 @@ function checkStaleTasks(pages: PageEntry[], staleDays: number): LintFinding[] {
         rule: "stale-task",
         severity: "warning",
         file: page.relativePath,
-        message: `Task "${page.data.title}" has been in-progress for ${daysSince} days with no update`,
+        message: `Task "${page.data.title}" has been ${status} for ${daysSince} days with no update`,
+      });
+    }
+  }
+
+  return findings;
+}
+
+/**
+ * Flag daily pages that have no wikilinks to any task. A daily file with no
+ * task references usually indicates a missed ingest or a forgotten work-log
+ * update — the day's work isn't traceable from the temporal spine.
+ *
+ * Daily pages with `morning_brief: false` AND no wikilinks are skipped (they
+ * were created but the day hasn't been worked yet).
+ */
+function checkEmptyDailyPages(pages: PageEntry[]): LintFinding[] {
+  const findings: LintFinding[] = [];
+
+  for (const page of pages) {
+    if (page.type !== "daily") continue;
+
+    const morningBrief = page.data.morning_brief;
+    const wrapUp = page.data.wrap_up;
+    const hasMorningBrief =
+      morningBrief !== false && morningBrief !== null && morningBrief !== undefined;
+    const hasWrapUp =
+      wrapUp !== false && wrapUp !== null && wrapUp !== undefined;
+    // Only check pages where the day actually began or ended — empty fresh
+    // daily pages aren't a problem.
+    if (!hasMorningBrief && !hasWrapUp) continue;
+
+    const wikilinkCount = (page.body.match(WIKILINK_REGEX) || []).length;
+    const tasksTouched = Array.isArray(page.data.tasks_touched)
+      ? (page.data.tasks_touched as unknown[]).length
+      : 0;
+
+    if (wikilinkCount === 0 && tasksTouched === 0) {
+      findings.push({
+        rule: "empty-daily-page",
+        severity: "warning",
+        file: page.relativePath,
+        message: `Daily page has no task wikilinks or tasks_touched entries — likely a missed ingest`,
       });
     }
   }
@@ -234,45 +309,86 @@ function checkFrontmatter(pages: PageEntry[]): LintFinding[] {
   return findings;
 }
 
-function loadVocabulary(workspaceRoot: string): string[] | null {
+interface ControlledVocabulary {
+  /** Term list from UBIQUITOUS_LANGUAGE.md `## Labels` section. */
+  labels: string[] | null;
+  /** Term list from UBIQUITOUS_LANGUAGE.md `## Brands` section. */
+  brands: string[] | null;
+}
+
+/**
+ * Extract a list of canonical terms from a markdown table under `## <heading>`.
+ * The table's first column holds the canonical name; rows after the header
+ * separator are returned. Returns null if the section is missing or empty.
+ */
+function extractTableTerms(content: string, heading: string): string[] | null {
+  const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(
+    `## ${escaped}\\s*\\n+\\|[^\\n]+\\|\\s*\\n\\|[-\\s|]+\\|\\s*\\n((?:\\|[^\\n]+\\|\\s*\\n?)*)`
+  );
+  const match = content.match(re);
+  if (!match) return null;
+
+  const terms: string[] = [];
+  const rows = match[1].trim().split("\n");
+  for (const row of rows) {
+    const cellMatch = row.match(/\|\s*([^|]+?)\s*\|/);
+    if (cellMatch) terms.push(cellMatch[1].trim());
+  }
+  return terms.length > 0 ? terms : null;
+}
+
+function loadVocabulary(workspaceRoot: string): ControlledVocabulary | null {
   const vocabPath = path.join(workspaceRoot, "UBIQUITOUS_LANGUAGE.md");
   if (!fs.existsSync(vocabPath)) return null;
 
   const content = fs.readFileSync(vocabPath, "utf-8");
+  const labels = extractTableTerms(content, "Labels");
+  const brands = extractTableTerms(content, "Brands");
 
-  // Find the Labels table and extract terms
-  const labelsMatch = content.match(/## Labels\s*\n+\|[^\n]+\|\s*\n\|[-\s|]+\|\s*\n((?:\|[^\n]+\|\s*\n?)*)/);
-  if (!labelsMatch) return null;
-
-  const terms: string[] = [];
-  const rows = labelsMatch[1].trim().split("\n");
-  for (const row of rows) {
-    const cellMatch = row.match(/\|\s*([^|]+?)\s*\|/);
-    if (cellMatch) {
-      terms.push(cellMatch[1].trim());
-    }
-  }
-
-  return terms.length > 0 ? terms : null;
+  if (!labels && !brands) return null;
+  return { labels, brands };
 }
 
-function checkVocabulary(pages: PageEntry[], vocabulary: string[] | null): LintFinding[] {
+function checkVocabulary(
+  pages: PageEntry[],
+  vocabulary: ControlledVocabulary | null
+): LintFinding[] {
   if (!vocabulary) return [];
   const findings: LintFinding[] = [];
 
   for (const page of pages) {
-    const tags = page.data.tags;
-    if (!Array.isArray(tags)) continue;
+    if (vocabulary.labels) {
+      const tags = page.data.tags;
+      if (Array.isArray(tags)) {
+        for (const tag of tags) {
+          const tagStr = String(tag);
+          if (!vocabulary.labels.includes(tagStr)) {
+            findings.push({
+              rule: "vocabulary-violation",
+              severity: "warning",
+              file: page.relativePath,
+              message: `Tag "${tagStr}" is not in the controlled vocabulary (UBIQUITOUS_LANGUAGE.md ## Labels)`,
+            });
+          }
+        }
+      }
+    }
 
-    for (const tag of tags) {
-      const tagStr = String(tag);
-      if (!vocabulary.includes(tagStr)) {
-        findings.push({
-          rule: "vocabulary-violation",
-          severity: "warning",
-          file: page.relativePath,
-          message: `Tag "${tagStr}" is not in the controlled vocabulary (UBIQUITOUS_LANGUAGE.md)`,
-        });
+    if (vocabulary.brands) {
+      const brands = page.data.brands;
+      if (Array.isArray(brands)) {
+        for (const brand of brands) {
+          const brandStr = String(brand);
+          if (!vocabulary.brands.includes(brandStr)) {
+            findings.push({
+              rule: "vocabulary-violation",
+              severity: "warning",
+              file: page.relativePath,
+              message: `Brand "${brandStr}" is not in the controlled vocabulary (UBIQUITOUS_LANGUAGE.md ## Brands)`,
+            });
+          }
+        }
       }
     }
   }

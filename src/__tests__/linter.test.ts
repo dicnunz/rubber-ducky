@@ -461,4 +461,197 @@ describe("Linter module", () => {
       expect(result.summary.warnings).toBe(0);
     });
   });
+
+  describe("per-status stale thresholds", () => {
+    it("uses status-specific threshold when provided", () => {
+      createTestWorkspace(tmpDir);
+      const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString();
+
+      // in-progress 10d old (would normally be stale at default 7d)
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "in-progress.md", {
+        title: "WIP",
+        type: "task",
+        status: "in-progress",
+        created: tenDaysAgo,
+        updated: tenDaysAgo,
+      });
+
+      // blocked 10d old — should be ignored when threshold is 14d
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "blocked-task.md", {
+        title: "Blocked",
+        type: "task",
+        status: "blocked",
+        created: tenDaysAgo,
+        updated: tenDaysAgo,
+      });
+
+      const result = runLinter(tmpDir, {
+        staleDays: 14,
+        staleDaysPerStatus: { "in-progress": 7, blocked: 14 },
+      });
+
+      const staleFindings = result.findings.filter((f) => f.rule === "stale-task");
+      // in-progress (10d) > 7d threshold → flagged
+      // blocked (10d) < 14d threshold → not flagged
+      expect(staleFindings.length).toBe(1);
+      expect(staleFindings[0].file).toMatch(/in-progress\.md/);
+    });
+
+    it("flags tasks across multiple tracked statuses", () => {
+      createTestWorkspace(tmpDir);
+      const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "blocked.md", {
+        title: "Blocked",
+        type: "task",
+        status: "blocked",
+        created: old,
+        updated: old,
+      });
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "in-review.md", {
+        title: "Review",
+        type: "task",
+        status: "in-review",
+        created: old,
+        updated: old,
+      });
+
+      const result = runLinter(tmpDir, {
+        staleDaysPerStatus: { blocked: 27, "in-review": 23 },
+      });
+
+      const staleFindings = result.findings.filter((f) => f.rule === "stale-task");
+      expect(staleFindings.length).toBe(2);
+    });
+  });
+
+  describe("brand vocabulary check", () => {
+    it("flags brands not in the controlled vocabulary", () => {
+      createTestWorkspace(tmpDir);
+
+      // Add a Brands section to UBIQUITOUS_LANGUAGE.md
+      fs.appendFileSync(
+        path.join(tmpDir, "UBIQUITOUS_LANGUAGE.md"),
+        `\n## Brands\n\n| Term |\n|------|\n| ANO |\n| CIR |\n| FBW |\n`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Test",
+        type: "task",
+        status: "to-do",
+        brands: ["ANO", "GJ"],
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir);
+      const violations = result.findings.filter(
+        (f) => f.rule === "vocabulary-violation" && f.message.includes("GJ")
+      );
+
+      expect(violations.length).toBe(1);
+      expect(violations[0].message).toContain("Brand");
+    });
+
+    it("does not flag brands when no Brands section is defined", () => {
+      createTestWorkspace(tmpDir);
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Test",
+        type: "task",
+        status: "to-do",
+        brands: ["UNKNOWN"],
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir);
+      const brandViolations = result.findings.filter(
+        (f) => f.rule === "vocabulary-violation" && f.message.includes("Brand")
+      );
+
+      expect(brandViolations.length).toBe(0);
+    });
+  });
+
+  describe("empty daily page check", () => {
+    it("flags daily pages with morning_brief set but no task wikilinks", () => {
+      createTestWorkspace(tmpDir);
+
+      writePageFile(
+        path.join(tmpDir, "wiki/daily"),
+        "2026-05-08.md",
+        {
+          title: "2026-05-08",
+          type: "daily",
+          created: new Date().toISOString(),
+          morning_brief: "2026-05-08",
+          tasks_touched: [],
+        },
+        "## Focus\n\n## Work log\n\nWent to a meeting.\n"
+      );
+
+      const result = runLinter(tmpDir);
+      const findings = result.findings.filter((f) => f.rule === "empty-daily-page");
+
+      expect(findings.length).toBe(1);
+    });
+
+    it("does not flag fresh daily pages (no morning_brief, no wrap_up)", () => {
+      createTestWorkspace(tmpDir);
+
+      writePageFile(
+        path.join(tmpDir, "wiki/daily"),
+        "2026-05-08.md",
+        {
+          title: "2026-05-08",
+          type: "daily",
+          created: new Date().toISOString(),
+          morning_brief: false,
+          wrap_up: false,
+          tasks_touched: [],
+        }
+      );
+
+      const result = runLinter(tmpDir);
+      const findings = result.findings.filter((f) => f.rule === "empty-daily-page");
+
+      expect(findings.length).toBe(0);
+    });
+
+    it("does not flag daily pages with task wikilinks", () => {
+      createTestWorkspace(tmpDir);
+
+      writePageFile(
+        path.join(tmpDir, "wiki/tasks"),
+        "task-1.md",
+        {
+          title: "Task 1",
+          type: "task",
+          status: "to-do",
+          created: new Date().toISOString(),
+          updated: new Date().toISOString(),
+        }
+      );
+
+      writePageFile(
+        path.join(tmpDir, "wiki/daily"),
+        "2026-05-08.md",
+        {
+          title: "2026-05-08",
+          type: "daily",
+          created: new Date().toISOString(),
+          morning_brief: "2026-05-08",
+          tasks_touched: [],
+        },
+        "## Work log\n\n[[wiki/tasks/task-1]]\n"
+      );
+
+      const result = runLinter(tmpDir);
+      const findings = result.findings.filter((f) => f.rule === "empty-daily-page");
+
+      expect(findings.length).toBe(0);
+    });
+  });
 });
