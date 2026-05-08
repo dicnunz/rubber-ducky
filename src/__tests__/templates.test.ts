@@ -489,7 +489,7 @@ describe("generateUbiquitousLanguageMd", () => {
     expect(content).toContain("feature");
   });
 
-  it("omits empty vocabulary sections", () => {
+  it("retains the 9-section structure even when sections are empty", () => {
     const vocabulary: VocabularyOptions = {
       brands: ["Acme"],
       teams: [],
@@ -498,8 +498,10 @@ describe("generateUbiquitousLanguageMd", () => {
     const content = generateUbiquitousLanguageMd(vocabulary);
 
     expect(content).toContain("## Brands");
+    // Teams is optional and only appears when explicitly populated
     expect(content).not.toContain("## Teams");
-    expect(content).not.toContain("## Labels");
+    // Labels stays in the template even when empty so users see where to add tags
+    expect(content).toContain("## Labels");
   });
 
   it("renders vocabulary terms as table rows", () => {

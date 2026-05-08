@@ -248,11 +248,48 @@ All commands support \`--json\` for structured output. Run these via bash.
 
 ## Conventions
 
+### Schema
+
 - All pages use YAML frontmatter + markdown body — see @references/frontmatter-templates.md for complete schemas
 - Task statuses: backlog, to-do, in-progress, in-review, pending, blocked, done, deferred
 - Daily pages are named YYYY-MM-DD.md
 - Task pages are named by slugified title (lowercase, hyphens, no special characters)
+- **YAML frontmatter quoting**: always double-quote titles, refs, URLs, dates and any value containing colons or special YAML characters. Unquoted strings break Obsidian's Properties panel.
+
+### Wikilinks
+
 - Use \`[[wikilinks]]\` for cross-references between pages
+- A broken wikilink is a *gap signal*, not just an error — it usually means a page should be created. Treat the linter's broken-link warnings as TODOs, not failures.
+- Filenames must match wikilink targets exactly (case included). Use hyphens, not slashes.
+
+### Activity log
+
+Every task page has an \`## Activity log\` section. Append a one-line entry on every meaningful touch:
+
+\`\`\`
+- **YYYY-MM-DD** — [[wiki/daily/YYYY-MM-DD]] — what happened
+\`\`\`
+
+This compounds in value over time: it's how future-you reconstructs *why* a decision was made.
+
+### Append-only operations log
+
+\`wiki/log.md\` is an append-only record of every ingest, push, write-back, and wrap-up. Use \`rubber-ducky log append "<message>"\` — never edit prior entries.
+
+### Raw inputs are immutable
+
+\`raw/\` is the immutable bottom of the three-layer model (raw → wiki → schema). Never modify, rename, or delete files in \`raw/\` once ingested. If a screenshot or attachment was wrong, ingest a new one and supersede the wiki page; leave the raw artifact in place.
+
+### Write-back safety
+
+Any operation that writes to an external system (push to Jira/Asana/GitHub, comment, transition) **must** preview the change and require explicit user confirmation before executing. The \`/push\`, \`/comment\`, and \`/transition\` skills enforce this — do not bypass.
+
+### Memory vs wiki boundary
+
+- **Auto-memory** (Claude Code's persistent context) holds *how we work*: user preferences, repeating patterns, project-shaped facts.
+- **Wiki** holds *the work itself*: tasks, daily logs, content, dates.
+
+Never persist work content (tasks, decisions, log entries) to memory. Never persist preferences or how-we-work patterns to wiki pages.
 
 ## How to respond to common requests
 
@@ -1422,12 +1459,33 @@ export function generateClaudeSettings(backends?: BackendConfig[]): string {
 export function generateUbiquitousLanguageMd(vocabulary?: VocabularyOptions): string {
   const sections: string[] = [];
 
+  // Section 1: Preamble
   sections.push(`# Ubiquitous Language
 
-Controlled vocabulary for this workspace. All team members and AI assistants
-should use these terms consistently.
+Controlled vocabulary for this workspace. When terms in this glossary appear in
+\`CLAUDE.md\`, agents, skills, or wiki content, they mean the definitions below
+— not their generic English meanings. The linter validates that page metadata
+(\`tags\`, \`brands\`) stays inside this vocabulary.`);
 
-## Statuses
+  // Section 2: Brands (template; instance fills the rows)
+  const brandRows = vocabulary?.brands && vocabulary.brands.length > 0
+    ? vocabulary.brands.map((b) => `| ${b} | | | |`).join("\n")
+    : `| <!-- ADD --> | <!-- code --> | <!-- one-line meaning --> | <!-- aliases to avoid --> |`;
+  sections.push(`\n## Brands
+
+Brand or business-unit names this workspace tracks. Empty for workspaces that
+don't have brand-shaped axes — leave the table header in place if you don't
+need it.
+
+| Term | Code | Definition | Aliases to avoid |
+|------|------|------------|------------------|
+${brandRows}`);
+
+  // Section 3: Statuses
+  sections.push(`\n## Statuses
+
+Canonical task statuses. Backend status values get mapped to these via
+\`wiki/status-mapping.md\`.
 
 | Term | Meaning |
 |------|---------|
@@ -1438,31 +1496,98 @@ should use these terms consistently.
 | pending | Waiting on external input |
 | blocked | Cannot proceed |
 | done | Completed |
-| deferred | Postponed indefinitely |
+| deferred | Postponed indefinitely |`);
 
-## Page types
+  // Section 4: Wiki entities
+  sections.push(`\n## Wiki entities
 
-| Term | Meaning |
-|------|---------|
-| daily | A daily work log page (wiki/daily/) |
-| task | A single work item page (wiki/tasks/) |
-| project | A grouping of related tasks (wiki/projects/) |`);
+The named things that live in this workspace.
 
-  if (vocabulary?.brands && vocabulary.brands.length > 0) {
-    sections.push(`\n## Brands\n\n| Term |\n|------|\n${vocabulary.brands.map((b) => `| ${b} |`).join("\n")}`);
-  }
+| Term | Definition | Aliases to avoid |
+|------|------------|------------------|
+| daily page | A YYYY-MM-DD.md file in \`wiki/daily/\` | "today's log" |
+| task page | A page in \`wiki/tasks/\` describing one work item | "ticket" (a ticket is the *external* artifact) |
+| project page | A page in \`wiki/projects/\` grouping related tasks | "epic" |
+| meeting page | A page in \`wiki/meetings/\` for substantive meetings | "meeting note doc" |
+| spike page | An investigation page in \`wiki/spikes/\` | "research doc", "RFC" |
+| activity log | The \`## Activity log\` section on a task page | "comments" (those are external) |
+| log.md | The append-only operations log at \`wiki/log.md\` | "changelog" |`);
 
+  // Section 5: Task sources
+  sections.push(`\n## Task sources
+
+Where new work originates. Each becomes a value of the \`source:\` frontmatter
+field on task pages.
+
+| Term | Definition | Aliases to avoid |
+|------|------------|------------------|
+| jira | A Jira issue tracked via the Jira backend | "Jira ticket" (use "Jira issue") |
+| asana | An Asana task tracked via the Asana backend | "Asana ticket" (use "Asana task") |
+| github | A GitHub issue or pull request | "GH ticket" |
+| internal | A task that originates here, not in any external system | "ad-hoc" |`);
+
+  // Section 6: Operations
+  sections.push(`\n## Operations
+
+Verbs that name workflows and skills.
+
+| Term | Definition | Aliases to avoid |
+|------|------------|------------------|
+| Ingest | Pull data from an external backend into the wiki | "import", "sync" |
+| Push | Write a wiki task into an external backend (create or update) | "send", "post" |
+| Pull | Refresh wiki state from external backends | "fetch" |
+| Lint | Run wiki health and drift checks | "audit" |
+| Good morning | Daily ritual: prioritized morning brief | "standup" |
+| Wrap-up | Daily ritual: end-of-day summary | "EOD" (use "wrap-up") |
+| Query | Read-only historical search via the work-historian agent | "search" (search is a tool; query is the operation) |`);
+
+  // Section 7: Relationships
+  sections.push(`\n## Relationships
+
+How entities connect.
+
+- **Daily ↔ Task**: a daily page references tasks worked on that day in its body wikilinks and \`tasks_touched\` frontmatter. Each task page references the daily pages it was touched on in its \`## Activity log\`.
+- **Task ↔ Project**: a task with \`project: <slug>\` belongs to the project at \`wiki/projects/<slug>.md\`. The project page lists its tasks under \`## Tasks\`.
+- **Task ↔ External**: a task with \`source: <backend>\` and \`<backend>_ref: <id>\` is linked to an external artifact. Drift between them is a linter concern.
+- **Meeting ↔ Tasks**: meeting pages cross-link to tasks discussed; tasks' activity logs reference the meeting page when relevant.`);
+
+  // Section 8: Example dialogue
+  sections.push(`\n## Example dialogue
+
+Canonical phrasings. When an agent or skill produces user-facing text, prefer
+these forms.
+
+<!-- Add 2–3 short examples of how the user typically phrases requests, and
+how Claude responds. This anchors voice consistency for the workspace. -->`);
+
+  // Section 9: Flagged ambiguities
+  sections.push(`\n## Flagged ambiguities
+
+Terms that mean different things in different contexts.
+
+<!-- Add any term that has been confused at least once. Each entry takes the
+form: term — context A meaning — context B meaning — how to disambiguate. -->`);
+
+  // Optional vocabulary sections (teams, labels)
   if (vocabulary?.teams && vocabulary.teams.length > 0) {
     sections.push(`\n## Teams\n\n| Term |\n|------|\n${vocabulary.teams.map((t) => `| ${t} |`).join("\n")}`);
   }
 
   if (vocabulary?.labels && vocabulary.labels.length > 0) {
     sections.push(`\n## Labels\n\n| Term |\n|------|\n${vocabulary.labels.map((l) => `| ${l} |`).join("\n")}`);
+  } else {
+    sections.push(`\n## Labels
+
+Tags allowed on \`tags:\` frontmatter values. The linter flags any tag not in this list.
+
+| Term |
+|------|
+| <!-- ADD --> |`);
   }
 
   sections.push(`\n## Custom terms
 
-Add workspace-specific terms below.
+Workspace-specific vocabulary that doesn't fit the sections above.
 
 <!-- Add your terms here -->
 `);
