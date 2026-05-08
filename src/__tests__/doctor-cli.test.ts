@@ -72,6 +72,7 @@ function createWorkspace(tmpDir: string): void {
   fs.writeFileSync(path.join(tmpDir, ".claude/commands/link.md"), "# Link\n", "utf-8");
   fs.writeFileSync(path.join(tmpDir, ".claude/commands/configure-status-mapping.md"), "# Configure Status Mapping\n", "utf-8");
   fs.writeFileSync(path.join(tmpDir, ".claude/commands/triage.md"), "# Triage\n", "utf-8");
+  fs.writeFileSync(path.join(tmpDir, ".claude/commands/meeting-note.md"), "# Meeting Note\n", "utf-8");
 
   // Agent files
   fs.mkdirSync(path.join(tmpDir, ".claude", "agents"), { recursive: true });
