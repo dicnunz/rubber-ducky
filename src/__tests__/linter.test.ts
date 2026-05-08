@@ -575,6 +575,445 @@ describe("Linter module", () => {
     });
   });
 
+  describe("Jira drift via snapshot", () => {
+    it("flags status mismatch when snapshot status differs", () => {
+      createTestWorkspace(tmpDir);
+
+      // Configure a Jira backend
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: jira
+    project_key: WEB
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        jira_ref: "WEB-123",
+        comment_count: 2,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        driftSnapshot: {
+          jira: { "WEB-123": { status: "done", commentCount: 2 } },
+        },
+      });
+
+      const drift = result.findings.filter((f) => f.rule === "backend-drift");
+      expect(drift.length).toBe(1);
+      expect(drift[0].message).toContain("in-progress");
+      expect(drift[0].message).toContain("done");
+    });
+
+    it("flags new comments when remote count exceeds local", () => {
+      createTestWorkspace(tmpDir);
+
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: jira
+    project_key: WEB
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        jira_ref: "WEB-456",
+        comment_count: 3,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        driftSnapshot: {
+          jira: { "WEB-456": { status: "in-progress", commentCount: 7 } },
+        },
+      });
+
+      const drift = result.findings.filter((f) => f.rule === "backend-drift");
+      expect(drift.length).toBe(1);
+      expect(drift[0].message).toContain("4 new");
+    });
+
+    it("skips drift when ref is absent from snapshot", () => {
+      createTestWorkspace(tmpDir);
+
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: jira
+    project_key: WEB
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        jira_ref: "WEB-999",
+        comment_count: 0,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        driftSnapshot: { jira: {} },
+      });
+
+      const drift = result.findings.filter((f) => f.rule === "backend-drift");
+      expect(drift.length).toBe(0);
+    });
+  });
+
+  describe("Asana drift via snapshot", () => {
+    it("flags new Asana comments via snapshot", () => {
+      createTestWorkspace(tmpDir);
+
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: asana
+    workspace_id: "12345"
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        asana_ref: "98765",
+        comment_count: 1,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        driftSnapshot: {
+          asana: { "98765": { commentCount: 4 } },
+        },
+      });
+
+      const drift = result.findings.filter((f) => f.rule === "backend-drift");
+      expect(drift.length).toBe(1);
+      expect(drift[0].message).toContain("Asana has 4");
+    });
+  });
+
+  describe("missing-due-date check", () => {
+    it("flags tasks where backend has due_on but wiki due: is blank (Jira)", () => {
+      createTestWorkspace(tmpDir);
+
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: jira
+    project_key: WEB
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        jira_ref: "WEB-123",
+        due: null,
+        comment_count: 0,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        checkMissingDueDates: true,
+        driftSnapshot: {
+          jira: { "WEB-123": { due: "2026-06-15" } },
+        },
+      });
+
+      const missing = result.findings.filter((f) => f.rule === "missing-due-date");
+      expect(missing.length).toBe(1);
+      expect(missing[0].message).toContain("2026-06-15");
+    });
+
+    it("does not flag when wiki has a due date set", () => {
+      createTestWorkspace(tmpDir);
+
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: jira
+    project_key: WEB
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        jira_ref: "WEB-123",
+        due: "2026-06-10",
+        comment_count: 0,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        checkMissingDueDates: true,
+        driftSnapshot: {
+          jira: { "WEB-123": { due: "2026-06-15" } },
+        },
+      });
+
+      const missing = result.findings.filter((f) => f.rule === "missing-due-date");
+      expect(missing.length).toBe(0);
+    });
+
+    it("is off by default (does not flag without explicit checkMissingDueDates)", () => {
+      createTestWorkspace(tmpDir);
+
+      fs.writeFileSync(
+        path.join(tmpDir, "workspace.md"),
+        `---
+name: test
+purpose: testing
+version: "0.1.0"
+created: "2024-01-01"
+backends:
+  - type: jira
+    project_key: WEB
+---
+
+# Test
+`,
+        "utf-8"
+      );
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "task.md", {
+        title: "Task",
+        type: "task",
+        status: "in-progress",
+        jira_ref: "WEB-123",
+        due: null,
+        comment_count: 0,
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, {
+        driftSnapshot: {
+          jira: { "WEB-123": { due: "2026-06-15" } },
+        },
+      });
+
+      const missing = result.findings.filter((f) => f.rule === "missing-due-date");
+      expect(missing.length).toBe(0);
+    });
+  });
+
+  describe("ASAP hygiene", () => {
+    it("does nothing when asap.md is absent", () => {
+      createTestWorkspace(tmpDir);
+      const result = runLinter(tmpDir, { checkAsapHygiene: true });
+      const asap = result.findings.filter((f) => f.rule.startsWith("asap-"));
+      expect(asap.length).toBe(0);
+    });
+
+    it("does nothing when checkAsapHygiene is off (default)", () => {
+      createTestWorkspace(tmpDir);
+      const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/asap.md"),
+        `# ASAP\n\n- [ ] ${old} — Old item\n`,
+        "utf-8"
+      );
+
+      const result = runLinter(tmpDir);
+      const asap = result.findings.filter((f) => f.rule.startsWith("asap-"));
+      expect(asap.length).toBe(0);
+    });
+
+    it("flags stale unresolved ASAP items", () => {
+      createTestWorkspace(tmpDir);
+      const old = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/asap.md"),
+        `# ASAP\n\n- [ ] ${old} — Forgotten thing\n`,
+        "utf-8"
+      );
+
+      const result = runLinter(tmpDir, { checkAsapHygiene: true });
+      const stale = result.findings.filter((f) => f.rule === "asap-stale");
+      expect(stale.length).toBe(1);
+      expect(stale[0].message).toContain("Forgotten thing");
+    });
+
+    it("flags malformed lines", () => {
+      createTestWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/asap.md"),
+        `# ASAP\n\n- [?] not a valid checkbox\n`,
+        "utf-8"
+      );
+
+      const result = runLinter(tmpDir, { checkAsapHygiene: true });
+      const malformed = result.findings.filter((f) => f.rule === "asap-format");
+      expect(malformed.length).toBe(1);
+    });
+
+    it("emits progress-rot info when resolved items accumulate", () => {
+      createTestWorkspace(tmpDir);
+      const recent = new Date().toISOString();
+      const lines = [
+        "# ASAP",
+        "",
+        `- [x] ${recent} — A (resolved: ${recent})`,
+        `- [x] ${recent} — B (resolved: ${recent})`,
+        `- [x] ${recent} — C (resolved: ${recent})`,
+        `- [ ] ${recent} — D`,
+      ];
+      fs.writeFileSync(path.join(tmpDir, "wiki/asap.md"), lines.join("\n") + "\n", "utf-8");
+
+      const result = runLinter(tmpDir, { checkAsapHygiene: true });
+      const rot = result.findings.filter((f) => f.rule === "asap-progress-rot");
+      expect(rot.length).toBe(1);
+    });
+
+    it("respects custom asapStaleDays threshold", () => {
+      createTestWorkspace(tmpDir);
+      const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/asap.md"),
+        `# ASAP\n\n- [ ] ${sevenDaysAgo} — Recent\n`,
+        "utf-8"
+      );
+
+      // 14d threshold (default): 7d old → not stale
+      const r1 = runLinter(tmpDir, { checkAsapHygiene: true });
+      expect(r1.findings.filter((f) => f.rule === "asap-stale").length).toBe(0);
+
+      // 3d threshold: 7d old → stale
+      const r2 = runLinter(tmpDir, { checkAsapHygiene: true, asapStaleDays: 3 });
+      expect(r2.findings.filter((f) => f.rule === "asap-stale").length).toBe(1);
+    });
+  });
+
+  describe("orphan-by-status toggle", () => {
+    it("default behavior: emits orphan-page rule for all unlinked pages", () => {
+      createTestWorkspace(tmpDir);
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "active.md", {
+        title: "Active",
+        type: "task",
+        status: "in-progress",
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "closed.md", {
+        title: "Closed",
+        type: "task",
+        status: "done",
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir);
+      const orphans = result.findings.filter((f) =>
+        f.rule.startsWith("orphan-page")
+      );
+      expect(orphans.length).toBe(2);
+      // All emit the unified rule by default
+      expect(orphans.every((f) => f.rule === "orphan-page")).toBe(true);
+    });
+
+    it("with splitOrphansByStatus, splits done from active", () => {
+      createTestWorkspace(tmpDir);
+
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "active.md", {
+        title: "Active",
+        type: "task",
+        status: "in-progress",
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+      writePageFile(path.join(tmpDir, "wiki/tasks"), "closed.md", {
+        title: "Closed",
+        type: "task",
+        status: "done",
+        created: new Date().toISOString(),
+        updated: new Date().toISOString(),
+      });
+
+      const result = runLinter(tmpDir, { splitOrphansByStatus: true });
+      const active = result.findings.filter((f) => f.rule === "orphan-page-active");
+      const done = result.findings.filter((f) => f.rule === "orphan-page-done");
+
+      expect(active.length).toBe(1);
+      expect(active[0].file).toMatch(/active\.md/);
+      expect(done.length).toBe(1);
+      expect(done[0].file).toMatch(/closed\.md/);
+    });
+  });
+
   describe("empty daily page check", () => {
     it("flags daily pages with morning_brief set but no task wikilinks", () => {
       createTestWorkspace(tmpDir);

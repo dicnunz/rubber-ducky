@@ -39,7 +39,57 @@ export interface LinterOptions {
    * `in-review`).
    */
   staleDaysPerStatus?: Record<string, number>;
+  /**
+   * When true, orphan-page findings split by task status:
+   *   - `orphan-page-active` — orphaned task pages with non-done status
+   *     (more urgent — these were likely created and forgotten)
+   *   - `orphan-page-done`   — orphaned task pages with `done` status
+   *     (cleanup hint — closed tasks that were never linked anywhere)
+   * Default false: a single `orphan-page` rule covers all orphans uniformly.
+   */
+  splitOrphansByStatus?: boolean;
+  /**
+   * Pre-fetched remote-state snapshots for non-GitHub backends. Lets callers
+   * async-load drift state upstream and pass synchronous lookups to the linter.
+   *
+   * Keys are issue/task refs as they appear in the wiki page's `<backend>_ref`
+   * field (e.g., "WEB-123" for Jira, the GID for Asana). When a key is absent
+   * from the snapshot, drift checking is skipped for that page.
+   */
+  driftSnapshot?: {
+    jira?: Record<
+      string,
+      { status?: string; commentCount?: number; due?: string | null }
+    >;
+    asana?: Record<
+      string,
+      { status?: string; commentCount?: number; due?: string | null }
+    >;
+  };
+  /**
+   * When true (and a `driftSnapshot` is provided), flag tasks where the
+   * remote backend has a due date set but the wiki page's `due:` field is
+   * blank. Default false — many workspaces don't track due dates and this
+   * check would just generate noise there.
+   */
+  checkMissingDueDates?: boolean;
+  /**
+   * When true, scan `wiki/asap.md` (if it exists) for hygiene issues:
+   * malformed lines, stale unresolved items, and resolved items that
+   * weren't cleared. Default false — workspaces without an ASAP list
+   * need not opt in.
+   */
+  checkAsapHygiene?: boolean;
+  /**
+   * Day threshold for "stale" ASAP items. Pending items older than this
+   * are flagged. Default 14.
+   */
+  asapStaleDays?: number;
 }
+
+const DEFAULT_ASAP_STALE_DAYS = 14;
+const ASAP_PENDING_LINE_RE = /^- \[ \] (\S+) — (.+)$/;
+const ASAP_RESOLVED_LINE_RE = /^- \[x\] (\S+) — (.+?)\s+\(resolved: (\S+)\)$/;
 
 const DEFAULT_STALE_DAYS = 7;
 
@@ -71,12 +121,22 @@ export function runLinter(
       options?.staleDaysPerStatus
     )
   );
-  findings.push(...checkOrphanPages(workspaceRoot, pages));
+  findings.push(
+    ...checkOrphanPages(workspaceRoot, pages, options?.splitOrphansByStatus ?? false)
+  );
   findings.push(...checkBrokenWikilinks(workspaceRoot, pages));
   findings.push(...checkFrontmatter(pages));
   findings.push(...checkVocabulary(pages, vocabulary));
   findings.push(...checkEmptyDailyPages(pages));
   findings.push(...checkBackendDrift(workspaceRoot, pages, options));
+  if (options?.checkAsapHygiene) {
+    findings.push(
+      ...checkAsapHygiene(
+        workspaceRoot,
+        options.asapStaleDays ?? DEFAULT_ASAP_STALE_DAYS
+      )
+    );
+  }
 
   return {
     findings,
@@ -209,7 +269,11 @@ function checkEmptyDailyPages(pages: PageEntry[]): LintFinding[] {
   return findings;
 }
 
-function checkOrphanPages(workspaceRoot: string, pages: PageEntry[]): LintFinding[] {
+function checkOrphanPages(
+  workspaceRoot: string,
+  pages: PageEntry[],
+  splitByStatus: boolean
+): LintFinding[] {
   const findings: LintFinding[] = [];
 
   // Collect all wikilink targets across all wiki files (including index.md)
@@ -230,7 +294,19 @@ function checkOrphanPages(workspaceRoot: string, pages: PageEntry[]): LintFindin
     if (page.type === "daily") continue;
 
     const isLinked = linkedPaths.has(page.relativePath);
-    if (!isLinked) {
+    if (isLinked) continue;
+
+    if (splitByStatus && page.type === "task") {
+      const status = page.data.status as string | undefined;
+      const rule = status === "done" ? "orphan-page-done" : "orphan-page-active";
+      const qualifier = status === "done" ? "(closed)" : "(active)";
+      findings.push({
+        rule,
+        severity: "warning",
+        file: page.relativePath,
+        message: `Page "${page.data.title}" ${qualifier} is not linked from any other page`,
+      });
+    } else {
       findings.push({
         rule: "orphan-page",
         severity: "warning",
@@ -406,6 +482,79 @@ interface GhIssueJson {
   comments: { body: string; author: { login: string }; createdAt: string }[];
 }
 
+/**
+ * Inspect wiki/asap.md (if present) for hygiene issues.
+ * - malformed lines (unrecognized format)
+ * - stale unresolved items (older than `staleDays`)
+ * - progress-rot: resolved items still in the file (suggest archiving)
+ *
+ * Workspaces without an asap.md silently skip this check.
+ */
+function checkAsapHygiene(workspaceRoot: string, staleDays: number): LintFinding[] {
+  const findings: LintFinding[] = [];
+  const asapPath = path.join(workspaceRoot, "wiki", "asap.md");
+  if (!fs.existsSync(asapPath)) return findings;
+
+  const content = fs.readFileSync(asapPath, "utf-8");
+  const lines = content.split("\n");
+  const now = Date.now();
+  const staleThreshold = staleDays * 24 * 60 * 60 * 1000;
+
+  let pendingCount = 0;
+  let staleCount = 0;
+  let resolvedCount = 0;
+  let malformedCount = 0;
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim() === "") continue;
+    if (line.startsWith("#")) continue; // header
+
+    // Lines starting with "- [" must match one of the two formats
+    if (!line.startsWith("- [")) continue;
+
+    const pendingMatch = line.match(ASAP_PENDING_LINE_RE);
+    const resolvedMatch = line.match(ASAP_RESOLVED_LINE_RE);
+
+    if (pendingMatch) {
+      pendingCount++;
+      const created = new Date(pendingMatch[1]).getTime();
+      if (!isNaN(created) && now - created > staleThreshold) {
+        staleCount++;
+        const daysOld = Math.floor((now - created) / (24 * 60 * 60 * 1000));
+        findings.push({
+          rule: "asap-stale",
+          severity: "warning",
+          file: "wiki/asap.md",
+          message: `ASAP item is ${daysOld} days old without resolution: "${pendingMatch[2].slice(0, 60)}${pendingMatch[2].length > 60 ? "..." : ""}"`,
+        });
+      }
+    } else if (resolvedMatch) {
+      resolvedCount++;
+    } else {
+      malformedCount++;
+      findings.push({
+        rule: "asap-format",
+        severity: "warning",
+        file: "wiki/asap.md",
+        message: `Line ${i + 1} doesn't match the ASAP format: ${line.trim().slice(0, 80)}`,
+      });
+    }
+  }
+
+  // Progress-rot: if more than half of items are resolved, suggest archiving
+  if (resolvedCount > 0 && resolvedCount >= pendingCount && resolvedCount + pendingCount >= 4) {
+    findings.push({
+      rule: "asap-progress-rot",
+      severity: "info",
+      file: "wiki/asap.md",
+      message: `${resolvedCount} resolved item(s) accumulating in asap.md — consider archiving them`,
+    });
+  }
+
+  return findings;
+}
+
 function checkBackendDrift(
   workspaceRoot: string,
   pages: PageEntry[],
@@ -423,20 +572,85 @@ function checkBackendDrift(
   if (config.backends.length === 0) return findings;
 
   const hasGitHub = config.backends.some((b) => b.type === "github");
-  if (!hasGitHub) return findings;
+  const hasJira = config.backends.some((b) => b.type === "jira");
+  const hasAsana = config.backends.some((b) => b.type === "asana");
 
-  // Check each task that has a gh_ref
+  if (hasGitHub) {
+    findings.push(...checkGitHubDrift(pages, options?.backendExec));
+  }
+  if (hasJira && options?.driftSnapshot?.jira) {
+    findings.push(...checkJiraDrift(pages, options.driftSnapshot.jira));
+  }
+  if (hasAsana && options?.driftSnapshot?.asana) {
+    findings.push(...checkAsanaDrift(pages, options.driftSnapshot.asana));
+  }
+
+  if (options?.checkMissingDueDates && options.driftSnapshot) {
+    findings.push(...checkMissingDueDates(pages, options.driftSnapshot));
+  }
+
+  return findings;
+}
+
+/**
+ * Flag tasks where the remote backend has a due date but the wiki page's
+ * `due:` field is null/empty. Run only when explicitly enabled — many
+ * workspaces don't use due dates and this would be noisy by default.
+ */
+function checkMissingDueDates(
+  pages: PageEntry[],
+  snapshot: NonNullable<LinterOptions["driftSnapshot"]>
+): LintFinding[] {
+  const findings: LintFinding[] = [];
+
+  for (const page of pages) {
+    if (page.type !== "task") continue;
+
+    const localDue = page.data.due;
+    const hasLocalDue =
+      localDue !== null && localDue !== undefined && localDue !== "";
+    if (hasLocalDue) continue; // local has a due date — nothing missing
+
+    const jiraRef = page.data.jira_ref as string | undefined;
+    const asanaRef = page.data.asana_ref as string | undefined;
+
+    let remoteDue: string | null | undefined;
+    let backendName: string | undefined;
+    if (jiraRef && snapshot.jira?.[jiraRef]?.due) {
+      remoteDue = snapshot.jira[jiraRef].due;
+      backendName = "Jira";
+    } else if (asanaRef && snapshot.asana?.[asanaRef]?.due) {
+      remoteDue = snapshot.asana[asanaRef].due;
+      backendName = "Asana";
+    }
+
+    if (remoteDue && backendName) {
+      findings.push({
+        rule: "missing-due-date",
+        severity: "warning",
+        file: page.relativePath,
+        message: `${backendName} has a due date (${remoteDue}) but wiki due: is blank`,
+      });
+    }
+  }
+
+  return findings;
+}
+
+function checkGitHubDrift(
+  pages: PageEntry[],
+  exec?: (args: string[]) => string
+): LintFinding[] {
+  const findings: LintFinding[] = [];
+  if (!exec) return findings;
+
   for (const page of pages) {
     if (page.type !== "task") continue;
     const ghRef = page.data.gh_ref as string | undefined;
     if (!ghRef) continue;
 
     try {
-      const exec = options?.backendExec;
-      if (!exec) continue; // Skip if no exec provided (can't check without gh CLI mock)
-
       const jsonFields = "number,title,body,state,url,labels,comments";
-      // Extract issue/PR number from URL
       const refMatch = ghRef.match(/\/(\d+)$/);
       if (!refMatch) continue;
       const ref = refMatch[1];
@@ -444,7 +658,6 @@ function checkBackendDrift(
       const output = exec(["issue", "view", ref, "--json", jsonFields]);
       const data: GhIssueJson = JSON.parse(output);
 
-      // Check status mismatch
       const labels = data.labels.map((l) => l.name);
       const remoteStatus = mapGitHubStateToStatus(data.state, labels);
       const localStatus = page.data.status as string;
@@ -458,7 +671,6 @@ function checkBackendDrift(
         });
       }
 
-      // Check comment count
       const localComments = (page.data.comment_count as number) ?? 0;
       const remoteComments = data.comments.length;
 
@@ -471,7 +683,95 @@ function checkBackendDrift(
         });
       }
     } catch {
-      // Skip individual task drift checks on error
+      // Skip on error
+    }
+  }
+
+  return findings;
+}
+
+/**
+ * Check drift for Jira-sourced tasks against a pre-fetched snapshot.
+ * Snapshot keys are Jira issue keys (e.g. "WEB-123") matching `jira_ref` values.
+ */
+function checkJiraDrift(
+  pages: PageEntry[],
+  snapshot: Record<string, { status?: string; commentCount?: number }>
+): LintFinding[] {
+  const findings: LintFinding[] = [];
+
+  for (const page of pages) {
+    if (page.type !== "task") continue;
+    const jiraRef = page.data.jira_ref as string | undefined;
+    if (!jiraRef) continue;
+
+    const remote = snapshot[jiraRef];
+    if (!remote) continue; // Page not in snapshot — skip drift check
+
+    if (remote.status && page.data.status && remote.status !== page.data.status) {
+      findings.push({
+        rule: "backend-drift",
+        severity: "warning",
+        file: page.relativePath,
+        message: `Status mismatch: wiki says "${page.data.status}", Jira says "${remote.status}"`,
+      });
+    }
+
+    if (typeof remote.commentCount === "number") {
+      const localComments = (page.data.comment_count as number | undefined) ?? 0;
+      if (remote.commentCount > localComments) {
+        const newCount = remote.commentCount - localComments;
+        findings.push({
+          rule: "backend-drift",
+          severity: "warning",
+          file: page.relativePath,
+          message: `New comments: wiki has ${localComments}, Jira has ${remote.commentCount} (${newCount} new)`,
+        });
+      }
+    }
+  }
+
+  return findings;
+}
+
+/**
+ * Check drift for Asana-sourced tasks against a pre-fetched snapshot.
+ * Snapshot keys are Asana task GIDs matching `asana_ref` values.
+ */
+function checkAsanaDrift(
+  pages: PageEntry[],
+  snapshot: Record<string, { status?: string; commentCount?: number }>
+): LintFinding[] {
+  const findings: LintFinding[] = [];
+
+  for (const page of pages) {
+    if (page.type !== "task") continue;
+    const asanaRef = page.data.asana_ref as string | undefined;
+    if (!asanaRef) continue;
+
+    const remote = snapshot[asanaRef];
+    if (!remote) continue;
+
+    if (remote.status && page.data.status && remote.status !== page.data.status) {
+      findings.push({
+        rule: "backend-drift",
+        severity: "warning",
+        file: page.relativePath,
+        message: `Status mismatch: wiki says "${page.data.status}", Asana says "${remote.status}"`,
+      });
+    }
+
+    if (typeof remote.commentCount === "number") {
+      const localComments = (page.data.comment_count as number | undefined) ?? 0;
+      if (remote.commentCount > localComments) {
+        const newCount = remote.commentCount - localComments;
+        findings.push({
+          rule: "backend-drift",
+          severity: "warning",
+          file: page.relativePath,
+          message: `New comments: wiki has ${localComments}, Asana has ${remote.commentCount} (${newCount} new)`,
+        });
+      }
     }
   }
 
