@@ -354,24 +354,13 @@ describe("Linter module", () => {
         updated: new Date().toISOString(),
       });
 
-      // Mock backend returns CLOSED issue (done), but wiki says in-progress
-      const mockExec = (args: string[]): string => {
-        if (args[0] === "issue" && args[1] === "view") {
-          return JSON.stringify({
-            number: 1,
-            title: "Drifted task",
-            body: "",
-            state: "CLOSED",
-            url: "https://github.com/owner/repo/issues/1",
-            labels: [],
-            comments: [],
-          });
-        }
-        if (args[0] === "auth") return "account testuser";
-        return "";
-      };
-
-      const result = runLinter(tmpDir, { backendExec: mockExec });
+      const result = runLinter(tmpDir, {
+        driftSnapshot: {
+          github: {
+            "https://github.com/owner/repo/issues/1": { status: "done" },
+          },
+        },
+      });
       const driftFindings = result.findings.filter((f: LintFinding) => f.rule === "backend-drift");
 
       expect(driftFindings.length).toBe(1);
@@ -397,27 +386,13 @@ describe("Linter module", () => {
         updated: new Date().toISOString(),
       });
 
-      const mockExec = (args: string[]): string => {
-        if (args[0] === "issue" && args[1] === "view") {
-          return JSON.stringify({
-            number: 2,
-            title: "Comments task",
-            body: "",
-            state: "OPEN",
-            url: "https://github.com/owner/repo/issues/2",
-            labels: [],
-            comments: [
-              { body: "first", author: { login: "user" }, createdAt: "2024-01-01" },
-              { body: "second", author: { login: "user" }, createdAt: "2024-01-02" },
-              { body: "third", author: { login: "user" }, createdAt: "2024-01-03" },
-            ],
-          });
-        }
-        if (args[0] === "auth") return "account testuser";
-        return "";
-      };
-
-      const result = runLinter(tmpDir, { backendExec: mockExec });
+      const result = runLinter(tmpDir, {
+        driftSnapshot: {
+          github: {
+            "https://github.com/owner/repo/issues/2": { status: "to-do", commentCount: 3 },
+          },
+        },
+      });
       const driftFindings = result.findings.filter((f: LintFinding) => f.rule === "backend-drift");
 
       expect(driftFindings.some((f: LintFinding) => f.message.match(/comment/i))).toBe(true);

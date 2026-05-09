@@ -1,6 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { stringify as yamlStringify } from "yaml";
+import { generateDailyPage, recordDailyTouch } from "./daily.js";
 
 export interface PageResult {
   filePath: string;
@@ -45,46 +46,6 @@ export function slugifyPreserveCase(text: string): string {
   return text
     .replace(/[^a-zA-Z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
-}
-
-/**
- * Generate a daily page with correct frontmatter and body sections.
- */
-export function generateDailyPage(date?: string): PageGeneratorResult {
-  const pageDate = date ?? new Date().toISOString().split("T")[0];
-  const now = new Date().toISOString();
-
-  const frontmatter = {
-    title: pageDate,
-    type: "daily",
-    created: now,
-    updated: now,
-    active_task: null,
-    morning_brief: false,
-    wrap_up: false,
-    tasks_touched: [],
-    projects_touched: [],
-  };
-
-  const yaml = yamlStringify(frontmatter).trimEnd();
-  const body = `## Focus
-
-## Work log
-
-## Completed today
-
-## Carried over
-
-## Notes & context
-
-## Blockers
-`;
-
-  return {
-    filename: `${pageDate}.md`,
-    directory: "wiki/daily",
-    content: `---\n${yaml}\n---\n${body}`,
-  };
 }
 
 /**
@@ -318,6 +279,15 @@ export function createPage(
   // Ensure directory exists
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
   fs.writeFileSync(filePath, generated.content, "utf-8");
+
+  // Record on the relevant daily page so the workspace's temporal spine
+  // reflects what was created today (or on the meeting's date).
+  if (pageType === "meeting") {
+    const meetingDate = opts?.date ?? new Date().toISOString().split("T")[0];
+    recordDailyTouch(workspaceRoot, "meetings_touched", relativePath, meetingDate);
+  } else if (pageType === "spike") {
+    recordDailyTouch(workspaceRoot, "spikes_touched", relativePath);
+  }
 
   return {
     filePath,

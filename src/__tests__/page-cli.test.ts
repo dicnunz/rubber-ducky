@@ -344,6 +344,55 @@ describe("page CLI", () => {
       expect(fm.attendees).toEqual(["Brandt", "Kelly"]);
       expect(fm.project).toBe("horizon-meyer");
     });
+
+    it("appends the meeting path to the meeting-date's daily page meetings_touched", () => {
+      runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "meeting",
+          "Q2 kickoff",
+          "--date",
+          "2026-05-08",
+        ],
+        tmpDir
+      );
+
+      const dailyPath = path.join(tmpDir, "wiki", "daily", "2026-05-08.md");
+      const dailyContent = fs.readFileSync(dailyPath, "utf-8");
+      const fm = parseYaml(dailyContent.match(/^---\n([\s\S]*?)\n---/)![1]);
+
+      expect(fm.meetings_touched).toEqual([
+        "wiki/meetings/2026-05-08-q2-kickoff.md",
+      ]);
+    });
+
+    it("creates the daily page for the meeting date if missing", () => {
+      const dailyPath = path.join(tmpDir, "wiki", "daily", "2024-01-15.md");
+      expect(fs.existsSync(dailyPath)).toBe(false);
+
+      runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "meeting",
+          "Backdated note",
+          "--date",
+          "2024-01-15",
+        ],
+        tmpDir
+      );
+
+      expect(fs.existsSync(dailyPath)).toBe(true);
+      const fm = parseYaml(
+        fs.readFileSync(dailyPath, "utf-8").match(/^---\n([\s\S]*?)\n---/)![1]
+      );
+      expect(fm.meetings_touched).toEqual([
+        "wiki/meetings/2024-01-15-backdated-note.md",
+      ]);
+    });
   });
 
   describe("page create spike", () => {
@@ -397,6 +446,30 @@ describe("page CLI", () => {
       expect(fm.verdict).toBeNull();
       expect(fm.vendor).toBe("Klaviyo");
       expect(fm.project).toBe("app-audit");
+    });
+
+    it("appends the spike path to today's daily page spikes_touched", () => {
+      runCli(
+        [
+          "--json",
+          "page",
+          "create",
+          "spike",
+          "Evaluate Klaviyo",
+        ],
+        tmpDir
+      );
+
+      const today = new Date().toISOString().split("T")[0];
+      const dailyPath = path.join(tmpDir, "wiki", "daily", `${today}.md`);
+      const fm = parseYaml(
+        fs.readFileSync(dailyPath, "utf-8").match(/^---\n([\s\S]*?)\n---/)![1]
+      );
+
+      expect(fm.spikes_touched).toEqual([
+        "wiki/spikes/evaluate-klaviyo.md",
+      ]);
+      expect(fm.meetings_touched).toEqual([]);
     });
   });
 });

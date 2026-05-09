@@ -5,13 +5,13 @@ import * as os from "node:os";
 
 import {
   slugify,
-  generateDailyPage,
   generateTaskPage,
   generateProjectPage,
   generateMeetingPage,
   generateSpikePage,
   createPage,
 } from "../lib/page.js";
+import { generateDailyPage } from "../lib/daily.js";
 import { parseFrontmatter, validateFrontmatter } from "../lib/frontmatter.js";
 
 describe("slugify", () => {
@@ -87,6 +87,8 @@ describe("generateDailyPage", () => {
     expect(parsed!.data).toHaveProperty("wrap_up");
     expect(parsed!.data).toHaveProperty("tasks_touched");
     expect(parsed!.data).toHaveProperty("projects_touched");
+    expect(parsed!.data).toHaveProperty("meetings_touched");
+    expect(parsed!.data).toHaveProperty("spikes_touched");
   });
 
   it("has projects_touched defaulting to empty array", () => {
@@ -94,6 +96,14 @@ describe("generateDailyPage", () => {
     const parsed = parseFrontmatter(result.content);
 
     expect(parsed!.data.projects_touched).toEqual([]);
+  });
+
+  it("has meetings_touched and spikes_touched defaulting to empty arrays", () => {
+    const result = generateDailyPage("2024-03-15");
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.meetings_touched).toEqual([]);
+    expect(parsed!.data.spikes_touched).toEqual([]);
   });
 
   it("has wrap_up defaulting to false", () => {

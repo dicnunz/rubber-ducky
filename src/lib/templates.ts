@@ -1459,7 +1459,6 @@ export function generateClaudeSettings(backends?: BackendConfig[]): string {
 export function generateUbiquitousLanguageMd(vocabulary?: VocabularyOptions): string {
   const sections: string[] = [];
 
-  // Section 1: Preamble
   sections.push(`# Ubiquitous Language
 
 Controlled vocabulary for this workspace. When terms in this glossary appear in
@@ -1467,7 +1466,6 @@ Controlled vocabulary for this workspace. When terms in this glossary appear in
 — not their generic English meanings. The linter validates that page metadata
 (\`tags\`, \`brands\`) stays inside this vocabulary.`);
 
-  // Section 2: Brands (template; instance fills the rows)
   const brandRows = vocabulary?.brands && vocabulary.brands.length > 0
     ? vocabulary.brands.map((b) => `| ${b} | | | |`).join("\n")
     : `| <!-- ADD --> | <!-- code --> | <!-- one-line meaning --> | <!-- aliases to avoid --> |`;
@@ -1481,7 +1479,6 @@ need it.
 |------|------|------------|------------------|
 ${brandRows}`);
 
-  // Section 3: Statuses
   sections.push(`\n## Statuses
 
 Canonical task statuses. Backend status values get mapped to these via
@@ -1498,7 +1495,6 @@ Canonical task statuses. Backend status values get mapped to these via
 | done | Completed |
 | deferred | Postponed indefinitely |`);
 
-  // Section 4: Wiki entities
   sections.push(`\n## Wiki entities
 
 The named things that live in this workspace.
@@ -1513,7 +1509,6 @@ The named things that live in this workspace.
 | activity log | The \`## Activity log\` section on a task page | "comments" (those are external) |
 | log.md | The append-only operations log at \`wiki/log.md\` | "changelog" |`);
 
-  // Section 5: Task sources
   sections.push(`\n## Task sources
 
 Where new work originates. Each becomes a value of the \`source:\` frontmatter
@@ -1526,7 +1521,6 @@ field on task pages.
 | github | A GitHub issue or pull request | "GH ticket" |
 | internal | A task that originates here, not in any external system | "ad-hoc" |`);
 
-  // Section 6: Operations
   sections.push(`\n## Operations
 
 Verbs that name workflows and skills.
@@ -1541,7 +1535,6 @@ Verbs that name workflows and skills.
 | Wrap-up | Daily ritual: end-of-day summary | "EOD" (use "wrap-up") |
 | Query | Read-only historical search via the work-historian agent | "search" (search is a tool; query is the operation) |`);
 
-  // Section 7: Relationships
   sections.push(`\n## Relationships
 
 How entities connect.
@@ -1551,7 +1544,6 @@ How entities connect.
 - **Task ↔ External**: a task with \`source: <backend>\` and \`<backend>_ref: <id>\` is linked to an external artifact. Drift between them is a linter concern.
 - **Meeting ↔ Tasks**: meeting pages cross-link to tasks discussed; tasks' activity logs reference the meeting page when relevant.`);
 
-  // Section 8: Example dialogue
   sections.push(`\n## Example dialogue
 
 Canonical phrasings. When an agent or skill produces user-facing text, prefer
@@ -1560,7 +1552,6 @@ these forms.
 <!-- Add 2–3 short examples of how the user typically phrases requests, and
 how Claude responds. This anchors voice consistency for the workspace. -->`);
 
-  // Section 9: Flagged ambiguities
   sections.push(`\n## Flagged ambiguities
 
 Terms that mean different things in different contexts.
@@ -1568,7 +1559,6 @@ Terms that mean different things in different contexts.
 <!-- Add any term that has been confused at least once. Each entry takes the
 form: term — context A meaning — context B meaning — how to disambiguate. -->`);
 
-  // Optional vocabulary sections (teams, labels)
   if (vocabulary?.teams && vocabulary.teams.length > 0) {
     sections.push(`\n## Teams\n\n| Term |\n|------|\n${vocabulary.teams.map((t) => `| ${t} |`).join("\n")}`);
   }

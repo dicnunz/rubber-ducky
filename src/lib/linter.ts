@@ -3,7 +3,6 @@ import * as path from "node:path";
 import { parseFrontmatter, validateFrontmatter } from "./frontmatter.js";
 import { loadWorkspaceConfig } from "./workspace.js";
 import { getBackend } from "./backend.js";
-import { mapGitHubStateToStatus } from "./github-backend.js";
 
 export type Severity = "error" | "warning" | "info";
 
@@ -24,8 +23,19 @@ export interface LintResult {
   };
 }
 
+/**
+ * One backend's view of a single tracked task, as the snapshot builder hands it
+ * to the linter. All fields optional — backends populate what they have.
+ * `status` is the canonical wiki status (already mapped from the backend's
+ * native form); the linter compares strings.
+ */
+export interface BackendDriftEntry {
+  status?: string;
+  commentCount?: number;
+  due?: string | null;
+}
+
 export interface LinterOptions {
-  backendExec?: (args: string[]) => string;
   /**
    * Default stale threshold (in days) applied to any task whose status is
    * not overridden by `staleDaysPerStatus`. Default: 7.
@@ -49,22 +59,22 @@ export interface LinterOptions {
    */
   splitOrphansByStatus?: boolean;
   /**
-   * Pre-fetched remote-state snapshots for non-GitHub backends. Lets callers
-   * async-load drift state upstream and pass synchronous lookups to the linter.
+   * Pre-fetched remote-state snapshots, one map per backend. Callers async-load
+   * drift state upstream (running `gh issue view`, Jira REST, Asana REST,
+   * applying status mapping) and hand the linter synchronous lookups.
    *
    * Keys are issue/task refs as they appear in the wiki page's `<backend>_ref`
-   * field (e.g., "WEB-123" for Jira, the GID for Asana). When a key is absent
-   * from the snapshot, drift checking is skipped for that page.
+   * field — for GitHub this is the issue URL, for Jira the issue key
+   * (e.g. "WEB-123"), for Asana the task GID. The snapshot's `status` is the
+   * canonical wiki status, already mapped from the backend's native form
+   * (the linter compares strings; mapping is the snapshot builder's job).
+   * When a key is absent from the snapshot, drift checking is skipped for
+   * that page.
    */
   driftSnapshot?: {
-    jira?: Record<
-      string,
-      { status?: string; commentCount?: number; due?: string | null }
-    >;
-    asana?: Record<
-      string,
-      { status?: string; commentCount?: number; due?: string | null }
-    >;
+    github?: Record<string, BackendDriftEntry>;
+    jira?: Record<string, BackendDriftEntry>;
+    asana?: Record<string, BackendDriftEntry>;
   };
   /**
    * When true (and a `driftSnapshot` is provided), flag tasks where the
@@ -426,45 +436,26 @@ function loadVocabulary(workspaceRoot: string): ControlledVocabulary | null {
   return { labels, brands };
 }
 
-function checkVocabulary(
+function checkVocabularyAxis(
   pages: PageEntry[],
-  vocabulary: ControlledVocabulary | null
+  vocabulary: string[],
+  opts: { field: string; itemLabel: string; sectionHeading: string }
 ): LintFinding[] {
-  if (!vocabulary) return [];
   const findings: LintFinding[] = [];
 
   for (const page of pages) {
-    if (vocabulary.labels) {
-      const tags = page.data.tags;
-      if (Array.isArray(tags)) {
-        for (const tag of tags) {
-          const tagStr = String(tag);
-          if (!vocabulary.labels.includes(tagStr)) {
-            findings.push({
-              rule: "vocabulary-violation",
-              severity: "warning",
-              file: page.relativePath,
-              message: `Tag "${tagStr}" is not in the controlled vocabulary (UBIQUITOUS_LANGUAGE.md ## Labels)`,
-            });
-          }
-        }
-      }
-    }
+    const values = page.data[opts.field];
+    if (!Array.isArray(values)) continue;
 
-    if (vocabulary.brands) {
-      const brands = page.data.brands;
-      if (Array.isArray(brands)) {
-        for (const brand of brands) {
-          const brandStr = String(brand);
-          if (!vocabulary.brands.includes(brandStr)) {
-            findings.push({
-              rule: "vocabulary-violation",
-              severity: "warning",
-              file: page.relativePath,
-              message: `Brand "${brandStr}" is not in the controlled vocabulary (UBIQUITOUS_LANGUAGE.md ## Brands)`,
-            });
-          }
-        }
+    for (const value of values) {
+      const valueStr = String(value);
+      if (!vocabulary.includes(valueStr)) {
+        findings.push({
+          rule: "vocabulary-violation",
+          severity: "warning",
+          file: page.relativePath,
+          message: `${opts.itemLabel} "${valueStr}" is not in the controlled vocabulary (UBIQUITOUS_LANGUAGE.md ## ${opts.sectionHeading})`,
+        });
       }
     }
   }
@@ -472,14 +463,33 @@ function checkVocabulary(
   return findings;
 }
 
-interface GhIssueJson {
-  number: number;
-  title: string;
-  body: string | null;
-  state: string;
-  url: string;
-  labels: { name: string }[];
-  comments: { body: string; author: { login: string }; createdAt: string }[];
+function checkVocabulary(
+  pages: PageEntry[],
+  vocabulary: ControlledVocabulary | null
+): LintFinding[] {
+  if (!vocabulary) return [];
+  const findings: LintFinding[] = [];
+
+  if (vocabulary.labels) {
+    findings.push(
+      ...checkVocabularyAxis(pages, vocabulary.labels, {
+        field: "tags",
+        itemLabel: "Tag",
+        sectionHeading: "Labels",
+      })
+    );
+  }
+  if (vocabulary.brands) {
+    findings.push(
+      ...checkVocabularyAxis(pages, vocabulary.brands, {
+        field: "brands",
+        itemLabel: "Brand",
+        sectionHeading: "Brands",
+      })
+    );
+  }
+
+  return findings;
 }
 
 /**
@@ -575,14 +585,29 @@ function checkBackendDrift(
   const hasJira = config.backends.some((b) => b.type === "jira");
   const hasAsana = config.backends.some((b) => b.type === "asana");
 
-  if (hasGitHub) {
-    findings.push(...checkGitHubDrift(pages, options?.backendExec));
+  if (hasGitHub && options?.driftSnapshot?.github) {
+    findings.push(
+      ...checkBackendRefDrift(pages, options.driftSnapshot.github, {
+        refField: "gh_ref",
+        backendLabel: "GitHub",
+      })
+    );
   }
   if (hasJira && options?.driftSnapshot?.jira) {
-    findings.push(...checkJiraDrift(pages, options.driftSnapshot.jira));
+    findings.push(
+      ...checkBackendRefDrift(pages, options.driftSnapshot.jira, {
+        refField: "jira_ref",
+        backendLabel: "Jira",
+      })
+    );
   }
   if (hasAsana && options?.driftSnapshot?.asana) {
-    findings.push(...checkAsanaDrift(pages, options.driftSnapshot.asana));
+    findings.push(
+      ...checkBackendRefDrift(pages, options.driftSnapshot.asana, {
+        refField: "asana_ref",
+        backendLabel: "Asana",
+      })
+    );
   }
 
   if (options?.checkMissingDueDates && options.driftSnapshot) {
@@ -611,12 +636,16 @@ function checkMissingDueDates(
       localDue !== null && localDue !== undefined && localDue !== "";
     if (hasLocalDue) continue; // local has a due date — nothing missing
 
+    const ghRef = page.data.gh_ref as string | undefined;
     const jiraRef = page.data.jira_ref as string | undefined;
     const asanaRef = page.data.asana_ref as string | undefined;
 
     let remoteDue: string | null | undefined;
     let backendName: string | undefined;
-    if (jiraRef && snapshot.jira?.[jiraRef]?.due) {
+    if (ghRef && snapshot.github?.[ghRef]?.due) {
+      remoteDue = snapshot.github[ghRef].due;
+      backendName = "GitHub";
+    } else if (jiraRef && snapshot.jira?.[jiraRef]?.due) {
       remoteDue = snapshot.jira[jiraRef].due;
       backendName = "Jira";
     } else if (asanaRef && snapshot.asana?.[asanaRef]?.due) {
@@ -637,119 +666,25 @@ function checkMissingDueDates(
   return findings;
 }
 
-function checkGitHubDrift(
-  pages: PageEntry[],
-  exec?: (args: string[]) => string
-): LintFinding[] {
-  const findings: LintFinding[] = [];
-  if (!exec) return findings;
-
-  for (const page of pages) {
-    if (page.type !== "task") continue;
-    const ghRef = page.data.gh_ref as string | undefined;
-    if (!ghRef) continue;
-
-    try {
-      const jsonFields = "number,title,body,state,url,labels,comments";
-      const refMatch = ghRef.match(/\/(\d+)$/);
-      if (!refMatch) continue;
-      const ref = refMatch[1];
-
-      const output = exec(["issue", "view", ref, "--json", jsonFields]);
-      const data: GhIssueJson = JSON.parse(output);
-
-      const labels = data.labels.map((l) => l.name);
-      const remoteStatus = mapGitHubStateToStatus(data.state, labels);
-      const localStatus = page.data.status as string;
-
-      if (localStatus !== remoteStatus) {
-        findings.push({
-          rule: "backend-drift",
-          severity: "warning",
-          file: page.relativePath,
-          message: `Status mismatch: wiki says "${localStatus}", GitHub says "${remoteStatus}"`,
-        });
-      }
-
-      const localComments = (page.data.comment_count as number) ?? 0;
-      const remoteComments = data.comments.length;
-
-      if (remoteComments > localComments) {
-        findings.push({
-          rule: "backend-drift",
-          severity: "warning",
-          file: page.relativePath,
-          message: `New comments: wiki has ${localComments}, GitHub has ${remoteComments} (${remoteComments - localComments} new)`,
-        });
-      }
-    } catch {
-      // Skip on error
-    }
-  }
-
-  return findings;
-}
-
 /**
- * Check drift for Jira-sourced tasks against a pre-fetched snapshot.
- * Snapshot keys are Jira issue keys (e.g. "WEB-123") matching `jira_ref` values.
+ * Check drift for tasks of one backend against a pre-fetched snapshot.
+ * Generic across backends — the caller passes the wiki ref field to read
+ * (e.g. `jira_ref`, `asana_ref`) and the human-readable backend label used
+ * in violation messages.
  */
-function checkJiraDrift(
+function checkBackendRefDrift(
   pages: PageEntry[],
-  snapshot: Record<string, { status?: string; commentCount?: number }>
+  snapshot: Record<string, BackendDriftEntry>,
+  opts: { refField: string; backendLabel: string }
 ): LintFinding[] {
   const findings: LintFinding[] = [];
 
   for (const page of pages) {
     if (page.type !== "task") continue;
-    const jiraRef = page.data.jira_ref as string | undefined;
-    if (!jiraRef) continue;
+    const ref = page.data[opts.refField] as string | undefined;
+    if (!ref) continue;
 
-    const remote = snapshot[jiraRef];
-    if (!remote) continue; // Page not in snapshot — skip drift check
-
-    if (remote.status && page.data.status && remote.status !== page.data.status) {
-      findings.push({
-        rule: "backend-drift",
-        severity: "warning",
-        file: page.relativePath,
-        message: `Status mismatch: wiki says "${page.data.status}", Jira says "${remote.status}"`,
-      });
-    }
-
-    if (typeof remote.commentCount === "number") {
-      const localComments = (page.data.comment_count as number | undefined) ?? 0;
-      if (remote.commentCount > localComments) {
-        const newCount = remote.commentCount - localComments;
-        findings.push({
-          rule: "backend-drift",
-          severity: "warning",
-          file: page.relativePath,
-          message: `New comments: wiki has ${localComments}, Jira has ${remote.commentCount} (${newCount} new)`,
-        });
-      }
-    }
-  }
-
-  return findings;
-}
-
-/**
- * Check drift for Asana-sourced tasks against a pre-fetched snapshot.
- * Snapshot keys are Asana task GIDs matching `asana_ref` values.
- */
-function checkAsanaDrift(
-  pages: PageEntry[],
-  snapshot: Record<string, { status?: string; commentCount?: number }>
-): LintFinding[] {
-  const findings: LintFinding[] = [];
-
-  for (const page of pages) {
-    if (page.type !== "task") continue;
-    const asanaRef = page.data.asana_ref as string | undefined;
-    if (!asanaRef) continue;
-
-    const remote = snapshot[asanaRef];
+    const remote = snapshot[ref];
     if (!remote) continue;
 
     if (remote.status && page.data.status && remote.status !== page.data.status) {
@@ -757,7 +692,7 @@ function checkAsanaDrift(
         rule: "backend-drift",
         severity: "warning",
         file: page.relativePath,
-        message: `Status mismatch: wiki says "${page.data.status}", Asana says "${remote.status}"`,
+        message: `Status mismatch: wiki says "${page.data.status}", ${opts.backendLabel} says "${remote.status}"`,
       });
     }
 
@@ -769,7 +704,7 @@ function checkAsanaDrift(
           rule: "backend-drift",
           severity: "warning",
           file: page.relativePath,
-          message: `New comments: wiki has ${localComments}, Asana has ${remote.commentCount} (${newCount} new)`,
+          message: `New comments: wiki has ${localComments}, ${opts.backendLabel} has ${remote.commentCount} (${newCount} new)`,
         });
       }
     }

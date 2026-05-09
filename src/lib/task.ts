@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseFrontmatter, setFrontmatterField } from "./frontmatter.js";
-import { createPage } from "./page.js";
+import { appendUniqueToFrontmatterArray, ensureDailyPage } from "./daily.js";
 import { appendLog } from "./wiki.js";
 
 export interface StartTaskResult {
@@ -94,21 +94,6 @@ function escapeRegex(str: string): string {
 }
 
 /**
- * Ensure a daily page exists for the given date, creating it if needed.
- * Returns the relative path to the daily page.
- */
-function ensureDailyPage(workspaceRoot: string, date: string): string {
-  const relativePath = `wiki/daily/${date}.md`;
-  const fullPath = path.join(workspaceRoot, relativePath);
-
-  if (!fs.existsSync(fullPath)) {
-    createPage(workspaceRoot, "daily", { date });
-  }
-
-  return relativePath;
-}
-
-/**
  * Read and validate a task file. Returns its parsed content and metadata.
  */
 function readTaskFile(
@@ -133,55 +118,6 @@ function readTaskFile(
   }
 
   return { content, data: parsed.data, body: parsed.body, fullPath };
-}
-
-/**
- * Add a task to the daily page's tasks_touched array (deduplicating).
- */
-function addToTasksTouched(workspaceRoot: string, dailyFile: string, taskFile: string): void {
-  const fullPath = path.join(workspaceRoot, dailyFile);
-  let content = fs.readFileSync(fullPath, "utf-8");
-  const parsed = parseFrontmatter(content);
-
-  if (!parsed) return;
-
-  const touched = Array.isArray(parsed.data.tasks_touched)
-    ? [...(parsed.data.tasks_touched as string[])]
-    : [];
-
-  if (!touched.includes(taskFile)) {
-    touched.push(taskFile);
-    content = setFrontmatterField(content, "tasks_touched", touched);
-    fs.writeFileSync(fullPath, content, "utf-8");
-  }
-}
-
-/**
- * Add a project slug to the daily page's projects_touched array (deduplicating).
- * No-op if project is null/undefined.
- */
-function addToProjectsTouched(
-  workspaceRoot: string,
-  dailyFile: string,
-  project: unknown
-): void {
-  if (typeof project !== "string" || project.length === 0) return;
-
-  const fullPath = path.join(workspaceRoot, dailyFile);
-  let content = fs.readFileSync(fullPath, "utf-8");
-  const parsed = parseFrontmatter(content);
-
-  if (!parsed) return;
-
-  const touched = Array.isArray(parsed.data.projects_touched)
-    ? [...(parsed.data.projects_touched as string[])]
-    : [];
-
-  if (!touched.includes(project)) {
-    touched.push(project);
-    content = setFrontmatterField(content, "projects_touched", touched);
-    fs.writeFileSync(fullPath, content, "utf-8");
-  }
 }
 
 /**
@@ -216,11 +152,8 @@ export function startTask(
   dailyContent = setFrontmatterField(dailyContent, "active_task", taskFile);
   fs.writeFileSync(dailyPath, dailyContent, "utf-8");
 
-  // Add to tasks_touched
-  addToTasksTouched(workspaceRoot, dailyFile, taskFile);
-
-  // Add to projects_touched if task has a project
-  addToProjectsTouched(workspaceRoot, dailyFile, task.data.project);
+  appendUniqueToFrontmatterArray(workspaceRoot, dailyFile, "tasks_touched", taskFile);
+  appendUniqueToFrontmatterArray(workspaceRoot, dailyFile, "projects_touched", task.data.project);
 
   return {
     taskFile,
@@ -277,11 +210,8 @@ export function closeTask(
   dailyContent = appendToSection(dailyContent, "Completed today", completedEntry);
   fs.writeFileSync(dailyPath, dailyContent, "utf-8");
 
-  // Add to tasks_touched
-  addToTasksTouched(workspaceRoot, dailyFile, taskFile);
-
-  // Add to projects_touched if task has a project
-  addToProjectsTouched(workspaceRoot, dailyFile, task.data.project);
+  appendUniqueToFrontmatterArray(workspaceRoot, dailyFile, "tasks_touched", taskFile);
+  appendUniqueToFrontmatterArray(workspaceRoot, dailyFile, "projects_touched", task.data.project);
 
   // Append to wiki/log.md
   const logResult = appendLog(workspaceRoot, `Closed task: ${taskTitle}`);
