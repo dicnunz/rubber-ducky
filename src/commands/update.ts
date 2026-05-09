@@ -10,6 +10,7 @@ import {
   type UpdateAction,
 } from "../lib/update.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerUpdateCommand(program: Command): void {
   program
@@ -22,18 +23,11 @@ export function registerUpdateCommand(program: Command): void {
 
       // Verify this is a workspace
       if (!fs.existsSync(path.join(workspacePath, "workspace.md"))) {
-        const output = formatOutput(
-          {
-            success: false,
-            error: "Not a Rubber-Ducky workspace (workspace.md not found). Run this command from your workspace directory.",
-          },
-          {
-            json: jsonMode,
-            humanReadable: "Error: workspace.md not found. Run this command from your workspace directory.",
-          }
+        exitWithError(
+          "Not a Rubber-Ducky workspace (workspace.md not found). Run this command from your workspace directory.",
+          { json: jsonMode },
+          ExitCode.NotFound,
         );
-        console.log(output);
-        process.exit(ExitCode.NotFound);
       }
 
       const scan = scanWorkspace(workspacePath);

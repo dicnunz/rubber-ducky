@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import chalk from "chalk";
 import { createWorkspace } from "../lib/workspace.js";
 import { ExitCode, formatOutput, resolveOutputOptions } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerInitCommand(program: Command): void {
   program
@@ -15,32 +16,37 @@ export function registerInitCommand(program: Command): void {
       const out = resolveOutputOptions(globalOpts);
 
       const fullPath = path.resolve(process.cwd(), directory);
-      const trimmed = path.basename(fullPath).trim();
-      if (!trimmed) {
-        console.log(formatOutput(
-          { success: false, error: "Workspace name is required" },
-          { ...out, humanReadable: "Error: workspace name is required" }
-        ));
-        process.exit(ExitCode.InvalidInput);
+      const name = path.basename(fullPath);
+
+      // Validate the directory's basename at this boundary. Reject input
+      // with leading/trailing whitespace outright instead of silently
+      // trimming it: a trim would create a directory on disk whose name
+      // doesn't match the workspace's `name:` field, which is exactly the
+      // kind of subtle inconsistency that bites tooling later. After this
+      // gate, `name` is the canonical identifier used everywhere downstream.
+      if (name !== name.trim() || name.length === 0) {
+        exitWithError(
+          `Invalid workspace name "${name}": leading/trailing whitespace is not allowed.`,
+          out,
+          ExitCode.InvalidInput,
+        );
       }
 
       if (fs.existsSync(fullPath)) {
         const entries = fs.readdirSync(fullPath);
         if (entries.length > 0) {
-          const msg =
+          exitWithError(
             `Directory "${fullPath}" already exists and is not empty. ` +
-            `init creates a fresh workspace — please choose an empty directory or remove existing content first.`;
-          console.log(formatOutput(
-            { success: false, error: msg },
-            { ...out, humanReadable: `Error: ${msg}` }
-          ));
-          process.exit(ExitCode.StateConflict);
+            `init creates a fresh workspace — please choose an empty directory or remove existing content first.`,
+            out,
+            ExitCode.StateConflict,
+          );
         }
       }
 
       try {
         const result = await createWorkspace({
-          name: trimmed,
+          name,
           targetDir: fullPath,
         });
 
@@ -69,12 +75,7 @@ export function registerInitCommand(program: Command): void {
         ];
         console.log(lines.join("\n"));
       } catch (error) {
-        const msg = error instanceof Error ? error.message : "Unknown error";
-        console.log(formatOutput(
-          { success: false, error: msg },
-          { ...out, humanReadable: `Error: ${msg}` }
-        ));
-        process.exit(ExitCode.Unclassified);
+        exitWithError(error, out, ExitCode.Unclassified);
       }
     });
 }

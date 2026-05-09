@@ -29,6 +29,21 @@ export interface CreatePageOptions {
 }
 
 /**
+ * Thrown by `createPage` when the target file already exists. Identity-based
+ * (`instanceof PageExistsError`) so callers can map this specific failure to
+ * the typed `StateConflict` exit code without parsing the message string.
+ */
+export class PageExistsError extends Error {
+  readonly relativePath: string;
+
+  constructor(relativePath: string) {
+    super(`Page already exists: ${relativePath}`);
+    this.name = "PageExistsError";
+    this.relativePath = relativePath;
+  }
+}
+
+/**
  * Convert a title to a filename-safe slug (lowercase kebab-case).
  */
 export function slugify(text: string): string {
@@ -273,7 +288,7 @@ export function createPage(
   const relativePath = path.join(generated.directory, generated.filename);
 
   if (fs.existsSync(filePath)) {
-    throw new Error(`Page already exists: ${relativePath}`);
+    throw new PageExistsError(relativePath);
   }
 
   // Ensure directory exists

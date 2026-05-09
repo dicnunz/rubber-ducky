@@ -162,7 +162,12 @@ export type { IngestScope, IntakeConfig, RepoLabel } from "./templates.js";
 
 export interface WorkspaceConfig {
   name: string;
-  purpose: string;
+  /**
+   * Optional. Silent `init` does not collect a purpose; only workspaces
+   * created by older flows or hand-edited will have one. Consumers must
+   * handle absence (don't render an empty `Purpose:` line, etc.).
+   */
+  purpose?: string;
   version: string;
   created: string;
   backends: BackendConfig[];

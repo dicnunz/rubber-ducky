@@ -9,6 +9,7 @@ import {
   persistNamingResult,
 } from "../lib/naming-prompt.js";
 import { ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 /**
  * Core logic for configure-naming — exported for testing.
@@ -23,7 +24,7 @@ export async function configureNaming(
 
   if (!asanaBackend?.project_gid) {
     clack.log.error(
-      "No Asana project configured. Run `rubber-ducky init` with ASANA_ACCESS_TOKEN set to discover your project."
+      "No Asana project configured. Run `/connect asana` from inside Claude Code (or `rubber-ducky backend configure asana --workspace-id <gid> --project-gid <gid>`) to wire one up."
     );
     return;
   }
@@ -55,20 +56,25 @@ export function registerAsanaCommand(program: Command): void {
     .command("configure-naming")
     .description("Configure how Asana task filenames are generated")
     .action(async (_opts: Record<string, unknown>, cmd: Command) => {
+      const globalOpts = cmd.parent?.parent?.opts() ?? {};
+      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        clack.log.error(
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one."
+        exitWithError(
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+          { json: jsonMode },
+          ExitCode.NotFound,
         );
-        process.exit(ExitCode.NotFound);
       }
 
       const token = process.env.ASANA_ACCESS_TOKEN;
       if (!token) {
-        clack.log.error(
-          "ASANA_ACCESS_TOKEN is not set. Export your Asana Personal Access Token. See references/backend-setup.md for setup instructions."
+        exitWithError(
+          "ASANA_ACCESS_TOKEN is not set. Export your Asana Personal Access Token. See references/backend-setup.md for setup instructions.",
+          { json: jsonMode },
+          ExitCode.AuthError,
         );
-        process.exit(ExitCode.AuthError);
       }
 
       await configureNaming(workspaceRoot, token);

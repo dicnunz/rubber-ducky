@@ -9,7 +9,6 @@ Every `rubber-ducky` command, grouped by purpose. All commands run from inside a
 - `-v, --version` — print the installed version.
 - `--json` — force structured JSON output. Auto-enabled when stdout is not a TTY (so piping into another tool or capturing in a script Just Works).
 - `--no-json` — force human-readable output even when piped. Rare but useful.
-- `--compact` — in JSON mode, collapse long arrays into `{count, sample}` and long strings into `{length, preview}`. Keeps Claude's token spend bounded when calling the CLI in a loop.
 
 ## Conventions
 
@@ -18,7 +17,6 @@ Rubber-Ducky's CLI follows the same agent-native conventions as [Printing Press]
 | Behavior | What it does |
 |---|---|
 | Auto-JSON on pipe | Stdout-not-a-TTY ⇒ JSON output by default. No need for `--json` in scripts or pipes. |
-| `--compact` | Collapses long nested data so JSON output stays small. |
 | Typed exit codes | `0` success, `2` invalid input, `3` not found, `4` auth/credential error, `5` external service error, `7` state conflict (target exists, double-init). Code `1` is unclassified. |
 | `--dry-run` | Mutating commands accept it (where supported) to preview without writing. |
 

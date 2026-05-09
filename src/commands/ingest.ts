@@ -3,6 +3,7 @@ import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot, loadWorkspaceConfig } from "../lib/workspace.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError as exitWithErrorShared } from "../lib/cli-errors.js";
 import { requireCredentials } from "../lib/backend.js";
 import { createAsanaClient } from "../lib/asana-client.js";
 import type { AsanaClient } from "../lib/asana-client.js";
@@ -20,18 +21,12 @@ import { inferLegacyScheme } from "../lib/naming.js";
 import type { BackendConfig } from "../lib/templates.js";
 import { guardOrphanSentinel } from "./shared.js";
 
-function exitWithError(msg: string, jsonMode: boolean, code: ExitCode = ExitCode.Unclassified): never {
-  if (jsonMode) {
-    console.log(
-      formatOutput(
-        { success: false, error: msg },
-        { json: true, humanReadable: msg }
-      )
-    );
-  } else {
-    clack.log.error(msg);
-  }
-  process.exit(code);
+// Local adapter: existing call sites pass `(msg, jsonMode, code?)` — keep
+// that shape so the file's call sites stay compact, while the actual
+// implementation lives in the shared helper. `code` is required at the
+// shared layer; this adapter forwards it without supplying a default.
+function exitWithError(msg: string, jsonMode: boolean, code: ExitCode): never {
+  exitWithErrorShared(msg, { json: jsonMode }, code);
 }
 
 // ---------------------------------------------------------------------------
@@ -245,7 +240,7 @@ export function registerIngestCommand(program: Command): void {
         } catch (error) {
           const msg =
             error instanceof Error ? error.message : "Unknown error";
-          exitWithError(msg, jsonMode);
+          exitWithError(msg, jsonMode, ExitCode.Unclassified);
         }
       }
     );
@@ -374,7 +369,7 @@ export function registerIngestCommand(program: Command): void {
       } catch (error) {
         const msg =
           error instanceof Error ? error.message : "Unknown error";
-        exitWithError(msg, jsonMode);
+        exitWithError(msg, jsonMode, ExitCode.Unclassified);
       }
     });
 }

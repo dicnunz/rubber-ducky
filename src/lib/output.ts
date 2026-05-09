@@ -6,21 +6,32 @@
  * 1. Auto-JSON on pipe — when stdout is not a TTY, emit JSON by default so
  *    downstream agents don't need a `--json` flag for every call. `--no-json`
  *    overrides this for the rare "I'm piping but want human text" case.
- * 2. `--compact` — in JSON mode, replace long array values with `{count: N}`
- *    placeholders so token spend stays bounded.
- * 3. Typed exit codes — see `ExitCode` below. Agents key on numeric codes
+ * 2. Typed exit codes — see `ExitCode` below. Agents key on numeric codes
  *    instead of parsing error text.
+ *
+ * Note on "compact" output: a previous draft of this file shipped a generic
+ * `--compact` post-hoc transformation that collapsed large arrays and
+ * strings. It was removed because it papered over the real problem —
+ * commands whose default JSON responses are unnecessarily verbose. The
+ * agent-native answer is "design each command's default response so it's
+ * already small; expose `--verbose` on the few commands where a consumer
+ * legitimately needs the full payload." See the per-command response-shape
+ * audit issue for the follow-up work.
  */
 
+/**
+ * A *resolved* rendering decision. The TTY check, `--json`/`--no-json`
+ * reconciliation, and other inputs are settled by `resolveOutputOptions`
+ * before this struct is constructed; `formatOutput` only renders. Keeping
+ * the decision in one place stops "render-time second-guessing" bugs
+ * (e.g. a renderer overriding an explicit `--no-json` because it noticed
+ * a non-TTY stdout).
+ */
 export interface OutputOptions {
-  /** True if --json was set OR stdout is not a TTY (and --no-json wasn't given). */
+  /** True if the resolved decision is to emit JSON. */
   json: boolean;
-  /** Pre-formatted human text, used when json is false. */
+  /** Pre-formatted human text, used when `json` is false. */
   humanReadable?: string;
-  /** True if --compact was set. JSON output drops large nested arrays. */
-  compact?: boolean;
-  /** Test injection. Defaults to whatever caller chose for json. */
-  isTTY?: boolean;
 }
 
 /**
@@ -48,86 +59,45 @@ export const ExitCode = {
 export type ExitCode = (typeof ExitCode)[keyof typeof ExitCode];
 
 /**
- * Format a result for stdout. In JSON mode, the data object is serialized;
- * if `compact` is true, large arrays are collapsed into `{count: N}` to
- * keep agent token spend bounded. In non-JSON mode, the human-readable
- * string is returned (falling back to pretty JSON if none was provided).
+ * Render a result for stdout. The choice between JSON and human text is
+ * already settled in `options.json`; this function does not re-derive it
+ * from environment state. In human mode, the pre-formatted `humanReadable`
+ * string is returned; absent that, pretty JSON is the fallback so callers
+ * never get an empty string by accident.
  */
 export function formatOutput(data: unknown, options: OutputOptions): string {
-  const useJson = options.json || options.isTTY === false;
-
-  if (useJson) {
-    const payload = options.compact ? compactify(data) : data;
-    return JSON.stringify(payload, null, 2);
+  if (options.json) {
+    return JSON.stringify(data, null, 2);
   }
 
   return options.humanReadable ?? JSON.stringify(data, null, 2);
 }
 
 /**
- * Threshold above which an array is collapsed in compact mode. Picked so
- * small lists (e.g., a 3-element backends array) survive untouched while
- * verbose lists (filesCreated with 30 entries) get summarized.
- */
-const COMPACT_ARRAY_THRESHOLD = 5;
-
-/**
- * Recursively rewrite a value for `--compact`:
- * - Arrays longer than COMPACT_ARRAY_THRESHOLD become { count, sample } where
- *   sample holds the first 3 entries.
- * - Strings longer than 200 chars become { length, preview } (preview = first
- *   100 chars).
- * - Objects are walked; primitives pass through untouched.
- */
-function compactify(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    if (value.length > COMPACT_ARRAY_THRESHOLD) {
-      return {
-        count: value.length,
-        sample: value.slice(0, 3).map(compactify),
-      };
-    }
-    return value.map(compactify);
-  }
-
-  if (typeof value === "string" && value.length > 200) {
-    return { length: value.length, preview: value.slice(0, 100) };
-  }
-
-  if (value && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      out[k] = compactify(v);
-    }
-    return out;
-  }
-
-  return value;
-}
-
-/**
- * Resolve global CLI flags to a single OutputOptions. Looks at:
- * - `--json` / `--no-json` (explicit override)
- * - `process.stdout.isTTY` (auto-JSON on pipe when --no-json not given)
- * - `--compact` (only meaningful in JSON mode)
+ * Resolve global CLI flags into a rendering decision. Inputs:
+ * - `globalOpts.json` — explicit `--json` (true) or `--no-json` (false);
+ *   commander leaves it `undefined` when neither flag is passed.
+ * - `isTTY` — defaults to `process.stdout.isTTY`. Injectable for tests so
+ *   resolution is deterministic without monkey-patching the global.
  *
- * Use this from every command's action handler so behavior is uniform.
+ * Decision: explicit `--json` and `--no-json` always win. Otherwise,
+ * non-TTY stdout (a pipe) auto-enables JSON.
+ *
+ * This is the single place that decides JSON-vs-human; downstream code
+ * (especially `formatOutput`) trusts the answer rather than re-deriving it.
  */
 export function resolveOutputOptions(
   globalOpts: Record<string, unknown>,
-  humanReadable?: string
+  humanReadable?: string,
+  isTTY: boolean = process.stdout.isTTY ?? true,
 ): OutputOptions {
   const explicitJson = globalOpts.json === true;
-  const explicitNoJson = globalOpts.json === false; // commander sets to false when --no-json
-  const isTTY = process.stdout.isTTY ?? true;
+  const explicitNoJson = globalOpts.json === false;
 
-  // Auto-JSON on pipe unless the user explicitly said --no-json.
   const json = explicitJson || (!explicitNoJson && !isTTY);
 
   return {
     json,
-    isTTY,
-    compact: globalOpts.compact === true,
     humanReadable,
   };
 }

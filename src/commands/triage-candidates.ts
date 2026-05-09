@@ -3,6 +3,7 @@ import * as path from "node:path";
 import * as clack from "@clack/prompts";
 import { findWorkspaceRoot } from "../lib/workspace.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 import { findJiraCandidates } from "../lib/triage-candidates.js";
 
 export function registerTriageCandidatesCommand(program: Command): void {
@@ -19,19 +20,11 @@ export function registerTriageCandidatesCommand(program: Command): void {
 
         const workspaceRoot = findWorkspaceRoot();
         if (!workspaceRoot) {
-          const msg =
-            "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.";
-          if (jsonMode) {
-            console.log(
-              formatOutput(
-                { success: false, error: msg },
-                { json: true, humanReadable: msg }
-              )
-            );
-          } else {
-            clack.log.error(msg);
-          }
-          process.exit(ExitCode.NotFound);
+          exitWithError(
+            "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+            { json: jsonMode },
+            ExitCode.NotFound,
+          );
         }
 
         // Resolve page path — if relative, resolve from workspace root
@@ -60,19 +53,7 @@ export function registerTriageCandidatesCommand(program: Command): void {
             }
           }
         } catch (error) {
-          const msg =
-            error instanceof Error ? error.message : "Unknown error";
-          if (jsonMode) {
-            console.log(
-              formatOutput(
-                { success: false, error: msg },
-                { json: true, humanReadable: msg }
-              )
-            );
-          } else {
-            clack.log.error(msg);
-          }
-          process.exit(ExitCode.Unclassified);
+          exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
         }
       }
     );

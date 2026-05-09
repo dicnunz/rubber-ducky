@@ -175,7 +175,7 @@ export async function ingestAsanaTask(
     if (parsed.kind === "custom_id") {
       if (!workspaceGid) {
         throw new Error(
-          `Cannot resolve custom ID "${parsed.customId}" — Asana workspace_id is not configured. Run \`rubber-ducky init\` with ASANA_ACCESS_TOKEN set, or pass a task GID / URL instead.`
+          `Cannot resolve custom ID "${parsed.customId}" — Asana workspace_id is not configured. Run \`/connect asana\` from inside Claude Code (or \`rubber-ducky backend configure asana --workspace-id <gid>\`) to wire it up, or pass a task GID / URL instead.`
         );
       }
       task = await client.getTaskByCustomId(workspaceGid, parsed.customId);

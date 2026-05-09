@@ -6,6 +6,7 @@ import {
   validateFrontmatter,
 } from "../lib/frontmatter.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerFrontmatterCommand(program: Command): void {
   const fm = program
@@ -22,34 +23,23 @@ export function registerFrontmatterCommand(program: Command): void {
 
       try {
         if (!fs.existsSync(file)) {
-          const output = formatOutput(
-            { success: false, error: `File not found: ${file}` },
-            { json: jsonMode, humanReadable: `Error: File not found: ${file}` }
-          );
-          console.log(output);
-          process.exit(ExitCode.NotFound);
+          exitWithError(`File not found: ${file}`, { json: jsonMode }, ExitCode.NotFound);
         }
 
         const content = fs.readFileSync(file, "utf-8");
         const parsed = parseFrontmatter(content);
 
         if (!parsed) {
-          const output = formatOutput(
-            { success: false, error: "No frontmatter found in file" },
-            { json: jsonMode, humanReadable: "Error: No frontmatter found in file" }
-          );
-          console.log(output);
-          process.exit(ExitCode.NotFound);
+          exitWithError("No frontmatter found in file", { json: jsonMode }, ExitCode.NotFound);
         }
 
         if (field) {
           if (!(field in parsed.data)) {
-            const output = formatOutput(
-              { success: false, error: `Field "${field}" not found in frontmatter` },
-              { json: jsonMode, humanReadable: `Error: Field "${field}" not found in frontmatter` }
+            exitWithError(
+              `Field "${field}" not found in frontmatter`,
+              { json: jsonMode },
+              ExitCode.NotFound,
             );
-            console.log(output);
-            process.exit(ExitCode.NotFound);
           }
 
           const value = parsed.data[field];
@@ -66,13 +56,7 @@ export function registerFrontmatterCommand(program: Command): void {
           console.log(output);
         }
       } catch (error) {
-        const msg = error instanceof Error ? error.message : "Unknown error";
-        const output = formatOutput(
-          { success: false, error: msg },
-          { json: jsonMode, humanReadable: `Error: ${msg}` }
-        );
-        console.log(output);
-        process.exit(ExitCode.Unclassified);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 
@@ -87,12 +71,7 @@ export function registerFrontmatterCommand(program: Command): void {
 
       try {
         if (!fs.existsSync(file)) {
-          const output = formatOutput(
-            { success: false, error: `File not found: ${file}` },
-            { json: jsonMode, humanReadable: `Error: File not found: ${file}` }
-          );
-          console.log(output);
-          process.exit(ExitCode.NotFound);
+          exitWithError(`File not found: ${file}`, { json: jsonMode }, ExitCode.NotFound);
         }
 
         const content = fs.readFileSync(file, "utf-8");
@@ -106,13 +85,7 @@ export function registerFrontmatterCommand(program: Command): void {
         );
         console.log(output);
       } catch (error) {
-        const msg = error instanceof Error ? error.message : "Unknown error";
-        const output = formatOutput(
-          { success: false, error: msg },
-          { json: jsonMode, humanReadable: `Error: ${msg}` }
-        );
-        console.log(output);
-        process.exit(ExitCode.Unclassified);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 
@@ -126,24 +99,14 @@ export function registerFrontmatterCommand(program: Command): void {
 
       try {
         if (!fs.existsSync(file)) {
-          const output = formatOutput(
-            { success: false, error: `File not found: ${file}` },
-            { json: jsonMode, humanReadable: `Error: File not found: ${file}` }
-          );
-          console.log(output);
-          process.exit(ExitCode.NotFound);
+          exitWithError(`File not found: ${file}`, { json: jsonMode }, ExitCode.NotFound);
         }
 
         const content = fs.readFileSync(file, "utf-8");
         const parsed = parseFrontmatter(content);
 
         if (!parsed) {
-          const output = formatOutput(
-            { success: false, error: "No frontmatter found in file", valid: false, errors: [] },
-            { json: jsonMode, humanReadable: "Error: No frontmatter found in file" }
-          );
-          console.log(output);
-          process.exit(ExitCode.NotFound);
+          exitWithError("No frontmatter found in file", { json: jsonMode }, ExitCode.NotFound);
         }
 
         const errors = validateFrontmatter(parsed.data, opts.type);
@@ -154,23 +117,24 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: "Validation passed: no errors found" }
           );
           console.log(output);
-        } else {
-          const errorLines = errors.map((e) => `  - ${e.field}: ${e.message}`).join("\n");
-          const output = formatOutput(
-            { success: false, valid: false, errors },
-            { json: jsonMode, humanReadable: `Validation failed:\n${errorLines}` }
-          );
-          console.log(output);
-          process.exit(ExitCode.Unclassified);
+          return;
         }
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : "Unknown error";
+
+        // Validation failed: emit the structured `errors` array (consumers
+        // care about *which* fields failed, not just that something did).
+        // Routed through formatOutput (not exitWithError) because the
+        // failure carries structured data beyond a single message string.
+        // Exit code is InvalidInput — the file's data didn't satisfy the
+        // schema, which is a typed semantic, not an unknown failure.
+        const errorLines = errors.map((e) => `  - ${e.field}: ${e.message}`).join("\n");
         const output = formatOutput(
-          { success: false, error: msg },
-          { json: jsonMode, humanReadable: `Error: ${msg}` }
+          { success: false, valid: false, errors },
+          { json: jsonMode, humanReadable: `Validation failed:\n${errorLines}` }
         );
         console.log(output);
-        process.exit(ExitCode.Unclassified);
+        process.exit(ExitCode.InvalidInput);
+      } catch (error) {
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 }

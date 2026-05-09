@@ -2,8 +2,9 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
-import { createPage } from "../lib/page.js";
+import { createPage, PageExistsError } from "../lib/page.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerPageCommand(program: Command): void {
   const page = program
@@ -172,27 +173,17 @@ export function registerPageCommand(program: Command): void {
     );
 }
 
-function handleNoWorkspace(jsonMode: boolean): void {
-  if (jsonMode) {
-    const output = formatOutput(
-      {
-        success: false,
-        error: "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-      },
-      {
-        json: jsonMode,
-        humanReadable: "Error: Not inside a Rubber-Ducky workspace.",
-      }
-    );
-    console.log(output);
-    process.exit(ExitCode.NotFound);
-  }
-
-  clack.log.error(
-    `Not inside a Rubber-Ducky workspace.\n` +
-    `Run ${chalk.bold("rubber-ducky init")} to create one.`
+function handleNoWorkspace(jsonMode: boolean): never {
+  exitWithError(
+    "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+    {
+      json: jsonMode,
+      humanReadable:
+        `Not inside a Rubber-Ducky workspace.\n` +
+        `Run ${chalk.bold("rubber-ducky init")} to create one.`,
+    },
+    ExitCode.NotFound,
   );
-  process.exit(ExitCode.NotFound);
 }
 
 function outputResult(
@@ -221,24 +212,13 @@ function outputResult(
   }
 }
 
-function handleError(error: unknown, jsonMode: boolean): void {
-  const message = error instanceof Error ? error.message : "Unknown error";
-
-  // Page operations frequently fail with "page already exists" — recognize
-  // that case and emit StateConflict so callers (skills, scripts) can branch.
-  const code = /already exists/i.test(message)
+function handleError(error: unknown, jsonMode: boolean): never {
+  // Recognize "page already exists" by error identity, not by parsing the
+  // message string, so a future refactor of the error text doesn't silently
+  // demote the exit code from StateConflict back to Unclassified.
+  const code = error instanceof PageExistsError
     ? ExitCode.StateConflict
     : ExitCode.Unclassified;
 
-  if (jsonMode) {
-    const output = formatOutput(
-      { success: false, error: message },
-      { json: jsonMode, humanReadable: `Error: ${message}` }
-    );
-    console.log(output);
-    process.exit(code);
-  }
-
-  clack.log.error(message);
-  process.exit(code);
+  exitWithError(error, { json: jsonMode }, code);
 }

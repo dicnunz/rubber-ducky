@@ -38,10 +38,8 @@ export function createProgram(): Command {
     .version(VERSION, "-v, --version")
     // Output conventions, agent-native by default. Auto-JSON when stdout is
     // not a TTY; --no-json overrides for the rare piped-but-human case.
-    // --compact collapses long arrays in JSON output to keep token spend bounded.
     .option("--json", "Force JSON output (auto-enabled when stdout is not a TTY)")
-    .option("--no-json", "Force human-readable output even when piped")
-    .option("--compact", "In JSON mode, collapse long arrays/strings to a summary form");
+    .option("--no-json", "Force human-readable output even when piped");
 
   registerInitCommand(program);
   registerFrontmatterCommand(program);

@@ -36,86 +36,48 @@ describe("formatOutput", () => {
     expect(() => JSON.parse(result)).toThrow();
   });
 
-  it("returns JSON for non-TTY environments (auto-JSON on pipe)", () => {
-    const result = formatOutput(
-      { success: true },
-      { json: false, isTTY: false }
-    );
+  it("falls back to pretty JSON when human mode is requested with no humanReadable", () => {
+    // formatOutput trusts options.json; it does not consult TTY state.
+    // If the caller asks for human output but provides nothing, returning
+    // pretty JSON is the documented fallback (better than an empty string).
+    const result = formatOutput({ success: true }, { json: false });
     const parsed = JSON.parse(result);
-
     expect(parsed.success).toBe(true);
   });
 
-  it("returns human-readable for TTY when json is false", () => {
+  it("respects an explicit human decision regardless of pipe context", () => {
+    // Regression: formatOutput previously second-guessed the resolved
+    // decision by checking isTTY itself, which silently turned `--no-json`
+    // on a pipe back into JSON. Render-time should trust the resolution.
     const result = formatOutput(
       { success: true },
-      { json: false, isTTY: true, humanReadable: "All good" }
+      { json: false, humanReadable: "All good" }
     );
-
     expect(result).toBe("All good");
   });
 
-  it("--compact collapses long arrays in JSON output", () => {
-    const data = {
-      ok: true,
-      filesCreated: Array.from({ length: 30 }, (_, i) => `file-${i}.md`),
-    };
-    const result = formatOutput(data, { json: true, compact: true });
-    const parsed = JSON.parse(result);
-    expect(parsed.filesCreated).toHaveProperty("count", 30);
-    expect(parsed.filesCreated).toHaveProperty("sample");
-    expect(parsed.filesCreated.sample).toHaveLength(3);
-  });
-
-  it("--compact leaves short arrays untouched", () => {
-    const data = { ok: true, backends: ["asana", "jira"] };
-    const result = formatOutput(data, { json: true, compact: true });
-    const parsed = JSON.parse(result);
-    expect(parsed.backends).toEqual(["asana", "jira"]);
-  });
-
-  it("--compact summarizes long string values", () => {
-    const data = { description: "x".repeat(500) };
-    const result = formatOutput(data, { json: true, compact: true });
-    const parsed = JSON.parse(result);
-    expect(parsed.description).toEqual({
-      length: 500,
-      preview: "x".repeat(100),
-    });
-  });
-
-  it("--compact recurses into nested objects", () => {
-    const data = {
-      result: {
-        ok: true,
-        files: Array.from({ length: 20 }, (_, i) => `f${i}`),
-      },
-    };
-    const result = formatOutput(data, { json: true, compact: true });
-    const parsed = JSON.parse(result);
-    expect(parsed.result.files).toHaveProperty("count", 20);
-  });
 });
 
 describe("resolveOutputOptions", () => {
+  it("auto-enables JSON when stdout is piped and neither flag is given", () => {
+    const opts = resolveOutputOptions({}, undefined, /* isTTY */ false);
+    expect(opts.json).toBe(true);
+  });
+
+  it("stays in human mode on a TTY when neither flag is given", () => {
+    const opts = resolveOutputOptions({}, undefined, /* isTTY */ true);
+    expect(opts.json).toBe(false);
+  });
+
   it("explicit --json wins over TTY autodetect", () => {
-    const opts = resolveOutputOptions({ json: true });
+    const opts = resolveOutputOptions({ json: true }, undefined, /* isTTY */ true);
     expect(opts.json).toBe(true);
   });
 
   it("explicit --no-json wins over non-TTY pipe", () => {
     // Commander sets json: false when --no-json is given.
-    const opts = resolveOutputOptions({ json: false });
+    const opts = resolveOutputOptions({ json: false }, undefined, /* isTTY */ false);
     expect(opts.json).toBe(false);
   });
 
-  it("propagates --compact", () => {
-    const opts = resolveOutputOptions({ json: true, compact: true });
-    expect(opts.compact).toBe(true);
-  });
-
-  it("compact defaults to false when not set", () => {
-    const opts = resolveOutputOptions({ json: true });
-    expect(opts.compact).toBe(false);
-  });
 });
