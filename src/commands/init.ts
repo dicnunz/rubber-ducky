@@ -3,7 +3,12 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 import chalk from "chalk";
 import { createWorkspace } from "../lib/workspace.js";
-import { ExitCode, formatOutput, resolveOutputOptions } from "../lib/output.js";
+import {
+  ExitCode,
+  formatOutput,
+  resolveOutputOptions,
+  summarizeArray,
+} from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerInitCommand(program: Command): void {
@@ -55,8 +60,8 @@ export function registerInitCommand(program: Command): void {
             {
               success: true,
               workspacePath: result.workspacePath,
-              filesCreated: result.filesCreated,
-              dirsCreated: result.dirsCreated,
+              filesCreated: summarizeArray(result.filesCreated, { verbose: out.verbose === true }),
+              dirsCreated: summarizeArray(result.dirsCreated, { verbose: out.verbose === true }),
             },
             out
           ));

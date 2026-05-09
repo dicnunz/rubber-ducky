@@ -9,7 +9,7 @@ import {
   type FileComparison,
   type UpdateAction,
 } from "../lib/update.js";
-import { formatOutput, ExitCode } from "../lib/output.js";
+import { ExitCode, formatOutput, resolveOutputOptions, type OutputOptions } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerUpdateCommand(program: Command): void {
@@ -18,22 +18,22 @@ export function registerUpdateCommand(program: Command): void {
     .description("Update workspace skills and agents to latest bundled versions")
     .action(async (_opts: unknown, cmd: Command) => {
       const globalOpts = cmd.parent?.opts() ?? {};
-      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+      const out = resolveOutputOptions(globalOpts);
       const workspacePath = process.cwd();
 
       // Verify this is a workspace
       if (!fs.existsSync(path.join(workspacePath, "workspace.md"))) {
         exitWithError(
           "Not a Rubber-Ducky workspace (workspace.md not found). Run this command from your workspace directory.",
-          { json: jsonMode },
+          out,
           ExitCode.NotFound,
         );
       }
 
       const scan = scanWorkspace(workspacePath);
 
-      if (jsonMode) {
-        await runNonInteractive(scan, jsonMode);
+      if (out.json) {
+        await runNonInteractive(scan, out);
         return;
       }
 
@@ -41,14 +41,16 @@ export function registerUpdateCommand(program: Command): void {
     });
 }
 
+interface ScanCounts {
+  total: number;
+  unchanged: number;
+  modified: number;
+  newFiles: number;
+  deprecated: number;
+}
+
 interface ScanJson {
-  comparisons: Array<{
-    relativePath: string;
-    status: string;
-    description: string;
-    diff: string | null;
-  }>;
-  unchanged: Array<{ relativePath: string; status: string; description: string }>;
+  counts: ScanCounts;
   modified: Array<{
     relativePath: string;
     status: string;
@@ -57,9 +59,24 @@ interface ScanJson {
   }>;
   newFiles: Array<{ relativePath: string; status: string; description: string }>;
   deprecated: Array<{ relativePath: string; status: string; description: string }>;
+  /** Present only under `--verbose`. The unchanged list is noise for agents
+   *  that only need to know what action is required. */
+  unchanged?: Array<{ relativePath: string; status: string; description: string }>;
+  /** Present only under `--verbose`. Full per-file comparisons including
+   *  diffs for unchanged/new/deprecated files (modified diffs are already
+   *  carried by `modified[]`). */
+  comparisons?: Array<{
+    relativePath: string;
+    status: string;
+    description: string;
+    diff: string | null;
+  }>;
 }
 
-function scanToJson(scan: ReturnType<typeof scanWorkspace>): ScanJson {
+function scanToJson(
+  scan: ReturnType<typeof scanWorkspace>,
+  verbose: boolean,
+): ScanJson {
   const toSummary = (c: FileComparison) => ({
     relativePath: c.relativePath,
     status: c.status,
@@ -71,26 +88,39 @@ function scanToJson(scan: ReturnType<typeof scanWorkspace>): ScanJson {
     status: c.status,
     description: c.description,
   });
-  return {
-    comparisons: scan.comparisons.map(toSummary),
-    unchanged: scan.unchanged.map(toShort),
+
+  const json: ScanJson = {
+    counts: {
+      total: scan.comparisons.length,
+      unchanged: scan.unchanged.length,
+      modified: scan.modified.length,
+      newFiles: scan.newFiles.length,
+      deprecated: scan.deprecated.length,
+    },
     modified: scan.modified.map(toSummary),
     newFiles: scan.newFiles.map(toShort),
     deprecated: scan.deprecated.map(toShort),
   };
+
+  if (verbose) {
+    json.unchanged = scan.unchanged.map(toShort);
+    json.comparisons = scan.comparisons.map(toSummary);
+  }
+
+  return json;
 }
 
 async function runNonInteractive(
   scan: ReturnType<typeof scanWorkspace>,
-  jsonMode: boolean
+  out: OutputOptions,
 ): Promise<void> {
   const output = formatOutput(
     {
       success: true,
-      scan: scanToJson(scan),
+      scan: scanToJson(scan, out.verbose === true),
     },
     {
-      json: jsonMode,
+      ...out,
       humanReadable: buildHumanSummary(scan),
     }
   );

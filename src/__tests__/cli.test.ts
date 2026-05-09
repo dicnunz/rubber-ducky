@@ -48,19 +48,35 @@ describe("CLI", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
-    it("creates a minimal workspace and returns JSON", () => {
+    it("creates a minimal workspace and returns JSON (default {count, sample} envelopes)", () => {
       const target = path.join(tmpDir, "test-ws");
       const output = runCli(["--json", "init", target]);
       const result = JSON.parse(output);
 
       expect(result.success).toBe(true);
       expect(result.workspacePath).toBe(target);
+      // Default response is the {count, sample} envelope, not a full array.
+      expect(typeof result.filesCreated.count).toBe("number");
+      expect(Array.isArray(result.filesCreated.sample)).toBe(true);
+      expect(result.filesCreated.sample.length).toBeLessThanOrEqual(result.filesCreated.count);
+      expect(typeof result.dirsCreated.count).toBe("number");
+      expect(Array.isArray(result.dirsCreated.sample)).toBe(true);
+    });
+
+    it("--verbose returns full filesCreated/dirsCreated arrays", () => {
+      const target = path.join(tmpDir, "test-ws-verbose");
+      const output = runCli(["--json", "--verbose", "init", target]);
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(Array.isArray(result.filesCreated)).toBe(true);
       expect(result.filesCreated).toContain("workspace.md");
       expect(result.filesCreated).toContain("CLAUDE.md");
       // No UBIQUITOUS_LANGUAGE.md, no .env.example, no status-mapping.md, no voice.md
       expect(result.filesCreated).not.toContain("UBIQUITOUS_LANGUAGE.md");
       expect(result.filesCreated).not.toContain(".env.example");
       expect(result.filesCreated).not.toContain(".claude/voice.md");
+      expect(Array.isArray(result.dirsCreated)).toBe(true);
       expect(result.dirsCreated).toContain("wiki/daily");
       expect(result.dirsCreated).toContain("wiki/tasks");
       expect(result.dirsCreated).toContain("wiki/projects");

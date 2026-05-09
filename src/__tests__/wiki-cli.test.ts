@@ -430,4 +430,48 @@ describe("wiki search CLI", () => {
       fs.rmSync(outsideDir, { recursive: true, force: true });
     }
   });
+
+  it("caps results at --limit and reports truncated=true when more matches exist", () => {
+    // Seed 12 task pages all containing the same keyword so total > default limit (10).
+    for (let i = 0; i < 12; i++) {
+      const title = `Capacity test task ${i}`;
+      runCli(["--json", "page", "create", "task", title], tmpDir);
+    }
+
+    const output = runCli(["--json", "wiki", "search", "capacity"], tmpDir);
+    const result = JSON.parse(output);
+
+    expect(result.totalMatches).toBe(12);
+    expect(result.returnedMatches).toBe(10);
+    expect(result.truncated).toBe(true);
+    expect(result.matches.length).toBe(10);
+  });
+
+  it("--verbose returns every match regardless of --limit", () => {
+    for (let i = 0; i < 12; i++) {
+      runCli(["--json", "page", "create", "task", `Capacity verbose task ${i}`], tmpDir);
+    }
+
+    const output = runCli(["--json", "--verbose", "wiki", "search", "capacity"], tmpDir);
+    const result = JSON.parse(output);
+
+    expect(result.totalMatches).toBe(12);
+    expect(result.returnedMatches).toBe(12);
+    expect(result.truncated).toBe(false);
+    expect(result.matches.length).toBe(12);
+  });
+
+  it("--limit overrides the default cap", () => {
+    for (let i = 0; i < 6; i++) {
+      runCli(["--json", "page", "create", "task", `Limit test task ${i}`], tmpDir);
+    }
+
+    const output = runCli(["--json", "wiki", "search", "limit test", "--limit", "3"], tmpDir);
+    const result = JSON.parse(output);
+
+    expect(result.totalMatches).toBe(6);
+    expect(result.returnedMatches).toBe(3);
+    expect(result.truncated).toBe(true);
+    expect(result.matches.length).toBe(3);
+  });
 });

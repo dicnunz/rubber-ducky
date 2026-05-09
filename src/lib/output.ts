@@ -30,8 +30,51 @@
 export interface OutputOptions {
   /** True if the resolved decision is to emit JSON. */
   json: boolean;
+  /**
+   * True when `--verbose` is set. Commands consult this flag to decide
+   * between summarized (`{count, sample}`) and full-array response shapes.
+   * See `summarizeArray` for the canonical envelope. Optional because most
+   * callers (especially error paths) don't care; treat `undefined` as false.
+   */
+  verbose?: boolean;
   /** Pre-formatted human text, used when `json` is false. */
   humanReadable?: string;
+}
+
+/**
+ * Standard envelope for a summarized list. A field that may grow unbounded
+ * is exposed as `{count, sample}` by default and as a full array under
+ * `--verbose`. `count` and `sample` are always present together — consumers
+ * can rely on the pair existing in default mode without polymorphic shape
+ * checks within that mode.
+ */
+export interface ArrayEnvelope<T> {
+  count: number;
+  sample: T[];
+}
+
+/** Default cap on `sample` length. Small enough to stay terse, large enough
+ *  to show what kinds of entries the array holds (file names, refs, etc.). */
+export const DEFAULT_SAMPLE_SIZE = 5;
+
+/**
+ * Reduce an unbounded array to its agent-native shape. In default mode,
+ * returns `{count, sample}`; under `--verbose`, returns the full array.
+ *
+ * The two return shapes are intentionally distinct types — within a single
+ * resolved mode the consumer always sees the same shape, and the mode itself
+ * (set by the caller's `--verbose` flag) is what discriminates. Callers that
+ * need to type the field can union `T[] | ArrayEnvelope<T>`.
+ */
+export function summarizeArray<T>(
+  items: T[],
+  options: { verbose: boolean; sampleSize?: number },
+): T[] | ArrayEnvelope<T> {
+  if (options.verbose) return items;
+  return {
+    count: items.length,
+    sample: items.slice(0, options.sampleSize ?? DEFAULT_SAMPLE_SIZE),
+  };
 }
 
 /**
@@ -95,9 +138,11 @@ export function resolveOutputOptions(
   const explicitNoJson = globalOpts.json === false;
 
   const json = explicitJson || (!explicitNoJson && !isTTY);
+  const verbose = globalOpts.verbose === true;
 
   return {
     json,
+    verbose,
     humanReadable,
   };
 }
