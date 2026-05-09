@@ -6,6 +6,16 @@ Rubber-Ducky's Asana backend ingests tasks into your wiki, pushes local tasks ba
 
 **Capabilities:** ingest, pull, push, comment.
 
+## Connect this integration
+
+From inside a workspace, with Claude Code running:
+
+```
+/connect asana
+```
+
+`/connect` walks you through everything below — token creation, env vars, project discovery, naming-strategy choice, an optional initial ingest. The rest of this page is reference material for what `/connect` does under the hood (and what you can edit by hand later).
+
 ## Authentication
 
 Asana auth uses a Personal Access Token (PAT).
@@ -52,7 +62,7 @@ backends:
 | `naming_source` | optional | Which value drives the task page filename: `identifier` (custom field), `title` (slugified name), or `gid` (raw Asana GID). |
 | `naming_case` | optional | Casing policy when `naming_source: identifier`: `preserve` (keeps `TIK-4647`) or `lower` (lowercases to `tik-4647`). |
 
-Most users set this up via the init wizard or the dedicated configure-naming flow — you rarely need to edit `workspace.md` by hand.
+Most users set this up via `/connect asana` — you rarely need to edit `workspace.md` by hand.
 
 ### Naming configuration
 

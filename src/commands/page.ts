@@ -3,7 +3,7 @@ import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
 import { createPage } from "../lib/page.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 
 export function registerPageCommand(program: Command): void {
   const page = program
@@ -185,14 +185,14 @@ function handleNoWorkspace(jsonMode: boolean): void {
       }
     );
     console.log(output);
-    process.exit(1);
+    process.exit(ExitCode.NotFound);
   }
 
   clack.log.error(
     `Not inside a Rubber-Ducky workspace.\n` +
     `Run ${chalk.bold("rubber-ducky init")} to create one.`
   );
-  process.exit(1);
+  process.exit(ExitCode.NotFound);
 }
 
 function outputResult(
@@ -224,15 +224,21 @@ function outputResult(
 function handleError(error: unknown, jsonMode: boolean): void {
   const message = error instanceof Error ? error.message : "Unknown error";
 
+  // Page operations frequently fail with "page already exists" — recognize
+  // that case and emit StateConflict so callers (skills, scripts) can branch.
+  const code = /already exists/i.test(message)
+    ? ExitCode.StateConflict
+    : ExitCode.Unclassified;
+
   if (jsonMode) {
     const output = formatOutput(
       { success: false, error: message },
       { json: jsonMode, humanReadable: `Error: ${message}` }
     );
     console.log(output);
-    process.exit(1);
+    process.exit(code);
   }
 
   clack.log.error(message);
-  process.exit(1);
+  process.exit(code);
 }

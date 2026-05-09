@@ -29,7 +29,7 @@ npm install
 npm run build
 npm link                          # makes `rubber-ducky` available globally
 
-rubber-ducky init my-work-log     # interactive wizard: name, purpose, backends
+rubber-ducky init my-work-log     # silent — creates a minimal workspace in seconds
 ```
 
 Open `my-work-log/` in Obsidian as a vault, then:
@@ -42,13 +42,14 @@ claude                            # start Claude Code in your workspace
 Inside Claude Code:
 
 ```
-/get-setup      # if you configured backends — finishes tokens, naming, connectivity
-good morning    # creates today's daily page and gives you a prioritized brief
+good morning            # creates today's daily page and gives you a prioritized brief
+/connect asana          # (optional, later) wire up an integration — Asana, Jira, GitHub,
+                        # or any Printing Press *-pp-cli (Linear, Slack, Discord, …)
 ```
 
-Talk to Claude about your work throughout the day; it handles the bookkeeping.
+Talk to Claude about your work throughout the day; it handles the bookkeeping. Integrations are added on demand — a workspace with no integrations is a perfectly valid daily log.
 
-For the full walkthrough (including migrating an existing Obsidian vault) see [Getting started](./docs/getting-started.md).
+For the full walkthrough see [Getting started](./docs/getting-started.md).
 
 ## Documentation
 

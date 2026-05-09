@@ -285,9 +285,12 @@ describe("rubber-ducky merge CLI", () => {
     } catch (error: unknown) {
       if (error instanceof Error && "stdout" in error) {
         output = (error as { stdout: string; status: number }).stdout;
+        // Exit code 5 (ExternalError) — back-link posting to Asana/Jira failed.
+        // Was code 1 prior to typed exit codes; updated to align with the
+        // press-style convention where 5 means "external service error".
         expect(
           (error as { status: number }).status
-        ).toBe(1);
+        ).toBe(5);
       } else {
         throw error;
       }

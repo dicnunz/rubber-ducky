@@ -6,6 +6,16 @@ Rubber-Ducky's GitHub backend ingests issues and pull requests into your wiki, p
 
 **Capabilities:** ingest, push, comment.
 
+## Connect this integration
+
+From inside a workspace, with Claude Code running:
+
+```
+/connect github
+```
+
+`/connect` walks you through everything below — `gh auth login`, repo registration, an optional initial ingest. The rest of this page is reference material for what `/connect` does under the hood (and what you can edit by hand later).
+
 ## Authentication
 
 GitHub auth piggybacks on the official GitHub CLI.

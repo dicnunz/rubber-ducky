@@ -2,7 +2,7 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot, loadWorkspaceConfig } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 import { runMerge, resumeMerge } from "../lib/merge.js";
 import {
   formatWritePreview,
@@ -80,7 +80,7 @@ export function registerMergeCommand(program: Command): void {
           } else {
             clack.log.error(msg);
           }
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         // ---- Abort path ----
@@ -144,7 +144,7 @@ export function registerMergeCommand(program: Command): void {
                 clack.log.error(result.error);
               }
             }
-            process.exit(1);
+            process.exit(ExitCode.Unclassified);
           }
 
           await completeBackLinksAndFinalize({
@@ -166,7 +166,7 @@ export function registerMergeCommand(program: Command): void {
           } else {
             clack.log.error(msg);
           }
-          process.exit(1);
+          process.exit(ExitCode.Unclassified);
         }
       }
     );
@@ -197,7 +197,7 @@ async function handleResume(
     } else {
       clack.log.error(msg);
     }
-    process.exit(1);
+    process.exit(ExitCode.NotFound);
   }
 
   const sentinel = readSentinel(match.filePath);
@@ -215,7 +215,7 @@ async function handleResume(
       } else {
         clack.log.error(result.error);
       }
-      process.exit(1);
+      process.exit(ExitCode.Unclassified);
     }
 
     await completeBackLinksAndFinalize({
@@ -231,7 +231,7 @@ async function handleResume(
     } else {
       clack.log.error(msg);
     }
-    process.exit(1);
+    process.exit(ExitCode.Unclassified);
   }
 }
 
@@ -260,7 +260,7 @@ async function handleAbort(
     } else {
       clack.log.error(msg);
     }
-    process.exit(1);
+    process.exit(ExitCode.NotFound);
   }
 
   const sentinel = readSentinel(match.filePath);
@@ -372,7 +372,7 @@ async function completeBackLinksAndFinalize(params: CompleteParams): Promise<voi
     );
 
     if (outcomes && outcomesHaveDrift(outcomes)) {
-      process.exit(1);
+      process.exit(ExitCode.ExternalError);
     }
   } else {
     clack.intro(chalk.bold("rubber-ducky merge"));
@@ -425,7 +425,7 @@ async function completeBackLinksAndFinalize(params: CompleteParams): Promise<voi
                 : "Merge complete; audit log did not persist for every post."
             )
           );
-          process.exit(1);
+          process.exit(ExitCode.ExternalError);
         }
       }
     } else {

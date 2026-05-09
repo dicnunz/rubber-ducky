@@ -5,47 +5,36 @@ import {
   generateWorkspaceMd,
   generateClaudeMd,
   generateClaudeSettings,
-  generateUbiquitousLanguageMd,
-  generateStatusMappingMd,
   generateGitignore,
-  generateEnvExample,
   generateBackendSkills,
   generateReferenceFiles,
-  generateVoiceMd,
   type BackendConfig,
-  type VocabularyOptions,
   type IngestScope,
   type IntakeConfig,
   type RepoLabel,
 } from "./templates.js";
 import { getBundledTemplates } from "./update.js";
-import {
-  scanExistingContent,
-  buildMigrationPlan,
-  executeMigration,
-  GITKEEP_DIRS,
-  type ScanResult,
-  type MigrationPlan,
-} from "./migration.js";
+
+// User-facing content dirs that start empty. Git doesn't track empty folders,
+// so scaffolded workspaces drop a `.gitkeep` in each to keep them in the repo.
+const GITKEEP_DIRS = new Set([
+  "wiki/daily",
+  "wiki/tasks",
+  "wiki/projects",
+  "wiki/meetings",
+  "wiki/spikes",
+  "raw",
+]);
 
 export interface WorkspaceOptions {
   name: string;
-  purpose: string;
   targetDir: string;
-  backends?: BackendConfig[];
-  vocabulary?: VocabularyOptions;
-  ingest_scope?: IngestScope;
-  intake?: IntakeConfig;
-  repo_labels?: RepoLabel[];
 }
 
 export interface WorkspaceResult {
   workspacePath: string;
   filesCreated: string[];
   dirsCreated: string[];
-  filesAdopted?: string[];
-  migrated?: boolean;
-  claudeMdBackedUp?: boolean;
 }
 
 const DIRS = [
@@ -60,16 +49,9 @@ const DIRS = [
   ".rubber-ducky/transactions",
 ];
 
-export interface ExistingContentInfo {
-  scanResult: ScanResult;
-  migrationPlan: MigrationPlan;
-}
-
 /**
  * Install bundled skills, backend-specific skills, reference files, and
- * Claude Code settings into a workspace directory. Called by both
- * createWorkspace and migrateWorkspace so the installation logic lives
- * in one place.
+ * Claude Code settings into a workspace directory. Called by createWorkspace.
  */
 interface InstalledFiles {
   bundled: string[];
@@ -116,18 +98,8 @@ function installWorkspaceFiles(targetDir: string, backends?: BackendConfig[]): I
   };
 }
 
-export function detectExistingContent(targetDir: string): ExistingContentInfo | null {
-  if (!fs.existsSync(targetDir)) return null;
-  const entries = fs.readdirSync(targetDir);
-  if (entries.length === 0) return null;
-
-  const scanResult = scanExistingContent(targetDir);
-  const migrationPlan = buildMigrationPlan(scanResult);
-  return { scanResult, migrationPlan };
-}
-
 export async function createWorkspace(opts: WorkspaceOptions): Promise<WorkspaceResult> {
-  const { name, purpose, targetDir } = opts;
+  const { name, targetDir } = opts;
 
   // Check if target exists and is non-empty
   if (fs.existsSync(targetDir)) {
@@ -135,7 +107,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
     if (entries.length > 0) {
       throw new Error(
         `Directory "${targetDir}" already exists and is not empty. ` +
-        `Use migration to adopt existing content.`
+        `init creates a fresh workspace — choose an empty directory or remove existing content first.`
       );
     }
   }
@@ -152,24 +124,15 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
     }
   }
 
-  // Generate and write core config files
-  const templateOpts = {
-    name,
-    purpose,
-    backends: opts.backends,
-    ingest_scope: opts.ingest_scope,
-    intake: opts.intake,
-    repo_labels: opts.repo_labels,
-  };
+  const templateOpts = { name };
 
+  // Backend-specific scaffolding (UBIQUITOUS_LANGUAGE, status-mapping,
+  // .env.example, ingest skills) is no longer generated at init time — those
+  // land when the user runs `/connect <integration>` from inside Claude.
   const coreFiles: Array<{ name: string; content: string }> = [
     { name: "workspace.md", content: generateWorkspaceMd(templateOpts) },
     { name: "CLAUDE.md", content: generateClaudeMd(templateOpts) },
-    { name: "UBIQUITOUS_LANGUAGE.md", content: generateUbiquitousLanguageMd(opts.vocabulary) },
-    { name: "wiki/status-mapping.md", content: generateStatusMappingMd(opts.backends) },
     { name: ".gitignore", content: generateGitignore() },
-    { name: ".env.example", content: generateEnvExample(opts.backends) },
-    { name: ".claude/voice.md", content: generateVoiceMd() },
   ];
 
   for (const file of coreFiles) {
@@ -178,8 +141,9 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
     fs.writeFileSync(filePath, file.content, "utf-8");
   }
 
-  // Install bundled skills, backend skills, references, and settings
-  const installed = installWorkspaceFiles(targetDir, opts.backends);
+  // Install bundled skills, references, and settings. No backends are
+  // configured at init, so no per-backend skills get generated.
+  const installed = installWorkspaceFiles(targetDir);
 
   return {
     workspacePath: targetDir,
@@ -191,67 +155,6 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
       installed.settings,
     ],
     dirsCreated: DIRS.filter((d) => d !== ".obsidian"),
-  };
-}
-
-export async function migrateWorkspace(opts: WorkspaceOptions): Promise<WorkspaceResult> {
-  const { name, purpose, targetDir } = opts;
-
-  // Back up existing CLAUDE.md before migration overwrites it.
-  // Only create a backup if one doesn't already exist — if the user re-runs
-  // migration before merging, we preserve the original rather than overwriting
-  // the backup with the bundled version from the first migration.
-  const claudeMdPath = path.join(targetDir, "CLAUDE.md");
-  const backupPath = path.join(targetDir, "CLAUDE.md.backup");
-  let claudeMdBackedUp: boolean | undefined;
-  if (fs.existsSync(claudeMdPath) && !fs.existsSync(backupPath)) {
-    fs.copyFileSync(claudeMdPath, backupPath);
-    claudeMdBackedUp = true;
-  }
-
-  const scanResult = scanExistingContent(targetDir);
-  const plan = buildMigrationPlan(scanResult);
-  const result = executeMigration(plan, { name, purpose, targetDir });
-
-  // Always write the bundled CLAUDE.md (executeMigration skips it if one existed)
-  if (!result.filesCreated.includes("CLAUDE.md")) {
-    const templateOpts = { name, purpose, backends: opts.backends };
-    fs.writeFileSync(claudeMdPath, generateClaudeMd(templateOpts), "utf-8");
-    result.filesCreated.push("CLAUDE.md");
-  }
-
-  // Write .gitignore if missing (don't overwrite existing)
-  const gitignorePath = path.join(targetDir, ".gitignore");
-  if (!fs.existsSync(gitignorePath)) {
-    fs.writeFileSync(gitignorePath, generateGitignore(), "utf-8");
-    result.filesCreated.push(".gitignore");
-  }
-
-  // Write .env.example if missing
-  const envExamplePath = path.join(targetDir, ".env.example");
-  if (!fs.existsSync(envExamplePath)) {
-    fs.writeFileSync(envExamplePath, generateEnvExample(opts.backends), "utf-8");
-    result.filesCreated.push(".env.example");
-  }
-
-  // Write wiki/status-mapping.md if missing
-  const statusMappingPath = path.join(targetDir, "wiki", "status-mapping.md");
-  if (!fs.existsSync(statusMappingPath)) {
-    fs.mkdirSync(path.dirname(statusMappingPath), { recursive: true });
-    fs.writeFileSync(statusMappingPath, generateStatusMappingMd(opts.backends), "utf-8");
-    result.filesCreated.push("wiki/status-mapping.md");
-  }
-
-  // Install bundled skills, backend skills, references, and settings
-  const installed = installWorkspaceFiles(targetDir, opts.backends);
-
-  return {
-    workspacePath: result.workspacePath,
-    filesCreated: [...result.filesCreated, ...installed.bundled, ...installed.skills, ...installed.refs, installed.settings],
-    dirsCreated: result.dirsCreated,
-    filesAdopted: result.filesAdopted,
-    migrated: true,
-    claudeMdBackedUp,
   };
 }
 

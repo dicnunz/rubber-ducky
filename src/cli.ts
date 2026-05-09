@@ -36,7 +36,12 @@ export function createProgram(): Command {
     .name("rubber-ducky")
     .description("AI-assisted work log & second brain CLI")
     .version(VERSION, "-v, --version")
-    .option("--json", "Output structured JSON");
+    // Output conventions, agent-native by default. Auto-JSON when stdout is
+    // not a TTY; --no-json overrides for the rare piped-but-human case.
+    // --compact collapses long arrays in JSON output to keep token spend bounded.
+    .option("--json", "Force JSON output (auto-enabled when stdout is not a TTY)")
+    .option("--no-json", "Force human-readable output even when piped")
+    .option("--compact", "In JSON mode, collapse long arrays/strings to a summary form");
 
   registerInitCommand(program);
   registerFrontmatterCommand(program);

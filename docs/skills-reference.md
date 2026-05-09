@@ -90,9 +90,15 @@ Pull an Asana task into the wiki with full data. See [Asana integration](./integ
 
 Pull a GitHub issue or PR into the wiki with full data. See [GitHub integration](./integrations/github.md).
 
-### `/get-setup`
+### `/connect <integration>`
 
-Guided setup for backends. Walks you through creating tokens, storing them in `.env.local`, verifying connectivity, and — for Asana — configuring the naming scheme. Use after `init` if you skipped backend setup during the wizard.
+Wire an external integration into the workspace. Replaces the older `/get-setup` and `/configure-status-mapping` skills with a single conversational entry point. Three dispatch paths:
+
+- **Builtin** — `/connect asana`, `/connect jira`, `/connect github`. Walks you through token creation, `.env.local` setup, project discovery, naming-strategy choice (Asana), and an optional initial ingest.
+- **pp-CLI** — any binary ending in `-pp-cli` (e.g., `/connect linear-pp-cli`). Recognizes the [Printing Press](./integrations/pp-cli.md) suffix; offers to install the press and the requested CLI if missing, then drafts a markdown bridge doc at `.rubber-ducky/integrations/<name>.md` describing how the integration's resources map to wiki conventions.
+- **Generic CLI** — any other binary on `$PATH`. Same as the pp-CLI path but skips the press install step; you bring the binary, `/connect` builds the bridge doc.
+
+Re-run on an already-connected integration to update settings or refresh the bridge doc.
 
 ---
 

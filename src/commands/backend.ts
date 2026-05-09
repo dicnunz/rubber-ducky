@@ -6,7 +6,7 @@ import {
   loadWorkspaceConfig,
   updateWorkspaceBackend,
 } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 import { getBackend, checkConnectivity } from "../lib/backend.js";
 import {
   detectAsanaIdFields,
@@ -89,7 +89,7 @@ export function registerBackendCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.NotFound);
       }
 
       try {
@@ -159,7 +159,7 @@ export function registerBackendCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 
@@ -185,7 +185,7 @@ export function registerBackendCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.NotFound);
       }
 
       try {
@@ -206,7 +206,7 @@ export function registerBackendCommand(program: Command): void {
           } else {
             clack.log.error(msg);
           }
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         if (targets.length === 0) {
@@ -221,7 +221,7 @@ export function registerBackendCommand(program: Command): void {
           } else {
             clack.log.info(msg);
           }
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         const results = await Promise.all(
@@ -259,7 +259,7 @@ export function registerBackendCommand(program: Command): void {
         }
 
         if (!allOk) {
-          process.exit(1);
+          process.exit(ExitCode.ExternalError);
         }
       } catch (error) {
         const msg =
@@ -274,7 +274,7 @@ export function registerBackendCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 
@@ -340,7 +340,7 @@ export function registerBackendCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       };
 
       const workspaceRoot = findWorkspaceRoot();

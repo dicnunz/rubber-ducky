@@ -5,7 +5,7 @@ import {
   setFrontmatterField,
   validateFrontmatter,
 } from "../lib/frontmatter.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 
 export function registerFrontmatterCommand(program: Command): void {
   const fm = program
@@ -27,7 +27,7 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: `Error: File not found: ${file}` }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         const content = fs.readFileSync(file, "utf-8");
@@ -39,7 +39,7 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: "Error: No frontmatter found in file" }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         if (field) {
@@ -49,7 +49,7 @@ export function registerFrontmatterCommand(program: Command): void {
               { json: jsonMode, humanReadable: `Error: Field "${field}" not found in frontmatter` }
             );
             console.log(output);
-            process.exit(1);
+            process.exit(ExitCode.NotFound);
           }
 
           const value = parsed.data[field];
@@ -72,7 +72,7 @@ export function registerFrontmatterCommand(program: Command): void {
           { json: jsonMode, humanReadable: `Error: ${msg}` }
         );
         console.log(output);
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 
@@ -92,7 +92,7 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: `Error: File not found: ${file}` }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         const content = fs.readFileSync(file, "utf-8");
@@ -112,7 +112,7 @@ export function registerFrontmatterCommand(program: Command): void {
           { json: jsonMode, humanReadable: `Error: ${msg}` }
         );
         console.log(output);
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 
@@ -131,7 +131,7 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: `Error: File not found: ${file}` }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         const content = fs.readFileSync(file, "utf-8");
@@ -143,7 +143,7 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: "Error: No frontmatter found in file" }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         const errors = validateFrontmatter(parsed.data, opts.type);
@@ -161,7 +161,7 @@ export function registerFrontmatterCommand(program: Command): void {
             { json: jsonMode, humanReadable: `Validation failed:\n${errorLines}` }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.Unclassified);
         }
       } catch (error) {
         const msg = error instanceof Error ? error.message : "Unknown error";
@@ -170,7 +170,7 @@ export function registerFrontmatterCommand(program: Command): void {
           { json: jsonMode, humanReadable: `Error: ${msg}` }
         );
         console.log(output);
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 }

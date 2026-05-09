@@ -3,7 +3,7 @@ import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot, loadWorkspaceConfig } from "../lib/workspace.js";
 import { checkStatusFlag } from "../lib/wiki.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 
 export function registerStatusCommand(program: Command): void {
   const status = program
@@ -58,12 +58,12 @@ export function registerStatusCommand(program: Command): void {
             }
           );
           console.log(output);
-          process.exit(1);
+          process.exit(ExitCode.Unclassified);
         }
         clack.log.error(
           error instanceof Error ? error.message : "Unknown error"
         );
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 
@@ -127,14 +127,14 @@ function handleNoWorkspace(jsonMode: boolean): void {
       }
     );
     console.log(output);
-    process.exit(1);
+    process.exit(ExitCode.NotFound);
   }
 
   clack.log.error(
     `Not inside a Rubber-Ducky workspace.\n` +
     `Run ${chalk.bold("rubber-ducky init")} to create one.`
   );
-  process.exit(1);
+  process.exit(ExitCode.NotFound);
 }
 
 function handleError(error: unknown, jsonMode: boolean): void {
@@ -146,9 +146,9 @@ function handleError(error: unknown, jsonMode: boolean): void {
       { json: jsonMode, humanReadable: `Error: ${message}` }
     );
     console.log(output);
-    process.exit(1);
+    process.exit(ExitCode.Unclassified);
   }
 
   clack.log.error(message);
-  process.exit(1);
+  process.exit(ExitCode.Unclassified);
 }

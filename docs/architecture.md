@@ -166,6 +166,47 @@ workspace's config files.** When an audit-driven feature feels domain-specific,
 the right move is usually to introduce a config schema that makes it
 parametrizable, not to hardcode the instance's values.
 
+## Integrations beyond the three builtins: bridge docs
+
+The three builtin integrations (Asana, Jira, GitHub) are hand-rolled inside
+rubber-ducky — they have dedicated CLI subcommands, hand-written ingest skills,
+and a `Backend` interface implementation each. They cover the common case but
+they're not the whole story: a workspace might want to pull from Linear,
+Slack, Discord, Stripe, or any number of other services that the rubber-ducky
+core doesn't know about.
+
+The escape hatch for those is the **bridge doc** model:
+
+- The user installs an external CLI for the service — typically a
+  [Printing Press](https://github.com/mvanhorn/cli-printing-press)-generated
+  `<name>-pp-cli` binary (Go, agent-native conventions, ships with its own
+  Claude Code skill), but any CLI on `$PATH` works.
+- They run `/connect <name>` in Claude Code. The skill inspects the binary
+  and writes a small markdown doc at `.rubber-ducky/integrations/<name>.md`
+  describing how the service's resources map to wiki conventions: filename,
+  frontmatter fields, status mapping, fetch verbs, pointer to the per-CLI
+  skill.
+- `CLAUDE.md` gets a one-line entry under `## Connected integrations`
+  pointing at the bridge doc.
+
+Three things this design deliberately avoids:
+
+1. **No YAML manifest schema.** The bridge doc is markdown guidance Claude
+   reads, not parsed config. Same shape as `references/*.md`.
+2. **No generic ingest skill template.** Builtins use their hand-written
+   skills (`/ingest-asana`, etc.); pp-CLI integrations use the press's own
+   per-CLI skill. Rubber-ducky doesn't synthesize a third category.
+3. **No bundling of the press.** The press is a separate tool with a
+   separate release cadence. `/connect` lazily installs it the first time
+   someone wants a pp-CLI integration; it never enters the install path for
+   a user who only uses builtins.
+
+The result: rubber-ducky core stays focused on the wiki / frontmatter / CLI
+contract layer, and the world of integrations grows without core changes.
+Adding "Linear support" doesn't require a PR to rubber-ducky — it requires a
+press-printed CLI (or a hand-written one) plus a bridge doc that lives in the
+user's workspace.
+
 ## How a contribution lands
 
 This mental model informs most contribution decisions:

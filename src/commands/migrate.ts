@@ -2,7 +2,7 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 import { runMigrate } from "../lib/migrate.js";
 import { guardOrphanSentinel } from "./shared.js";
 
@@ -30,7 +30,7 @@ export function registerMigrateCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.NotFound);
       }
 
       guardOrphanSentinel(workspaceRoot, jsonMode);
@@ -94,7 +94,7 @@ export function registerMigrateCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 }

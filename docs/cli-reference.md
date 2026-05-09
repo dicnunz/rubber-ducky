@@ -7,7 +7,22 @@ Every `rubber-ducky` command, grouped by purpose. All commands run from inside a
 **Global flags:**
 
 - `-v, --version` — print the installed version.
-- `--json` — emit structured JSON instead of human-readable output. Useful for scripting.
+- `--json` — force structured JSON output. Auto-enabled when stdout is not a TTY (so piping into another tool or capturing in a script Just Works).
+- `--no-json` — force human-readable output even when piped. Rare but useful.
+- `--compact` — in JSON mode, collapse long arrays into `{count, sample}` and long strings into `{length, preview}`. Keeps Claude's token spend bounded when calling the CLI in a loop.
+
+## Conventions
+
+Rubber-Ducky's CLI follows the same agent-native conventions as [Printing Press](./integrations/pp-cli.md)-generated CLIs:
+
+| Behavior | What it does |
+|---|---|
+| Auto-JSON on pipe | Stdout-not-a-TTY ⇒ JSON output by default. No need for `--json` in scripts or pipes. |
+| `--compact` | Collapses long nested data so JSON output stays small. |
+| Typed exit codes | `0` success, `2` invalid input, `3` not found, `4` auth/credential error, `5` external service error, `7` state conflict (target exists, double-init). Code `1` is unclassified. |
+| `--dry-run` | Mutating commands accept it (where supported) to preview without writing. |
+
+Agents key on numeric exit codes instead of parsing error text. If you're scripting, prefer `if ! rubber-ducky page get foo; then case $? in 3) ... ;; esac; fi` over string-matching the error.
 
 > **You'll rarely type these yourself.** Claude Code calls the CLI behind the scenes whenever you describe something mechanical — *"log that I finished X"*, *"start this task"*, *"ingest that Asana ticket"*. The CLI is documented here for scripting, debugging, and the occasional moment when you want the operation to be exact and instantaneous.
 
@@ -15,17 +30,18 @@ Every `rubber-ducky` command, grouped by purpose. All commands run from inside a
 
 ## Workspace management
 
-### `init [directory]`
+### `init <directory>`
 
-Create a new workspace (or adopt an existing one) via an interactive wizard.
+Create a new workspace. Silent — no prompts, no flags. Always produces a minimal layout.
 
 ```bash
-rubber-ducky init my-work-log           # create a new directory
-rubber-ducky init ~/path/to/my-vault    # adopt an existing vault
-rubber-ducky init                       # use the current directory
+rubber-ducky init my-work-log           # create ./my-work-log
+rubber-ducky init /tmp/scratch-log      # absolute path also works
 ```
 
-The wizard walks through name, purpose, backends, and controlled vocabulary. See [getting started](./getting-started.md) for the full flow.
+The directory must be empty (or not yet exist). `init` exits with code 7 if the target exists and has content. To wire up integrations afterward, run `/connect <name>` from inside Claude Code — see [getting started](./getting-started.md).
+
+> **Migrating an existing vault?** There's no built-in migration. Create a fresh workspace with `init`, then ask Claude Code to help you bring over the parts you want from your old vault. See [getting started](./getting-started.md#already-have-a-vault) for the recommended pattern.
 
 ### `status`
 

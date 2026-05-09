@@ -6,6 +6,16 @@ Rubber-Ducky's Jira backend ingests issues into your wiki, pushes local tasks ba
 
 **Capabilities:** ingest, pull, push, comment, transition.
 
+## Connect this integration
+
+From inside a workspace, with Claude Code running:
+
+```
+/connect jira
+```
+
+`/connect` walks you through everything below — API-token creation, env vars, project discovery, an optional initial ingest. The rest of this page is reference material for what `/connect` does under the hood (and what you can edit by hand later).
+
 ## Authentication
 
 Jira uses Basic Auth with an account email plus an API token.

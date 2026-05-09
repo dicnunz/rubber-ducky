@@ -13,7 +13,7 @@ import {
   listIdeas,
   ingestScreenshot,
 } from "../lib/capture.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 
 // ── ASAP command ────────────────────────────────────────────────────────────
 
@@ -342,14 +342,14 @@ function handleNoWorkspace(jsonMode: boolean): void {
       { success: false, error: "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one." },
       { json: jsonMode, humanReadable: "Error: Not inside a Rubber-Ducky workspace." }
     ));
-    process.exit(1);
+    process.exit(ExitCode.NotFound);
   }
 
   clack.log.error(
     `Not inside a Rubber-Ducky workspace.\n` +
     `Run ${chalk.bold("rubber-ducky init")} to create one.`
   );
-  process.exit(1);
+  process.exit(ExitCode.NotFound);
 }
 
 function handleError(error: unknown, jsonMode: boolean): void {
@@ -360,9 +360,9 @@ function handleError(error: unknown, jsonMode: boolean): void {
       { success: false, error: message },
       { json: jsonMode, humanReadable: `Error: ${message}` }
     ));
-    process.exit(1);
+    process.exit(ExitCode.Unclassified);
   }
 
   clack.log.error(message);
-  process.exit(1);
+  process.exit(ExitCode.Unclassified);
 }

@@ -3,10 +3,10 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { parse as parseYaml } from "yaml";
-import { createWorkspace, type WorkspaceOptions } from "../lib/workspace.js";
+import { createWorkspace } from "../lib/workspace.js";
 import type { BackendConfig } from "../lib/templates.js";
 
-describe("init — workspace creation with discovery fields", () => {
+describe("init — silent (default) workspace creation", () => {
   let tmpDir: string;
 
   beforeEach(() => {
@@ -23,301 +23,86 @@ describe("init — workspace creation with discovery fields", () => {
     return parseYaml(match![1]);
   }
 
-  it("writes workspace_id and project_gid for Asana backend", async () => {
-    const targetDir = path.join(tmpDir, "ws-asana");
-    const backends: BackendConfig[] = [
-      {
-        type: "asana",
-        workspace_id: "ws-12345",
-        project_gid: "proj-67890",
-      },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
+  it("creates workspace.md with name, version, created — no purpose, no backends", async () => {
+    const targetDir = path.join(tmpDir, "minimal");
+    await createWorkspace({ name: "minimal-ws", targetDir });
 
     const fm = readFrontmatter(targetDir);
-    const asanaBackend = (fm.backends as BackendConfig[])[0];
-    expect(asanaBackend.workspace_id).toBe("ws-12345");
-    expect(asanaBackend.project_gid).toBe("proj-67890");
-  });
-
-  it("writes identifier_field for Asana backend when provided", async () => {
-    const targetDir = path.join(tmpDir, "ws-asana-id");
-    const backends: BackendConfig[] = [
-      {
-        type: "asana",
-        workspace_id: "ws-12345",
-        project_gid: "proj-67890",
-        identifier_field: "RINGO",
-      },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const fm = readFrontmatter(targetDir);
-    const asanaBackend = (fm.backends as BackendConfig[])[0];
-    expect(asanaBackend.identifier_field).toBe("RINGO");
-  });
-
-  it("writes project_key for Jira backend when provided", async () => {
-    const targetDir = path.join(tmpDir, "ws-jira");
-    const backends: BackendConfig[] = [
-      {
-        type: "jira",
-        server_url: "https://myorg.atlassian.net",
-        project_key: "RINGO",
-      },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const fm = readFrontmatter(targetDir);
-    const jiraBackend = (fm.backends as BackendConfig[])[0];
-    expect(jiraBackend.project_key).toBe("RINGO");
-    expect(jiraBackend.server_url).toBe("https://myorg.atlassian.net");
-  });
-
-  it("writes ingest_scope to workspace.md when provided", async () => {
-    const targetDir = path.join(tmpDir, "ws-scope");
-    const backends: BackendConfig[] = [
-      { type: "asana" },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-      ingest_scope: "mine",
-    });
-
-    const fm = readFrontmatter(targetDir);
-    expect(fm.ingest_scope).toBe("mine");
-  });
-
-  it("writes ingest_scope 'ask' to workspace.md", async () => {
-    const targetDir = path.join(tmpDir, "ws-scope-ask");
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://x.atlassian.net" },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-      ingest_scope: "ask",
-    });
-
-    const fm = readFrontmatter(targetDir);
-    expect(fm.ingest_scope).toBe("ask");
-  });
-
-  it("omits ingest_scope from workspace.md when not provided", async () => {
-    const targetDir = path.join(tmpDir, "ws-no-scope");
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-    });
-
-    const fm = readFrontmatter(targetDir);
+    expect(fm.name).toBe("minimal-ws");
+    expect(fm.version).toBe("0.1.0");
+    expect(fm.created).toBeTruthy();
+    expect(fm).not.toHaveProperty("purpose");
+    expect(fm).not.toHaveProperty("backends");
     expect(fm).not.toHaveProperty("ingest_scope");
   });
 
-  it("creates get-setup skill with PAT instructions for Asana backend", async () => {
-    const targetDir = path.join(tmpDir, "ws-setup-asana");
-    const backends: BackendConfig[] = [
-      { type: "asana" },
-    ];
+  it("does NOT create UBIQUITOUS_LANGUAGE.md, status-mapping.md, .env.example, or voice.md", async () => {
+    const targetDir = path.join(tmpDir, "no-extras");
+    await createWorkspace({ name: "no-extras", targetDir });
 
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
+    expect(fs.existsSync(path.join(targetDir, "UBIQUITOUS_LANGUAGE.md"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, "wiki/status-mapping.md"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, ".env.example"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, ".claude/voice.md"))).toBe(false);
+  });
 
-    const setupContent = fs.readFileSync(
-      path.join(targetDir, ".claude/commands/get-setup.md"),
-      "utf-8"
+  it("does NOT install /get-setup, /configure-status-mapping, or any /ingest-* skills", async () => {
+    const targetDir = path.join(tmpDir, "no-backend-skills");
+    await createWorkspace({ name: "no-backend-skills", targetDir });
+
+    const cmds = ".claude/commands";
+    expect(fs.existsSync(path.join(targetDir, cmds, "get-setup.md"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, cmds, "ingest-asana.md"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, cmds, "ingest-jira.md"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, cmds, "ingest-github.md"))).toBe(false);
+  });
+
+  it("installs /connect and the daily-workflow skills", async () => {
+    const targetDir = path.join(tmpDir, "with-connect");
+    await createWorkspace({ name: "with-connect", targetDir });
+
+    const cmds = ".claude/commands";
+    expect(fs.existsSync(path.join(targetDir, cmds, "connect.md"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, cmds, "good-morning.md"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, cmds, "wrap-up.md"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, cmds, "grill-me.md"))).toBe(true);
+  });
+
+  it("CLAUDE.md has a Connected integrations placeholder when no backends", async () => {
+    const targetDir = path.join(tmpDir, "claude-md-placeholder");
+    await createWorkspace({ name: "claude-md-placeholder", targetDir });
+
+    const claudeMd = fs.readFileSync(path.join(targetDir, "CLAUDE.md"), "utf-8");
+    expect(claudeMd).toContain("## Connected integrations");
+    expect(claudeMd).toContain("/connect");
+    // No vocabulary file reference when none exists
+    expect(claudeMd).not.toContain("Import and follow @UBIQUITOUS_LANGUAGE.md");
+  });
+
+  it("creates the standard wiki subdirectories and references/", async () => {
+    const targetDir = path.join(tmpDir, "dirs");
+    await createWorkspace({ name: "dirs", targetDir });
+
+    expect(fs.existsSync(path.join(targetDir, "wiki/daily"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "wiki/tasks"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "wiki/projects"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "wiki/meetings"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "wiki/spikes"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "references"))).toBe(true);
+  });
+
+  it("refuses to overwrite a non-empty target directory", async () => {
+    const targetDir = path.join(tmpDir, "occupied");
+    fs.mkdirSync(targetDir);
+    fs.writeFileSync(path.join(targetDir, "existing.md"), "hello", "utf-8");
+
+    await expect(createWorkspace({ name: "x", targetDir })).rejects.toThrow(
+      /already exists and is not empty/
     );
-    expect(setupContent).toContain("Personal Access Token");
-    expect(setupContent).toContain("ASANA_ACCESS_TOKEN");
-    expect(setupContent).not.toContain("mcp.asana.com");
-    expect(setupContent).not.toContain("/mcp");
-  });
-
-  it("creates get-setup skill with API token instructions for Jira backend", async () => {
-    const targetDir = path.join(tmpDir, "ws-setup-jira");
-    const backends: BackendConfig[] = [
-      {
-        type: "jira",
-        server_url: "https://myorg.atlassian.net",
-      },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const setupContent = fs.readFileSync(
-      path.join(targetDir, ".claude/commands/get-setup.md"),
-      "utf-8"
-    );
-    expect(setupContent).toContain("API token");
-    expect(setupContent).toContain("JIRA_EMAIL");
-    expect(setupContent).toContain("JIRA_API_TOKEN");
-    expect(setupContent).not.toContain("mcp.atlassian.com");
-  });
-
-  it("writes naming_source and naming_case for Asana backend when provided", async () => {
-    const targetDir = path.join(tmpDir, "ws-naming");
-    const backends: BackendConfig[] = [
-      {
-        type: "asana",
-        workspace_id: "ws-123",
-        project_gid: "proj-456",
-        identifier_field: "TIK",
-        naming_source: "identifier",
-        naming_case: "preserve",
-      },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const fm = readFrontmatter(targetDir);
-    const asana = (fm.backends as BackendConfig[])[0];
-    expect(asana.naming_source).toBe("identifier");
-    expect(asana.naming_case).toBe("preserve");
-    expect(asana.identifier_field).toBe("TIK");
-  });
-
-  it("seeds wiki/status-mapping.md with Jira and Asana mappings", async () => {
-    const targetDir = path.join(tmpDir, "ws-status-map");
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
-      { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-    ];
-
-    const result = await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const mappingPath = path.join(targetDir, "wiki", "status-mapping.md");
-    expect(fs.existsSync(mappingPath)).toBe(true);
-
-    const content = fs.readFileSync(mappingPath, "utf-8");
-    expect(content).toContain("## Jira → wiki");
-    expect(content).toContain("## Asana → wiki");
-    expect(content).toContain("## Wiki vocabulary");
-    expect(result.filesCreated).toContain("wiki/status-mapping.md");
-  });
-
-  it("seeds wiki/status-mapping.md with only configured backends", async () => {
-    const targetDir = path.join(tmpDir, "ws-status-jira-only");
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const content = fs.readFileSync(
-      path.join(targetDir, "wiki", "status-mapping.md"),
-      "utf-8",
-    );
-    expect(content).toContain("## Jira → wiki");
-    expect(content).not.toContain("## Asana → wiki");
-  });
-
-  it("creates workspace with all discovery fields populated end-to-end", async () => {
-    const targetDir = path.join(tmpDir, "ws-full");
-    const backends: BackendConfig[] = [
-      {
-        type: "asana",
-        workspace_id: "ws-123",
-        project_gid: "proj-456",
-        identifier_field: "TICKET",
-      },
-      {
-        type: "jira",
-        server_url: "https://myorg.atlassian.net",
-        project_key: "GEORGE",
-      },
-    ];
-
-    await createWorkspace({
-      name: "full-workspace",
-      purpose: "end-to-end test",
-      targetDir,
-      backends,
-      ingest_scope: "all",
-    });
-
-    const fm = readFrontmatter(targetDir);
-    expect(fm.ingest_scope).toBe("all");
-
-    const asana = (fm.backends as BackendConfig[])[0];
-    expect(asana.workspace_id).toBe("ws-123");
-    expect(asana.project_gid).toBe("proj-456");
-    expect(asana.identifier_field).toBe("TICKET");
-
-    const jira = (fm.backends as BackendConfig[])[1];
-    expect(jira.server_url).toBe("https://myorg.atlassian.net");
-    expect(jira.project_key).toBe("GEORGE");
-  });
-
-  it("installs configure-status-mapping skill when workspace is created with backends", async () => {
-    const targetDir = path.join(tmpDir, "ws-skill");
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://x.atlassian.net" },
-    ];
-
-    const result = await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends,
-    });
-
-    const skillPath = path.join(targetDir, ".claude", "commands", "configure-status-mapping.md");
-    expect(fs.existsSync(skillPath)).toBe(true);
-
-    const content = fs.readFileSync(skillPath, "utf-8");
-    expect(content).toContain("Configure Status Mapping");
-    expect(content).toContain("wiki/status-mapping.md");
-    expect(result.filesCreated).toContain(".claude/commands/configure-status-mapping.md");
   });
 });
+
+// Note: the "legacy path with backends" test was removed when createWorkspace's
+// signature was tightened to only take `name` and `targetDir`. Backend
+// scaffolding (UBIQUITOUS_LANGUAGE.md, status-mapping.md, .env.example, ingest
+// skills) is now triggered exclusively by `/connect <integration>` at runtime.

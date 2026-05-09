@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { parse as parseYaml } from "yaml";
-import { createWorkspace } from "../lib/workspace.js";
+import { setupWorkspaceWithBackends } from "./helpers.js";
 import type { BackendConfig } from "../lib/templates.js";
 
 // Mock only the interactive prompt; keep the pure helpers real so the
@@ -60,11 +60,7 @@ describe("ensureNamingConfig", () => {
 
   it("skips prompt when naming_source is already configured", async () => {
     const targetDir = path.join(tmpDir, "ws");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         {
           type: "asana",
           workspace_id: "ws-123",
@@ -72,8 +68,7 @@ describe("ensureNamingConfig", () => {
           naming_source: "title",
           naming_case: "lower",
         },
-      ],
-    });
+      ]);
 
     const result = await ensureNamingConfig({
       workspaceRoot: targetDir,
@@ -97,14 +92,9 @@ describe("ensureNamingConfig", () => {
 
   it("runs prompt when naming_source is missing and persists config", async () => {
     const targetDir = path.join(tmpDir, "ws2");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "identifier",
@@ -145,19 +135,14 @@ describe("ensureNamingConfig", () => {
 
   it("runs prompt for legacy workspace with identifier_field but no naming_source", async () => {
     const targetDir = path.join(tmpDir, "ws3");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         {
           type: "asana",
           workspace_id: "ws-123",
           project_gid: "proj-456",
           identifier_field: "RINGO",
         },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "identifier",
@@ -200,14 +185,9 @@ describe("ensureNamingConfig", () => {
 
   it("does not pass preselectedSource for a fresh workspace (no identifier_field)", async () => {
     const targetDir = path.join(tmpDir, "ws-fresh");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "title",
@@ -232,14 +212,9 @@ describe("ensureNamingConfig", () => {
 
   it("preserves existing backend fields when persisting naming config", async () => {
     const targetDir = path.join(tmpDir, "ws4");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "gid",
@@ -268,14 +243,9 @@ describe("ensureNamingConfig", () => {
 
   it("returns identifier_field as undefined for title source", async () => {
     const targetDir = path.join(tmpDir, "ws5");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "title",

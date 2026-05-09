@@ -2,7 +2,7 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 import { runDoctor } from "../lib/doctor.js";
 import { runLinter } from "../lib/linter.js";
 
@@ -28,7 +28,7 @@ export function registerDoctorCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.NotFound);
       }
 
       try {
@@ -64,7 +64,9 @@ export function registerDoctorCommand(program: Command): void {
         }
 
         if (!result.healthy) {
-          process.exit(1);
+          // Health check failures are an unclassified state — the user should
+          // read the per-check messages to understand what's wrong.
+          process.exit(ExitCode.Unclassified);
         }
       } catch (error) {
         const msg =
@@ -79,7 +81,7 @@ export function registerDoctorCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 
@@ -104,7 +106,7 @@ export function registerDoctorCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.NotFound);
       }
 
       try {
@@ -169,7 +171,7 @@ export function registerDoctorCommand(program: Command): void {
         } else {
           clack.log.error(msg);
         }
-        process.exit(1);
+        process.exit(ExitCode.Unclassified);
       }
     });
 }

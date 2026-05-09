@@ -2,7 +2,7 @@ import { Command } from "commander";
 import * as path from "node:path";
 import * as clack from "@clack/prompts";
 import { findWorkspaceRoot } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 import { findJiraCandidates } from "../lib/triage-candidates.js";
 
 export function registerTriageCandidatesCommand(program: Command): void {
@@ -31,7 +31,7 @@ export function registerTriageCandidatesCommand(program: Command): void {
           } else {
             clack.log.error(msg);
           }
-          process.exit(1);
+          process.exit(ExitCode.NotFound);
         }
 
         // Resolve page path — if relative, resolve from workspace root
@@ -72,7 +72,7 @@ export function registerTriageCandidatesCommand(program: Command): void {
           } else {
             clack.log.error(msg);
           }
-          process.exit(1);
+          process.exit(ExitCode.Unclassified);
         }
       }
     );

@@ -8,6 +8,7 @@ import {
   backendConfigToPickerSource,
   persistNamingResult,
 } from "../lib/naming-prompt.js";
+import { ExitCode } from "../lib/output.js";
 
 /**
  * Core logic for configure-naming — exported for testing.
@@ -59,7 +60,7 @@ export function registerAsanaCommand(program: Command): void {
         clack.log.error(
           "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one."
         );
-        process.exit(1);
+        process.exit(ExitCode.NotFound);
       }
 
       const token = process.env.ASANA_ACCESS_TOKEN;
@@ -67,7 +68,7 @@ export function registerAsanaCommand(program: Command): void {
         clack.log.error(
           "ASANA_ACCESS_TOKEN is not set. Export your Asana Personal Access Token. See references/backend-setup.md for setup instructions."
         );
-        process.exit(1);
+        process.exit(ExitCode.AuthError);
       }
 
       await configureNaming(workspaceRoot, token);
