@@ -39,7 +39,7 @@ describe("backend CLI", () => {
     it("lists configured github backend with capabilities", () => {
       const target = path.join(tmpDir, "ws-gh");
       const backends = JSON.stringify([
-        { type: "github", mcp_server: "github" },
+        { type: "github" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -61,7 +61,7 @@ describe("backend CLI", () => {
     it("lists configured asana backend with capabilities", () => {
       const target = path.join(tmpDir, "ws-asana");
       const backends = JSON.stringify([
-        { type: "asana", mcp_server: "asana" },
+        { type: "asana" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -94,7 +94,7 @@ describe("backend CLI", () => {
     it("lists configured jira backend with full capabilities", () => {
       const target = path.join(tmpDir, "ws-jira");
       const backends = JSON.stringify([
-        { type: "jira", mcp_server: "atlassian-remote", server_url: "https://myorg.atlassian.net" },
+        { type: "jira", server_url: "https://myorg.atlassian.net" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -114,8 +114,8 @@ describe("backend CLI", () => {
     it("lists multiple backends with mixed implementation status", () => {
       const target = path.join(tmpDir, "ws-multi");
       const backends = JSON.stringify([
-        { type: "github", mcp_server: "github" },
-        { type: "asana", mcp_server: "asana" },
+        { type: "github" },
+        { type: "asana" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -131,8 +131,8 @@ describe("backend CLI", () => {
     it("lists github and jira backends both as implemented", () => {
       const target = path.join(tmpDir, "ws-gh-jira");
       const backends = JSON.stringify([
-        { type: "github", mcp_server: "github" },
-        { type: "jira", mcp_server: "atlassian-remote", server_url: "https://myorg.atlassian.net" },
+        { type: "github" },
+        { type: "jira", server_url: "https://myorg.atlassian.net" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -219,7 +219,7 @@ describe("backend CLI", () => {
   describe("backend configure", () => {
     it("github configure without repo flags reports a usage error", () => {
       const target = path.join(tmpDir, "ws-github-no-flags");
-      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      const backends = JSON.stringify([{ type: "github" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -235,7 +235,7 @@ describe("backend CLI", () => {
 
     it("--add-repo appends to an empty repos list", () => {
       const target = path.join(tmpDir, "ws-github-add-empty");
-      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      const backends = JSON.stringify([{ type: "github" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       const output = runCli(
@@ -253,7 +253,7 @@ describe("backend CLI", () => {
     it("--add-repo accepts comma-separated values and dedupes against existing", () => {
       const target = path.join(tmpDir, "ws-github-add-many");
       const backends = JSON.stringify([
-        { type: "github", mcp_server: "github", repos: ["myorg/project-a"] },
+        { type: "github", repos: ["myorg/project-a"] },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -282,7 +282,6 @@ describe("backend CLI", () => {
       const backends = JSON.stringify([
         {
           type: "github",
-          mcp_server: "github",
           repos: ["myorg/a", "myorg/b", "myorg/c"],
         },
       ]);
@@ -309,7 +308,6 @@ describe("backend CLI", () => {
       const backends = JSON.stringify([
         {
           type: "github",
-          mcp_server: "github",
           repos: ["myorg/old-a", "myorg/old-b"],
         },
       ]);
@@ -334,7 +332,7 @@ describe("backend CLI", () => {
     it("--repos with empty value clears the list", () => {
       const target = path.join(tmpDir, "ws-github-clear");
       const backends = JSON.stringify([
-        { type: "github", mcp_server: "github", repos: ["myorg/a"] },
+        { type: "github", repos: ["myorg/a"] },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -349,7 +347,7 @@ describe("backend CLI", () => {
 
     it("rejects repo values that aren't in owner/repo format", () => {
       const target = path.join(tmpDir, "ws-github-bad-format");
-      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      const backends = JSON.stringify([{ type: "github" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -368,7 +366,7 @@ describe("backend CLI", () => {
 
     it("rejects truly unsupported backend types", () => {
       const target = path.join(tmpDir, "ws-unsupported");
-      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      const backends = JSON.stringify([{ type: "github" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -384,7 +382,7 @@ describe("backend CLI", () => {
 
     it("errors when backend type is not configured in the workspace", () => {
       const target = path.join(tmpDir, "ws-github-only");
-      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      const backends = JSON.stringify([{ type: "github" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -440,7 +438,7 @@ describe("backend CLI", () => {
 
     it("persists naming config non-interactively for asana", () => {
       const target = path.join(tmpDir, "ws-asana-naming");
-      const backends = JSON.stringify([{ type: "asana", mcp_server: "asana" }]);
+      const backends = JSON.stringify([{ type: "asana" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       const output = runCli(
@@ -468,7 +466,7 @@ describe("backend CLI", () => {
 
     it("rejects invalid --naming-case values", () => {
       const target = path.join(tmpDir, "ws-asana-bad-case");
-      const backends = JSON.stringify([{ type: "asana", mcp_server: "asana" }]);
+      const backends = JSON.stringify([{ type: "asana" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -487,7 +485,7 @@ describe("backend CLI", () => {
 
     it("rejects invalid --naming-source values", () => {
       const target = path.join(tmpDir, "ws-asana-bad-src");
-      const backends = JSON.stringify([{ type: "asana", mcp_server: "asana" }]);
+      const backends = JSON.stringify([{ type: "asana" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -506,7 +504,7 @@ describe("backend CLI", () => {
 
     it("requires --identifier-field when naming-source is identifier", () => {
       const target = path.join(tmpDir, "ws-asana-needs-id");
-      const backends = JSON.stringify([{ type: "asana", mcp_server: "asana" }]);
+      const backends = JSON.stringify([{ type: "asana" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       try {
@@ -533,7 +531,7 @@ describe("backend CLI", () => {
     it("persists --project-gid and --workspace-id non-interactively for asana", () => {
       const target = path.join(tmpDir, "ws-asana-set");
       const backends = JSON.stringify([
-        { type: "asana", mcp_server: "asana" },
+        { type: "asana" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 

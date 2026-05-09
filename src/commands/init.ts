@@ -17,10 +17,6 @@ const BACKEND_CHOICES = [
   { value: "asana", label: "Asana", hint: "via ASANA_ACCESS_TOKEN env var" },
 ] as const;
 
-const MCP_DEFAULTS: Record<string, string> = {
-  github: "github",
-};
-
 export function registerInitCommand(program: Command): void {
   program
     .command("init")
@@ -54,26 +50,11 @@ async function collectBackendConfig(backendType: string): Promise<BackendConfig>
 
   clack.log.info(chalk.bold(`Configuring ${backendType} backend`));
 
-  // Only prompt for MCP server name for GitHub (still uses gh CLI / MCP).
-  // Asana and Jira now use direct REST APIs via env var tokens.
-  if (MCP_DEFAULTS[backendType]) {
-    const mcpServer = await clack.text({
-      message: `MCP server name for ${backendType}:`,
-      placeholder: MCP_DEFAULTS[backendType],
-      defaultValue: MCP_DEFAULTS[backendType],
-    });
-
-    if (clack.isCancel(mcpServer)) {
-      clack.cancel("Setup cancelled.");
-      process.exit(0);
-    }
-
-    config.mcp_server = (mcpServer as string) || MCP_DEFAULTS[backendType];
-  }
-
-  // GitHub repos are managed post-init via `rubber-ducky backend configure github`
-  // (--add-repo / --remove-repo / --repos). Init configures only the connection
-  // so users can add repos as projects come and go without re-running setup.
+  // GitHub uses the `gh` CLI directly — no per-workspace connection config to
+  // collect at init. Repos are managed post-init via
+  // `rubber-ducky backend configure github` (--add-repo / --remove-repo / --repos)
+  // so users can add and remove them as projects come and go.
+  // Asana and Jira use direct REST APIs via env var tokens.
 
   if (backendType === "jira") {
     const jiraEmail = process.env.JIRA_EMAIL;

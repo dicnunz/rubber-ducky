@@ -28,7 +28,6 @@ describe("init — workspace creation with discovery fields", () => {
     const backends: BackendConfig[] = [
       {
         type: "asana",
-        mcp_server: "asana",
         workspace_id: "ws-12345",
         project_gid: "proj-67890",
       },
@@ -52,7 +51,6 @@ describe("init — workspace creation with discovery fields", () => {
     const backends: BackendConfig[] = [
       {
         type: "asana",
-        mcp_server: "asana",
         workspace_id: "ws-12345",
         project_gid: "proj-67890",
         identifier_field: "RINGO",
@@ -76,7 +74,6 @@ describe("init — workspace creation with discovery fields", () => {
     const backends: BackendConfig[] = [
       {
         type: "jira",
-        mcp_server: "atlassian-remote",
         server_url: "https://myorg.atlassian.net",
         project_key: "RINGO",
       },
@@ -98,7 +95,7 @@ describe("init — workspace creation with discovery fields", () => {
   it("writes ingest_scope to workspace.md when provided", async () => {
     const targetDir = path.join(tmpDir, "ws-scope");
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana" },
+      { type: "asana" },
     ];
 
     await createWorkspace({
@@ -116,7 +113,7 @@ describe("init — workspace creation with discovery fields", () => {
   it("writes ingest_scope 'ask' to workspace.md", async () => {
     const targetDir = path.join(tmpDir, "ws-scope-ask");
     const backends: BackendConfig[] = [
-      { type: "jira", mcp_server: "atlassian-remote", server_url: "https://x.atlassian.net" },
+      { type: "jira", server_url: "https://x.atlassian.net" },
     ];
 
     await createWorkspace({
@@ -147,7 +144,7 @@ describe("init — workspace creation with discovery fields", () => {
   it("creates get-setup skill with PAT instructions for Asana backend", async () => {
     const targetDir = path.join(tmpDir, "ws-setup-asana");
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana" },
+      { type: "asana" },
     ];
 
     await createWorkspace({
@@ -172,7 +169,6 @@ describe("init — workspace creation with discovery fields", () => {
     const backends: BackendConfig[] = [
       {
         type: "jira",
-        mcp_server: "atlassian-remote",
         server_url: "https://myorg.atlassian.net",
       },
     ];
@@ -271,14 +267,12 @@ describe("init — workspace creation with discovery fields", () => {
     const backends: BackendConfig[] = [
       {
         type: "asana",
-        mcp_server: "asana",
         workspace_id: "ws-123",
         project_gid: "proj-456",
         identifier_field: "TICKET",
       },
       {
         type: "jira",
-        mcp_server: "atlassian-remote",
         server_url: "https://myorg.atlassian.net",
         project_key: "GEORGE",
       },

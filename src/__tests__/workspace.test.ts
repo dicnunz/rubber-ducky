@@ -209,8 +209,8 @@ describe("createWorkspace", () => {
   describe("backend configuration", () => {
     it("writes backend configs into workspace.md frontmatter", async () => {
       const backends: BackendConfig[] = [
-        { type: "github", mcp_server: "github" },
-        { type: "jira", mcp_server: "atlassian-remote", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
+        { type: "github" },
+        { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
       ];
       const result = await createWorkspace(opts({ backends }));
       const content = fs.readFileSync(path.join(result.workspacePath, "workspace.md"), "utf-8");
@@ -304,7 +304,7 @@ describe("createWorkspace", () => {
   describe("skill generation", () => {
     it("generates ingest-asana skill when asana backend is configured", async () => {
       const backends: BackendConfig[] = [
-        { type: "asana", mcp_server: "asana", workspace_id: "12345" },
+        { type: "asana", workspace_id: "12345" },
       ];
       const result = await createWorkspace(opts({ backends }));
 
@@ -318,7 +318,7 @@ describe("createWorkspace", () => {
 
     it("includes skill in filesCreated result", async () => {
       const backends: BackendConfig[] = [
-        { type: "asana", mcp_server: "asana" },
+        { type: "asana" },
       ];
       const result = await createWorkspace(opts({ backends }));
 
@@ -361,7 +361,7 @@ describe("createWorkspace", () => {
 
     it("creates backend-specific reference files when backends configured", async () => {
       const backends: BackendConfig[] = [
-        { type: "github", mcp_server: "github" },
+        { type: "github" },
       ];
       const result = await createWorkspace(opts({ backends }));
 

@@ -341,7 +341,7 @@ describe("Linter module", () => {
       // Configure a github backend
       fs.writeFileSync(
         path.join(tmpDir, "workspace.md"),
-        `---\nname: test\npurpose: testing\nversion: "0.1.0"\ncreated: "2024-01-01"\nbackends:\n  - type: github\n    mcp_server: github\n---\n\n# Test\n`,
+        `---\nname: test\npurpose: testing\nversion: "0.1.0"\ncreated: "2024-01-01"\nbackends:\n  - type: github\n---\n\n# Test\n`,
         "utf-8"
       );
 
@@ -372,7 +372,7 @@ describe("Linter module", () => {
       createTestWorkspace(tmpDir);
       fs.writeFileSync(
         path.join(tmpDir, "workspace.md"),
-        `---\nname: test\npurpose: testing\nversion: "0.1.0"\ncreated: "2024-01-01"\nbackends:\n  - type: github\n    mcp_server: github\n---\n\n# Test\n`,
+        `---\nname: test\npurpose: testing\nversion: "0.1.0"\ncreated: "2024-01-01"\nbackends:\n  - type: github\n---\n\n# Test\n`,
         "utf-8"
       );
 

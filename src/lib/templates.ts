@@ -2,7 +2,6 @@ import { stringify as yamlStringify } from "yaml";
 
 export interface BackendConfig {
   type: "github" | "jira" | "asana";
-  mcp_server?: string;
   repos?: string[];
   server_url?: string;
   project_key?: string;
@@ -83,10 +82,6 @@ export function generateWorkspaceMd(opts: TemplateOptions): string {
     const entry: Record<string, string | string[]> = {
       type: b.type,
     };
-    // Only emit mcp_server for backends that still use it (GitHub).
-    // Asana and Jira now use direct REST APIs via env var tokens.
-    // Existing mcp_server values are tolerated when read back.
-    if (b.mcp_server && b.type === "github") entry.mcp_server = b.mcp_server;
     if (b.repos && b.repos.length > 0) entry.repos = b.repos;
     if (b.server_url) entry.server_url = b.server_url;
     if (b.project_key) entry.project_key = b.project_key;

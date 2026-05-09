@@ -113,14 +113,14 @@ describe("Backend interface", () => {
 
     it("is a no-op for github (auth is delegated to the gh CLI)", () => {
       expect(
-        requireCredentials({ type: "github", mcp_server: "github" })
+        requireCredentials({ type: "github" })
       ).toEqual({ type: "github" });
     });
   });
 
   describe("getBackend", () => {
     it("returns a github backend for github config", () => {
-      const backend = getBackend({ type: "github", mcp_server: "github" });
+      const backend = getBackend({ type: "github" });
       expect(backend.name).toBe("github");
       expect(backend.capabilities).toContain("ingest");
       expect(backend.capabilities).toContain("push");
@@ -131,7 +131,6 @@ describe("Backend interface", () => {
       const backend = getBackend(
         {
           type: "jira",
-          mcp_server: "atlassian-remote",
           server_url: "https://myorg.atlassian.net",
         },
         { email: "alice@myorg.com", apiToken: "test-token" }
@@ -146,7 +145,7 @@ describe("Backend interface", () => {
 
     it("returns an asana backend for asana config", () => {
       const backend = getBackend(
-        { type: "asana", mcp_server: "asana" },
+        { type: "asana" },
       );
       expect(backend.name).toBe("asana");
       expect(backend.capabilities).toContain("ingest");
@@ -157,7 +156,7 @@ describe("Backend interface", () => {
 
     it("throws for unimplemented backend type", () => {
       expect(() =>
-        getBackend({ type: "linear" as any, mcp_server: "linear" })
+        getBackend({ type: "linear" as any })
       ).toThrow('Backend "linear" is not yet implemented');
     });
   });
@@ -166,7 +165,7 @@ describe("Backend interface", () => {
     it("delegates to GitHub for github backend config", async () => {
       const exec = () => "github.com\n  ✓ Logged in to github.com account testuser\n";
       const result = await checkConnectivity(
-        { type: "github", mcp_server: "github" },
+        { type: "github" },
         { exec }
       );
       expect(result.authenticated).toBe(true);
@@ -181,7 +180,7 @@ describe("Backend interface", () => {
         text: async () => JSON.stringify({ displayName: "Alice Smith" }),
       }) as Response;
       const result = await checkConnectivity(
-        { type: "jira", mcp_server: "atlassian-remote", server_url: "https://myorg.atlassian.net" },
+        { type: "jira", server_url: "https://myorg.atlassian.net" },
         { email: "alice@myorg.com", apiToken: "test-token", fetch: mockFetch }
       );
       expect(result.authenticated).toBe(true);
@@ -190,7 +189,6 @@ describe("Backend interface", () => {
     it("returns not-implemented for unimplemented backends", async () => {
       const result = await checkConnectivity({
         type: "linear" as any,
-        mcp_server: "linear",
       });
       expect(result.authenticated).toBe(false);
       expect(result.error).toMatch(/not yet implemented/);

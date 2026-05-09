@@ -302,7 +302,6 @@ describe("scanWorkspace", () => {
       "created: 2026-04-12",
       "backends:",
       "  - type: github",
-      "    mcp_server: github",
       "---",
       "",
       "# test",

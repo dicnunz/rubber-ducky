@@ -65,7 +65,7 @@ describe("generateWorkspaceMd", () => {
 
   it("includes backend configs in frontmatter when provided", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
     ];
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
@@ -74,16 +74,14 @@ describe("generateWorkspaceMd", () => {
 
     expect(frontmatter.backends).toHaveLength(2);
     expect(frontmatter.backends[0].type).toBe("github");
-    expect(frontmatter.backends[0].mcp_server).toBe("github");
     expect(frontmatter.backends[1].type).toBe("jira");
-    expect(frontmatter.backends[1]).not.toHaveProperty("mcp_server");
     expect(frontmatter.backends[1].server_url).toBe("https://myorg.atlassian.net");
     expect(frontmatter.backends[1].project_key).toBe("PROJ");
   });
 
   it("includes asana backend config in frontmatter", () => {
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana", workspace_id: "12345" },
+      { type: "asana", workspace_id: "12345" },
     ];
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
@@ -106,51 +104,6 @@ describe("generateWorkspaceMd", () => {
     expect(frontmatter.backends[0].project_gid).toBe("67890");
   });
 
-  it("does not include mcp_server for new Asana backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345" },
-    ];
-    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
-    const match = content.match(/^---\n([\s\S]*?)\n---/);
-    const frontmatter = parseYaml(match![1]);
-
-    expect(frontmatter.backends[0]).not.toHaveProperty("mcp_server");
-  });
-
-  it("does not include mcp_server for new Jira backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
-    ];
-    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
-    const match = content.match(/^---\n([\s\S]*?)\n---/);
-    const frontmatter = parseYaml(match![1]);
-
-    expect(frontmatter.backends[0]).not.toHaveProperty("mcp_server");
-  });
-
-  it("tolerates existing mcp_server field for Asana backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana", workspace_id: "12345" },
-    ];
-    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
-    const match = content.match(/^---\n([\s\S]*?)\n---/);
-    const frontmatter = parseYaml(match![1]);
-
-    // Should still work — the field is tolerated but not emitted for Asana/Jira
-    expect(frontmatter.backends[0].type).toBe("asana");
-  });
-
-  it("still includes mcp_server for GitHub backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
-    ];
-    const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
-    const match = content.match(/^---\n([\s\S]*?)\n---/);
-    const frontmatter = parseYaml(match![1]);
-
-    expect(frontmatter.backends[0].mcp_server).toBe("github");
-  });
-
   it("does not include cli_mode in frontmatter", () => {
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing" });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
@@ -162,7 +115,7 @@ describe("generateWorkspaceMd", () => {
 
   it("includes identifier_field in asana backend config when provided", () => {
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana", workspace_id: "12345", project_gid: "67890", identifier_field: "RINGO" },
+      { type: "asana", workspace_id: "12345", project_gid: "67890", identifier_field: "RINGO" },
     ];
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
@@ -362,7 +315,7 @@ describe("generateClaudeMd", () => {
     const content = generateClaudeMd({
       name: "Test",
       purpose: "Testing",
-      backends: [{ type: "github", mcp_server: "github" }],
+      backends: [{ type: "github" }],
     });
 
     expect(content).toContain("Configured backends: github");
@@ -373,7 +326,7 @@ describe("generateClaudeMd", () => {
     const content = generateClaudeMd({
       name: "Test",
       purpose: "Testing",
-      backends: [{ type: "asana", mcp_server: "asana" }],
+      backends: [{ type: "asana" }],
     });
 
     expect(content).toContain("Never ask the user to paste API tokens");
@@ -583,7 +536,7 @@ describe("generateBackendSkills", () => {
 
   it("generates ingest-github and get-setup skills when github backend is configured", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
     ];
     const skills = generateBackendSkills(backends);
     const paths = skills.map((s) => s.path);
@@ -653,7 +606,7 @@ describe("generateBackendSkills", () => {
 
   it("generates ingest skills and get-setup for all three backends", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "asana" },
       { type: "jira" },
     ];
@@ -669,7 +622,7 @@ describe("generateBackendSkills", () => {
 
   it("all ingest skills include vocabulary scanning instructions", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "asana" },
       { type: "jira" },
     ];
@@ -684,7 +637,7 @@ describe("generateBackendSkills", () => {
 
   it("all ingest skills include attachment handling instructions", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "asana" },
       { type: "jira" },
     ];
@@ -698,7 +651,7 @@ describe("generateBackendSkills", () => {
 
   it("all ingest skills include comment ingestion instructions", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "asana" },
       { type: "jira" },
     ];
@@ -714,7 +667,7 @@ describe("generateBackendSkills", () => {
 
   it("all ingest skills include prerequisites section with credential safety", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "asana" },
       { type: "jira" },
     ];
@@ -730,7 +683,7 @@ describe("generateBackendSkills", () => {
 
   it("get-setup skill uses PAT/API token instructions instead of MCP for Asana/Jira", () => {
     const backends: BackendConfig[] = [
-      { type: "github", mcp_server: "github" },
+      { type: "github" },
       { type: "asana" },
       { type: "jira", server_url: "https://myorg.atlassian.net" },
     ];
@@ -768,7 +721,7 @@ describe("generateBackendSkills", () => {
 
   it("get-setup skill for asana-only workspace guides PAT creation", () => {
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana" },
+      { type: "asana" },
     ];
     const skills = generateBackendSkills(backends);
     const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
@@ -783,7 +736,7 @@ describe("generateBackendSkills", () => {
 
   it("get-setup skill for jira-only workspace guides API token creation", () => {
     const backends: BackendConfig[] = [
-      { type: "jira", mcp_server: "atlassian-remote", server_url: "https://example.atlassian.net" },
+      { type: "jira", server_url: "https://example.atlassian.net" },
     ];
     const skills = generateBackendSkills(backends);
     const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
@@ -819,8 +772,8 @@ describe("generateBackendSkills", () => {
 
   it("get-setup skill mentions re-running init for discovery when config incomplete", () => {
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana" },
-      { type: "jira", mcp_server: "atlassian-remote", server_url: "https://example.atlassian.net" },
+      { type: "asana" },
+      { type: "jira", server_url: "https://example.atlassian.net" },
     ];
     const skills = generateBackendSkills(backends);
     const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;

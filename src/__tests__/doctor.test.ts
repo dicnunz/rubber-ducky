@@ -5,7 +5,7 @@ import * as os from "node:os";
 import { runDoctor, type DoctorCheck, type DoctorResult } from "../lib/doctor.js";
 
 function createWorkspace(tmpDir: string, opts?: {
-  backends?: Array<{ type: string; mcp_server: string }>;
+  backends?: Array<{ type: string }>;
   skipDirs?: string[];
   skipFiles?: string[];
 }): string {
@@ -24,7 +24,7 @@ function createWorkspace(tmpDir: string, opts?: {
   // Create workspace.md
   if (!skipFiles.includes("workspace.md")) {
     const backendsYaml = backends.length > 0
-      ? `backends:\n${backends.map(b => `  - type: ${b.type}\n    mcp_server: ${b.mcp_server}`).join("\n")}`
+      ? `backends:\n${backends.map(b => `  - type: ${b.type}`).join("\n")}`
       : "backends: []";
 
     fs.writeFileSync(
@@ -194,7 +194,7 @@ describe("Doctor module", () => {
 
     it("checks backend connectivity with mock exec", async () => {
       createWorkspace(tmpDir, {
-        backends: [{ type: "github", mcp_server: "github" }],
+        backends: [{ type: "github" }],
       });
       const result = await runDoctor(tmpDir, {
         backendExec: () => "Logged in to github.com account testuser",
@@ -207,7 +207,7 @@ describe("Doctor module", () => {
 
     it("fails backend-connectivity check when backend auth fails", async () => {
       createWorkspace(tmpDir, {
-        backends: [{ type: "github", mcp_server: "github" }],
+        backends: [{ type: "github" }],
       });
       const result = await runDoctor(tmpDir, {
         backendExec: () => { throw new Error("not authenticated"); },

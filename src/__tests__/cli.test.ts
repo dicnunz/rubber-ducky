@@ -152,8 +152,8 @@ describe("CLI", () => {
     it("writes backend configs to workspace.md when --backends-json is provided", () => {
       const target = path.join(tmpDir, "backend-test");
       const backends = JSON.stringify([
-        { type: "github", mcp_server: "github" },
-        { type: "jira", mcp_server: "atlassian-remote", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
+        { type: "github" },
+        { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
       ]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 

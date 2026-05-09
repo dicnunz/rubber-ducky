@@ -730,7 +730,7 @@ describe("Asana backend", () => {
 describe("Backend factory — Asana", () => {
   it("getBackend returns an Asana backend for asana config", () => {
     const backend = getBackend(
-      { type: "asana", mcp_server: "asana" },
+      { type: "asana" },
       { token: "test-token" }
     );
     expect(backend.name).toBe("asana");
@@ -751,7 +751,7 @@ describe("Backend factory — Asana", () => {
     }) as Response;
 
     const result = await checkConnectivity(
-      { type: "asana", mcp_server: "asana" },
+      { type: "asana" },
       { token: "test-token", fetch }
     );
     expect(result.authenticated).toBe(true);
