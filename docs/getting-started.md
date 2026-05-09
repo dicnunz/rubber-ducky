@@ -115,23 +115,69 @@ my-work-log/
 ├── wiki/
 │   ├── daily/                   # Daily work logs (YYYY-MM-DD.md)
 │   ├── tasks/                   # Task pages
-│   ├── projects/                # Project pages
+│   ├── projects/                # Project pages — folder note per project (`<slug>.md`)
+│   ├── meetings/                # Meeting notes (substantive meetings get a page)
+│   ├── spikes/                  # Investigations, RFCs, research docs
 │   ├── index.md                 # Auto-generated index
 │   └── log.md                   # Timestamped activity log
 ├── references/                  # Shared templates (schemas, ticket formats)
-├── raw/                         # Screenshots, attachments
+├── raw/                         # Screenshots, attachments, immutable inputs
 └── .obsidian/                   # Obsidian vault marker (pre-created)
 ```
 
-### A2. Open it in Obsidian
+The five `wiki/` subdirectories all share the same frontmatter contract: every page has typed YAML so Claude can query it as data instead of fuzzy text. See [Working across multiple projects](#working-across-multiple-projects) below for how `wiki/projects/` works as a hub.
+
+### A2. (Optional) Put your code repos alongside your brain
+
+If you want Claude Code to operate on your codebases from the same workspace it uses for your brain, drop the repos into a `repos/` directory at the workspace root:
+
+```bash
+cd my-work-log
+mkdir repos
+mv ~/path/to/some-project repos/
+```
+
+Claude Code launched from the workspace root then has filesystem access to both your notes *and* your code. The next step (A3) configures Obsidian to ignore `repos/` so it doesn't index your codebase as notes. This pattern is entirely optional — skip it if you'd rather keep code repos elsewhere.
+
+### A3. Open it in Obsidian
 
 1. Open Obsidian.
 2. Click **Open folder as vault**.
 3. Select the `my-work-log/` directory.
 
-Your workspace files appear in the sidebar. The `wiki/` folder is where everything lives — daily logs, tasks, and projects accumulate here as you work.
+Your workspace files appear in the sidebar. The `wiki/` folder is where everything lives — daily logs, tasks, projects, meetings, and spikes accumulate here as you work.
 
-### A3. Start Claude Code and finish setup
+While you're in **Settings**, two toggles are worth flipping at setup:
+
+- **Files and links → New link format** → set to **"Shortest path when possible"**. Wikilinks stay short and survive moves between folders.
+- **Files and links → Excluded files** → add `repos/` if you used the A2 pattern. This keeps Obsidian's graph and search focused on notes, not source code.
+
+### A4. (Optional) Back it with a git remote
+
+A brain you've put work into is worth backing up. The brain folder works fine as a git repo:
+
+```bash
+cd my-work-log
+git init
+git add -A
+git commit -m "Initial workspace"
+```
+
+Add a `.gitignore` for anything you don't want tracked (e.g., `.env.local`, `repos/*/` if you'd rather not track sub-repos from the brain repo, or use submodules instead). Then push to a remote of your choice — three common options:
+
+```bash
+# GitHub (private repo) — requires the gh CLI
+gh repo create my-work-log --private --source=. --push
+
+# GitLab — adjust group/path as needed
+git remote add origin git@gitlab.com:you/my-work-log.git && git push -u origin main
+
+# Skip — keep it local-only and add a remote later
+```
+
+Or skip this step entirely and add a remote when you decide where to put it.
+
+### A5. Start Claude Code and finish setup
 
 Open a terminal, `cd` into your workspace, and start Claude Code:
 
@@ -150,7 +196,9 @@ If you configured any backends during `init`, finish setup from inside Claude Co
 
 Today `/get-setup` verifies your credentials, checks backend connectivity, and (for Asana) walks you through naming configuration. It's the home for onboarding logic — as Rubber-Ducky grows, more setup tasks land here so first-time users have one place to go. The skill is only installed if you configured at least one backend; skip this step if you didn't.
 
-### A4. Start your first day
+**Customize `CLAUDE.md` and `UBIQUITOUS_LANGUAGE.md` for your domain.** The scaffolded versions are generic. Add your team vocabulary, ticket-reference conventions, project conventions, and any tone or workflow rules that should apply across every Claude Code session in this workspace. Both files are plain markdown — edit in Obsidian or your editor of choice. Re-run `/get-setup` after major edits if it surfaces new prompts; otherwise no rebuild is needed.
+
+### A6. Start your first day
 
 Rubber-Ducky is designed to be talked to in plain English. You rarely need to memorize commands or slash-skills — just describe what you want ("ingest the Asana task TIK-4647", "log that I finished the auth bug", "remind me about the deploy on Friday") and Claude Code picks the right tool behind the scenes. Skills like `/good-morning` and `/wrap-up` are shorthand for common patterns, but they're never required — they're just convenient.
 
@@ -220,7 +268,7 @@ What happens to your files:
 - **`CLAUDE.md`** — if present, backed up to `CLAUDE.md.backup` before the bundled version is written. Diff and merge your customizations at your leisure.
 - **`UBIQUITOUS_LANGUAGE.md`** and **`workspace.md`** — created if missing; left alone if they exist.
 - **`.claude/commands/`** and **`.claude/agents/`** — bundled skills and agents are installed. Bundled skills with matching names overwrite existing ones; custom skills with unique names are untouched.
-- **New directories** (`wiki/daily/`, `wiki/tasks/`, `wiki/projects/`, `raw/`, `references/`, `.obsidian/`) are created if they don't already exist.
+- **New directories** (`wiki/daily/`, `wiki/tasks/`, `wiki/projects/`, `wiki/meetings/`, `wiki/spikes/`, `raw/`, `references/`, `.obsidian/`) are created if they don't already exist.
 
 ### B3. Review the changes
 
@@ -250,7 +298,7 @@ git add -A && git commit -m "Add Rubber-Ducky workspace structure"
 
 ### B4. Reorganize (optional)
 
-Rubber-Ducky expects tasks in `wiki/tasks/`, dailies in `wiki/daily/`, and projects in `wiki/projects/`. Migration doesn't move existing files.
+Rubber-Ducky expects tasks in `wiki/tasks/`, dailies in `wiki/daily/`, projects in `wiki/projects/`, meeting notes in `wiki/meetings/`, and investigations in `wiki/spikes/`. Migration doesn't move existing files.
 
 You can reorganize manually, or just start using the new structure going forward. New tasks, dailies, and projects created by the CLI or Claude Code land in the right directories. Old files remain searchable and linkable.
 
@@ -261,7 +309,7 @@ mv my-tasks/*.md wiki/tasks/
 rubber-ducky index rebuild
 ```
 
-### B5. Open in Obsidian, start Claude Code, and finish setup
+### B5. Open in Obsidian
 
 If the vault is already open in Obsidian, it picks up the new files automatically. Otherwise:
 
@@ -269,7 +317,26 @@ If the vault is already open in Obsidian, it picks up the new files automaticall
 2. Click **Open folder as vault**.
 3. Select your vault directory.
 
-Start Claude Code:
+While you're in **Settings**, two toggles are worth flipping:
+
+- **Files and links → New link format** → set to **"Shortest path when possible"**. Wikilinks stay short and survive moves between folders.
+- **Files and links → Excluded files** → add `repos/` if you keep code repos alongside the brain. Keeps Obsidian's graph and search focused on notes.
+
+### B6. (Optional) Push to a git remote
+
+You committed a snapshot in B1. If you want that history backed up off-disk, add a remote now:
+
+```bash
+# GitHub (private)
+gh repo create my-vault --private --source=. --push
+
+# GitLab — adjust group/path as needed
+git remote add origin git@gitlab.com:you/my-vault.git && git push -u origin main
+
+# Skip — keep local-only and add a remote later
+```
+
+### B7. Start Claude Code and finish setup
 
 ```bash
 cd ~/path/to/my-vault
@@ -284,7 +351,9 @@ If you configured any backends during `init`, finish setup from inside Claude Co
 
 Today `/get-setup` verifies your credentials, checks backend connectivity, and (for Asana) walks you through naming configuration. It's the home for onboarding logic — as Rubber-Ducky grows, more setup tasks land here. The skill is only installed if you configured at least one backend; skip this step if you didn't.
 
-### B6. Start your first day
+**Customize `CLAUDE.md` and `UBIQUITOUS_LANGUAGE.md` for your domain.** The scaffolded versions are generic templates. Add your team vocabulary, ticket-reference conventions, project conventions, and any workflow or tone rules that should apply across Claude Code sessions in this workspace. If your migration created a `CLAUDE.md.backup`, diff it against the new template and re-introduce the customizations you want to keep.
+
+### B8. Start your first day
 
 Inside Claude Code:
 
@@ -292,7 +361,7 @@ Inside Claude Code:
 good morning
 ```
 
-### B7. Verify everything works
+### B9. Verify everything works
 
 ```bash
 rubber-ducky doctor
@@ -306,7 +375,7 @@ Run the linter against your migrated content:
 rubber-ducky doctor lint
 ```
 
-The linter flags stale tasks, broken wikilinks, missing frontmatter fields, and vocabulary drift — useful for getting existing content into shape.
+The linter flags stale tasks, broken wikilinks, missing frontmatter fields, vocabulary drift, orphan tasks (status without a corresponding daily-page reference), Jira/Asana drift between wiki and backend, missing due dates, and ASAP-bucket hygiene. Useful for getting migrated content into shape — see the [skills reference](./skills-reference.md) for the full rule list.
 
 ---
 
@@ -320,9 +389,21 @@ Every workspace includes a `references/` directory with shared templates that Cl
 
 Edit these to customize how Claude formats content for your specific systems.
 
+## Working across multiple projects
+
+A single workspace can hold work for any number of projects. The convention is light:
+
+- **`wiki/projects/<slug>.md`** is the project's homepage — a folder note with whatever context belongs at the project level (links, owner, status, scope).
+- If a project grows enough content to warrant its own folder, create a sibling **`wiki/projects/<slug>/`** for the nested pages. The folder note and folder coexist; Obsidian treats `<slug>.md` as the index when you click the folder.
+- Tasks, meetings, and spikes that belong to a project add an optional **`project: <slug>`** field to their frontmatter. The field is optional — pages without it are still valid; the project field just enables project-scoped queries.
+- Daily pages get an H2 section per project you touched that day, plus a **`projects_touched: [slug-a, slug-b]`** frontmatter field that the daily-page skills maintain automatically.
+- CLI commands that create pages accept **`--project <slug>`** to set the field at creation time. See the [CLI reference](./cli-reference.md) for which commands support it.
+
+Folder existence under `wiki/projects/` is the only registration step. There's no separate "create a project" command — drop a `<slug>.md` in `wiki/projects/`, start using `project: <slug>` in related pages, and queries that group or filter by project will find it.
+
 ## Next steps
 
 - Set up a backend — [Asana](./integrations/asana.md), [Jira](./integrations/jira.md), [GitHub](./integrations/github.md).
-- Browse the [CLI reference](./cli-reference.md) for every command and flag.
+- Browse the [CLI reference](./cli-reference.md) for every command and flag — including the `--project` flag described above.
 - Explore [Claude Code skills](./skills-reference.md) you can use day to day.
 - Understand the design — [Architecture](./architecture.md).
