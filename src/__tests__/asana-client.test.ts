@@ -680,7 +680,7 @@ describe("AsanaClient", () => {
             data: [
               {
                 gid: "cfs1",
-                custom_field: { gid: "cf1", name: "ECOMM", resource_subtype: "text", id_prefix: "ECOMM" },
+                custom_field: { gid: "cf1", name: "RINGO", resource_subtype: "text", id_prefix: "RINGO" },
               },
               {
                 gid: "cfs2",
@@ -696,8 +696,8 @@ describe("AsanaClient", () => {
 
       expect(settings).toHaveLength(2);
       expect(settings[0].custom_field.gid).toBe("cf1");
-      expect(settings[0].custom_field.name).toBe("ECOMM");
-      expect(settings[0].custom_field.id_prefix).toBe("ECOMM");
+      expect(settings[0].custom_field.name).toBe("RINGO");
+      expect(settings[0].custom_field.id_prefix).toBe("RINGO");
       expect(capturedUrl).toContain("/projects/p1/custom_field_settings");
       expect(capturedUrl).toContain("custom_field.id_prefix");
     });

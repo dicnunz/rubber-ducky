@@ -146,7 +146,7 @@ export async function ingestJiraIssue(
     };
   }
 
-  // Write task page — use issue key as filename, preserving case (e.g., ECOMM-4643.md)
+  // Write task page — use issue key as filename, preserving case (e.g., RINGO-4643.md)
   const filename = `${slugifyPreserveCase(issue.key) || issue.key}.md`;
   const relativePath = path.join("wiki", "tasks", filename);
   const fullPath = path.join(workspaceRoot, relativePath);

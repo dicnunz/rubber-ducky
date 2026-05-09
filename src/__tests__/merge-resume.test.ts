@@ -39,7 +39,7 @@ function seedWorkspace(root: string): void {
       '    workspace_id: "123"',
       "  - type: jira",
       '    server_url: "https://jira.example.com"',
-      '    project_key: "WEB"',
+      '    project_key: "GEORGE"',
       "---",
       "# Test Workspace",
     ].join("\n"),
@@ -98,16 +98,16 @@ function writeTaskPage(
 }
 
 function seedMergePages(root: string): void {
-  writeTaskPage(root, "ECOMM-100.md", {
+  writeTaskPage(root, "RINGO-100.md", {
     source: "asana",
     ref: "https://app.asana.com/0/proj/100",
     asana_ref: "https://app.asana.com/0/proj/100",
     title: "Feature A",
   });
-  writeTaskPage(root, "WEB-50.md", {
+  writeTaskPage(root, "GEORGE-50.md", {
     source: "jira",
-    ref: "WEB-50",
-    jira_ref: "https://jira.example.com/browse/WEB-50",
+    ref: "GEORGE-50",
+    jira_ref: "https://jira.example.com/browse/GEORGE-50",
     title: "Feature A (Jira side)",
   });
 }
@@ -124,8 +124,8 @@ function runReferenceMerge(root: string): {
   seedMergePages(root);
 
   const result = runMerge({
-    asanaRef: "ECOMM-100",
-    jiraRef: "WEB-50",
+    asanaRef: "RINGO-100",
+    jiraRef: "GEORGE-50",
     workspaceRoot: root,
   });
   if (!result.success) throw new Error(`Reference merge failed: ${result.error}`);
@@ -140,8 +140,8 @@ function runReferenceMerge(root: string): {
 
 function mergeOpts(root: string, crashAfter?: MergeStep): MergeOptions {
   return {
-    asanaRef: "ECOMM-100",
-    jiraRef: "WEB-50",
+    asanaRef: "RINGO-100",
+    jiraRef: "GEORGE-50",
     workspaceRoot: root,
     __crashAfter: crashAfter,
   };
@@ -213,7 +213,7 @@ describe("crash simulation via __crashAfter", () => {
 
     expect(() => runMerge(mergeOpts(tmpDir, "started"))).toThrow();
 
-    const mergedPath = path.join(tmpDir, "wiki", "tasks", "ECOMM-100 (WEB-50).md");
+    const mergedPath = path.join(tmpDir, "wiki", "tasks", "RINGO-100 (GEORGE-50).md");
     expect(fs.existsSync(mergedPath)).toBe(false);
   });
 
@@ -223,10 +223,10 @@ describe("crash simulation via __crashAfter", () => {
 
     expect(() => runMerge(mergeOpts(tmpDir, "merged-file-written"))).toThrow();
 
-    const mergedPath = path.join(tmpDir, "wiki", "tasks", "ECOMM-100 (WEB-50).md");
+    const mergedPath = path.join(tmpDir, "wiki", "tasks", "RINGO-100 (GEORGE-50).md");
     expect(fs.existsSync(mergedPath)).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-100.md"))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-50.md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-100.md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-50.md"))).toBe(true);
   });
 
   it("crash after 'orphans-deleted' — originals are gone", () => {
@@ -235,9 +235,9 @@ describe("crash simulation via __crashAfter", () => {
 
     expect(() => runMerge(mergeOpts(tmpDir, "orphans-deleted"))).toThrow();
 
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-100.md"))).toBe(false);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-50.md"))).toBe(false);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-100 (WEB-50).md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-100.md"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-50.md"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-100 (GEORGE-50).md"))).toBe(true);
   });
 });
 
@@ -282,12 +282,12 @@ describe("resume after crash", () => {
       expect(taskFiles).toEqual(ref.filesInTasks);
 
       // Originals are gone
-      expect(fs.existsSync(path.join(tasksDir, "ECOMM-100.md"))).toBe(false);
-      expect(fs.existsSync(path.join(tasksDir, "WEB-50.md"))).toBe(false);
+      expect(fs.existsSync(path.join(tasksDir, "RINGO-100.md"))).toBe(false);
+      expect(fs.existsSync(path.join(tasksDir, "GEORGE-50.md"))).toBe(false);
 
       // Log entry was written
       const log = fs.readFileSync(path.join(tmpDir, "wiki", "log.md"), "utf-8");
-      expect(log).toContain("Merged ECOMM-100 + WEB-50");
+      expect(log).toContain("Merged RINGO-100 + GEORGE-50");
 
       fs.rmSync(refDir, { recursive: true, force: true });
     });
@@ -354,7 +354,7 @@ describe("resume with partially-posted back-links", () => {
     const updated = advanceSentinel(tmpDir, sentinel, "logged", {
       backLinks: [
         { backend: "asana", target: "https://app.asana.com/0/proj/100", posted: true, commentUrl: "https://asana/c/1" },
-        { backend: "jira", target: "WEB-50", posted: false },
+        { backend: "jira", target: "GEORGE-50", posted: false },
       ],
     });
 
@@ -364,7 +364,7 @@ describe("resume with partially-posted back-links", () => {
 
     expect(resumed.writeActions).toHaveLength(1);
     expect(resumed.writeActions[0].backend).toBe("jira");
-    expect(resumed.writeActions[0].target).toBe("WEB-50");
+    expect(resumed.writeActions[0].target).toBe("GEORGE-50");
   });
 });
 

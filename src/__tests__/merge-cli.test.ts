@@ -55,10 +55,10 @@ function createWorkspace(tmpDir: string): void {
       "backends:",
       "  - type: asana",
       '    workspace_id: "123"',
-      '    identifier_field: "ECOMM ID"',
+      '    identifier_field: "RINGO ID"',
       "  - type: jira",
       '    server_url: "https://jira.example.com"',
-      '    project_key: "WEB"',
+      '    project_key: "GEORGE"',
       "---",
       "",
       "# Test Workspace",
@@ -115,7 +115,7 @@ function writeJiraPage(tmpDir: string, filename: string): void {
       "---",
       'title: "Dark mode bug"',
       "type: task",
-      'ref: "WEB-297"',
+      'ref: "GEORGE-297"',
       "source: jira",
       "status: backlog",
       "priority: null",
@@ -126,7 +126,7 @@ function writeJiraPage(tmpDir: string, filename: string): void {
       "closed: null",
       "pushed: null",
       "due: null",
-      'jira_ref: "https://jira.example.com/browse/WEB-297"',
+      'jira_ref: "https://jira.example.com/browse/GEORGE-297"',
       "asana_ref: null",
       "gh_ref: null",
       "jira_needed: null",
@@ -161,43 +161,43 @@ describe("rubber-ducky merge CLI", () => {
 
   it("outputs JSON merge result with --json flag", () => {
     createWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md");
-    writeJiraPage(tmpDir, "WEB-297.md");
+    writeAsanaPage(tmpDir, "RINGO-3585.md");
+    writeJiraPage(tmpDir, "GEORGE-297.md");
 
     const output = runCli(
-      ["--json", "merge", "ECOMM-3585", "WEB-297"],
+      ["--json", "merge", "RINGO-3585", "GEORGE-297"],
       tmpDir
     );
     const parsed = JSON.parse(output);
 
     expect(parsed.success).toBe(true);
-    expect(parsed.mergedFilename).toBe("ECOMM-3585 (WEB-297).md");
+    expect(parsed.mergedFilename).toBe("RINGO-3585 (GEORGE-297).md");
     expect(parsed.writeActions).toHaveLength(2);
 
     // Verify file was created
     expect(
       fs.existsSync(
-        path.join(tmpDir, "wiki", "tasks", "ECOMM-3585 (WEB-297).md")
+        path.join(tmpDir, "wiki", "tasks", "RINGO-3585 (GEORGE-297).md")
       )
     ).toBe(true);
     // Orphan deleted
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))
     ).toBe(false);
   });
 
   it("fails with conflict report when statuses differ", () => {
     createWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md");
+    writeAsanaPage(tmpDir, "RINGO-3585.md");
     // Override Jira page status
-    const jiraPath = path.join(tmpDir, "wiki", "tasks", "WEB-297.md");
-    writeJiraPage(tmpDir, "WEB-297.md");
+    const jiraPath = path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md");
+    writeJiraPage(tmpDir, "GEORGE-297.md");
     let content = fs.readFileSync(jiraPath, "utf-8");
     content = content.replace("status: backlog", "status: done");
     fs.writeFileSync(jiraPath, content);
 
     const output = runCliExpectFail(
-      ["--json", "merge", "ECOMM-3585", "WEB-297"],
+      ["--json", "merge", "RINGO-3585", "GEORGE-297"],
       tmpDir
     );
     const parsed = JSON.parse(output);
@@ -209,28 +209,28 @@ describe("rubber-ducky merge CLI", () => {
 
   it("resolves conflict with --resolve-status flag", () => {
     createWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md");
-    const jiraPath = path.join(tmpDir, "wiki", "tasks", "WEB-297.md");
-    writeJiraPage(tmpDir, "WEB-297.md");
+    writeAsanaPage(tmpDir, "RINGO-3585.md");
+    const jiraPath = path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md");
+    writeJiraPage(tmpDir, "GEORGE-297.md");
     let content = fs.readFileSync(jiraPath, "utf-8");
     content = content.replace("status: backlog", "status: done");
     fs.writeFileSync(jiraPath, content);
 
     const output = runCli(
-      ["--json", "merge", "ECOMM-3585", "WEB-297", "--resolve-status", "done"],
+      ["--json", "merge", "RINGO-3585", "GEORGE-297", "--resolve-status", "done"],
       tmpDir
     );
     const parsed = JSON.parse(output);
 
     expect(parsed.success).toBe(true);
-    expect(parsed.mergedFilename).toBe("ECOMM-3585 (WEB-297).md");
+    expect(parsed.mergedFilename).toBe("RINGO-3585 (GEORGE-297).md");
   });
 
   it("fails gracefully outside a workspace", () => {
     const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "not-a-workspace-"));
     try {
       const output = runCliExpectFail(
-        ["--json", "merge", "ECOMM-3585", "WEB-297"],
+        ["--json", "merge", "RINGO-3585", "GEORGE-297"],
         emptyDir
       );
       const parsed = JSON.parse(output);
@@ -243,11 +243,11 @@ describe("rubber-ducky merge CLI", () => {
 
   it("JSON mode without --yes stays plan-only (backLinkOutcomes absent, backward compatible)", () => {
     createWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md");
-    writeJiraPage(tmpDir, "WEB-297.md");
+    writeAsanaPage(tmpDir, "RINGO-3585.md");
+    writeJiraPage(tmpDir, "GEORGE-297.md");
 
     const output = runCli(
-      ["--json", "merge", "ECOMM-3585", "WEB-297"],
+      ["--json", "merge", "RINGO-3585", "GEORGE-297"],
       tmpDir
     );
     const parsed = JSON.parse(output);
@@ -259,8 +259,8 @@ describe("rubber-ducky merge CLI", () => {
 
   it("JSON mode with --yes executes posts and surfaces outcomes; missing creds become per-backend failures and exit non-zero", () => {
     createWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md");
-    writeJiraPage(tmpDir, "WEB-297.md");
+    writeAsanaPage(tmpDir, "RINGO-3585.md");
+    writeJiraPage(tmpDir, "GEORGE-297.md");
 
     // Strip credentials so requireCredentials throws inside runWriteActions'
     // resolver — the executor captures each throw as a per-action failure,
@@ -274,7 +274,7 @@ describe("rubber-ducky merge CLI", () => {
     try {
       execFileSync(
         TSX_PATH,
-        [CLI_PATH, "--json", "merge", "ECOMM-3585", "WEB-297", "--yes"],
+        [CLI_PATH, "--json", "merge", "RINGO-3585", "GEORGE-297", "--yes"],
         {
           encoding: "utf-8",
           cwd: tmpDir,
@@ -304,15 +304,15 @@ describe("rubber-ducky merge CLI", () => {
 
   it("fails when Asana page does not exist", () => {
     createWorkspace(tmpDir);
-    writeJiraPage(tmpDir, "WEB-297.md");
+    writeJiraPage(tmpDir, "GEORGE-297.md");
 
     const output = runCliExpectFail(
-      ["--json", "merge", "ECOMM-9999", "WEB-297"],
+      ["--json", "merge", "RINGO-9999", "GEORGE-297"],
       tmpDir
     );
     const parsed = JSON.parse(output);
 
     expect(parsed.success).toBe(false);
-    expect(parsed.error).toContain("ECOMM-9999");
+    expect(parsed.error).toContain("RINGO-9999");
   });
 });

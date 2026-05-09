@@ -14,7 +14,7 @@ import type { JiraClient, JiraIssue, JiraComment } from "../lib/jira-client.js";
 
 function makeMockIssue(overrides?: Partial<JiraIssue>): JiraIssue {
   return {
-    key: "ECOMM-4643",
+    key: "RINGO-4643",
     fields: {
       summary: "Fix checkout flow",
       description: "The checkout crashes on submit",
@@ -87,7 +87,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -106,13 +106,13 @@ describe("ingestJiraIssue", () => {
       const fm = parsed!.data;
       expect(fm.title).toBe("Fix checkout flow");
       expect(fm.type).toBe("task");
-      expect(fm.ref).toBe("ECOMM-4643");
+      expect(fm.ref).toBe("RINGO-4643");
       expect(fm.source).toBe("jira");
       expect(fm.status).toBe("in-progress");
       expect(fm.priority).toBe("High");
       expect(fm.assignee).toBe("Alice Smith");
       expect(fm.due).toBe("2024-02-01");
-      expect(fm.jira_ref).toBe("https://myorg.atlassian.net/browse/ECOMM-4643");
+      expect(fm.jira_ref).toBe("https://myorg.atlassian.net/browse/RINGO-4643");
       expect(fm.tags).toEqual(["bug", "checkout"]);
       expect(fm.comment_count).toBe(1);
       expect(fm.jira_status_raw).toBe("In Progress");
@@ -123,7 +123,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -148,7 +148,7 @@ describe("ingestJiraIssue", () => {
       // Activity log
       expect(body).toContain("## Activity log");
       expect(body).toContain("Ingested from Jira");
-      expect(body).toContain("ECOMM-4643");
+      expect(body).toContain("RINGO-4643");
 
       // See also
       expect(body).toContain("## See also");
@@ -255,7 +255,7 @@ describe("ingestJiraIssue", () => {
 
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -278,12 +278,12 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
 
-      expect(result.filePath).toContain("ECOMM-4643.md");
+      expect(result.filePath).toContain("RINGO-4643.md");
     });
 
     it("translates status via workspace status-mapping config", async () => {
@@ -305,7 +305,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -330,10 +330,10 @@ describe("ingestJiraIssue", () => {
         "---",
         "title: Existing task",
         "type: task",
-        "ref: ECOMM-4643",
+        "ref: RINGO-4643",
         "source: jira",
         "status: in-progress",
-        "jira_ref: https://myorg.atlassian.net/browse/ECOMM-4643",
+        "jira_ref: https://myorg.atlassian.net/browse/RINGO-4643",
         "created: 2024-01-01T00:00:00.000Z",
         "comment_count: 0",
         "---",
@@ -348,7 +348,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -363,10 +363,10 @@ describe("ingestJiraIssue", () => {
         "---",
         "title: Different task",
         "type: task",
-        "ref: ECOMM-9999",
+        "ref: RINGO-9999",
         "source: jira",
         "status: to-do",
-        "jira_ref: https://myorg.atlassian.net/browse/ECOMM-9999",
+        "jira_ref: https://myorg.atlassian.net/browse/RINGO-9999",
         "created: 2024-01-01T00:00:00.000Z",
         "comment_count: 0",
         "---",
@@ -381,7 +381,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -396,7 +396,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -412,7 +412,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -422,7 +422,7 @@ describe("ingestJiraIssue", () => {
 
       const log = fs.readFileSync(logPath, "utf-8");
       expect(log).toContain("Ingested Jira issue");
-      expect(log).toContain("ECOMM-4643");
+      expect(log).toContain("RINGO-4643");
     });
   });
 
@@ -431,7 +431,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -441,7 +441,7 @@ describe("ingestJiraIssue", () => {
       expect(result.filePath).toBeDefined();
       expect(result.taskPage).toBeDefined();
       expect(result.taskPage!.title).toBe("Fix checkout flow");
-      expect(result.taskPage!.ref).toBe("ECOMM-4643");
+      expect(result.taskPage!.ref).toBe("RINGO-4643");
       expect(result.taskPage!.source).toBe("jira");
     });
 
@@ -450,10 +450,10 @@ describe("ingestJiraIssue", () => {
         "---",
         "title: Existing task",
         "type: task",
-        "ref: ECOMM-4643",
+        "ref: RINGO-4643",
         "source: jira",
         "status: in-progress",
-        "jira_ref: https://myorg.atlassian.net/browse/ECOMM-4643",
+        "jira_ref: https://myorg.atlassian.net/browse/RINGO-4643",
         "created: 2024-01-01T00:00:00.000Z",
         "comment_count: 0",
         "---",
@@ -467,7 +467,7 @@ describe("ingestJiraIssue", () => {
       const client = makeMockClient();
       const result = await ingestJiraIssue({
         client,
-        ref: "ECOMM-4643",
+        ref: "RINGO-4643",
         workspaceRoot: tmpDir,
         serverUrl: "https://myorg.atlassian.net",
       });
@@ -494,8 +494,8 @@ describe("ingestJiraProject", () => {
 
   it("ingests all issues from a project", async () => {
     const issues = [
-      makeMockIssue({ key: "ECOMM-1", fields: { ...makeMockIssue().fields, summary: "First issue" } }),
-      makeMockIssue({ key: "ECOMM-2", fields: { ...makeMockIssue().fields, summary: "Second issue" } }),
+      makeMockIssue({ key: "RINGO-1", fields: { ...makeMockIssue().fields, summary: "First issue" } }),
+      makeMockIssue({ key: "RINGO-2", fields: { ...makeMockIssue().fields, summary: "Second issue" } }),
     ];
 
     let getIssueCalls: string[] = [];
@@ -511,7 +511,7 @@ describe("ingestJiraProject", () => {
 
     const results = await ingestJiraProject({
       client,
-      projectKey: "ECOMM",
+      projectKey: "RINGO",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -539,7 +539,7 @@ describe("ingestJiraProject", () => {
 
     await ingestJiraProject({
       client,
-      projectKey: "ECOMM",
+      projectKey: "RINGO",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
       scope: "mine",
@@ -554,10 +554,10 @@ describe("ingestJiraProject", () => {
       "---",
       "title: Existing task",
       "type: task",
-      "ref: ECOMM-4643",
+      "ref: RINGO-4643",
       "source: jira",
       "status: in-progress",
-      "jira_ref: https://myorg.atlassian.net/browse/ECOMM-4643",
+      "jira_ref: https://myorg.atlassian.net/browse/RINGO-4643",
       "created: 2024-01-01T00:00:00.000Z",
       "comment_count: 0",
       "---",
@@ -572,7 +572,7 @@ describe("ingestJiraProject", () => {
     const client = makeMockClient();
     const results = await ingestJiraProject({
       client,
-      projectKey: "ECOMM",
+      projectKey: "RINGO",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -601,13 +601,13 @@ describe("Jira ingest on merged pages", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  /** Seed a merged page at wiki/tasks/ECOMM-4643 (WEB-297).md */
+  /** Seed a merged page at wiki/tasks/RINGO-4643 (GEORGE-297).md */
   function seedMergedPage(): string {
     const content = [
       "---",
       "title: Fix checkout flow",
       "type: task",
-      "ref: ECOMM-4643",
+      "ref: RINGO-4643",
       "source: asana",
       "status: in-progress",
       "priority: High",
@@ -619,7 +619,7 @@ describe("Jira ingest on merged pages", () => {
       "closed: null",
       "pushed: null",
       "due: null",
-      "jira_ref: https://myorg.atlassian.net/browse/WEB-297",
+      "jira_ref: https://myorg.atlassian.net/browse/GEORGE-297",
       "asana_ref: https://app.asana.com/0/1/1234567890",
       "gh_ref: null",
       "jira_needed: yes",
@@ -649,14 +649,14 @@ describe("Jira ingest on merged pages", () => {
       "",
       "## Activity log",
       "",
-      "- 2024-01-15T10:00:00.000Z — Ingested from Asana (ECOMM-4643)",
-      "- 2024-01-16T10:00:00.000Z — Merged ECOMM-4643 + WEB-297",
+      "- 2024-01-15T10:00:00.000Z — Ingested from Asana (RINGO-4643)",
+      "- 2024-01-16T10:00:00.000Z — Merged RINGO-4643 + GEORGE-297",
       "",
       "## See also",
       "",
     ].join("\n");
 
-    const filename = "ECOMM-4643 (WEB-297).md";
+    const filename = "RINGO-4643 (GEORGE-297).md";
     fs.writeFileSync(
       path.join(tmpDir, "wiki", "tasks", filename),
       content
@@ -668,7 +668,7 @@ describe("Jira ingest on merged pages", () => {
     comments?: JiraComment[];
   }): JiraClient {
     const issue = makeMockIssue({
-      key: "WEB-297",
+      key: "GEORGE-297",
       fields: {
         ...makeMockIssue().fields,
         summary: "Fix checkout flow",
@@ -699,14 +699,14 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
 
     expect(result.success).toBe(true);
     expect(result.skipped).toBe(false);
-    expect(result.filePath).toContain("ECOMM-4643 (WEB-297).md");
+    expect(result.filePath).toContain("RINGO-4643 (GEORGE-297).md");
 
     const content = fs.readFileSync(
       path.join(tmpDir, result.filePath!),
@@ -732,7 +732,7 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -758,7 +758,7 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -779,7 +779,7 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -793,25 +793,25 @@ describe("Jira ingest on merged pages", () => {
 
     // Asana-side frontmatter preserved
     expect(fm.source).toBe("asana");
-    expect(fm.ref).toBe("ECOMM-4643");
+    expect(fm.ref).toBe("RINGO-4643");
     expect(fm.asana_ref).toBe("https://app.asana.com/0/1/1234567890");
     expect(fm.asana_status_raw).toBe("In Progress");
     expect(fm.jira_needed).toBe("yes");
   });
 
-  it("never creates a standalone WEB-297.md file", async () => {
+  it("never creates a standalone GEORGE-297.md file", async () => {
     seedMergedPage();
 
     const client = makeWEB297Client();
     await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
 
     const standaloneExists = fs.existsSync(
-      path.join(tmpDir, "wiki", "tasks", "WEB-297.md")
+      path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md")
     );
     expect(standaloneExists).toBe(false);
   });
@@ -836,7 +836,7 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -857,7 +857,7 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -868,10 +868,10 @@ describe("Jira ingest on merged pages", () => {
     );
 
     // Original activity log entries preserved
-    expect(content).toContain("Ingested from Asana (ECOMM-4643)");
-    expect(content).toContain("Merged ECOMM-4643 + WEB-297");
+    expect(content).toContain("Ingested from Asana (RINGO-4643)");
+    expect(content).toContain("Merged RINGO-4643 + GEORGE-297");
     // New re-ingest entry appended
-    expect(content).toContain("Re-ingested Jira side (WEB-297)");
+    expect(content).toContain("Re-ingested Jira side (GEORGE-297)");
   });
 
   it("preserves see-also and attachments sections", async () => {
@@ -880,7 +880,7 @@ describe("Jira ingest on merged pages", () => {
     const client = makeWEB297Client();
     const result = await ingestJiraIssue({
       client,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -898,7 +898,7 @@ describe("Jira ingest on merged pages", () => {
     seedMergedPage();
 
     const issue = makeMockIssue({
-      key: "WEB-297",
+      key: "GEORGE-297",
       fields: {
         ...makeMockIssue().fields,
         summary: "Fix checkout flow",
@@ -916,7 +916,7 @@ describe("Jira ingest on merged pages", () => {
 
     const results = await ingestJiraProject({
       client,
-      projectKey: "WEB",
+      projectKey: "GEORGE",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
@@ -925,17 +925,17 @@ describe("Jira ingest on merged pages", () => {
     expect(results.skipped).toBe(0);
     expect(results.results[0].success).toBe(true);
     expect(results.results[0].skipped).toBe(false);
-    expect(results.results[0].filePath).toContain("ECOMM-4643 (WEB-297).md");
+    expect(results.results[0].filePath).toContain("RINGO-4643 (GEORGE-297).md");
 
     // Verify the merged page was updated
     const content = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-4643 (WEB-297).md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-4643 (GEORGE-297).md"),
       "utf-8"
     );
     expect(content).toContain("Bulk-updated Jira description");
     // No orphan created
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))
     ).toBe(false);
   });
 });

@@ -206,8 +206,8 @@ describe("logWriteAction", () => {
       {
         action: "comment",
         backend: "asana",
-        target: "ECOMM-3585",
-        payload: { text: "Linked to WEB-297" },
+        target: "RINGO-3585",
+        payload: { text: "Linked to GEORGE-297" },
       },
       "https://app.asana.com/0/proj/3585/1001"
     );
@@ -225,7 +225,7 @@ describe("runWriteActions", () => {
   function buildTaskPage(): TaskPage {
     return {
       title: "Dark mode",
-      ref: "ECOMM-3585",
+      ref: "RINGO-3585",
       source: "asana",
       status: "backlog",
       priority: null,
@@ -236,7 +236,7 @@ describe("runWriteActions", () => {
       closed: null,
       pushed: null,
       due: null,
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       asana_ref: "https://app.asana.com/0/proj/3585",
       gh_ref: null,
       jira_needed: null,
@@ -274,14 +274,14 @@ describe("runWriteActions", () => {
   const asanaAction: WriteAction = {
     action: "comment",
     backend: "asana",
-    target: "ECOMM-3585",
-    payload: { text: "Linked to WEB-297 in work log" },
+    target: "RINGO-3585",
+    payload: { text: "Linked to GEORGE-297 in work log" },
   };
   const jiraAction: WriteAction = {
     action: "comment",
     backend: "jira",
-    target: "WEB-297",
-    payload: { text: "Linked to ECOMM-3585 in work log" },
+    target: "GEORGE-297",
+    payload: { text: "Linked to RINGO-3585 in work log" },
   };
 
   it("calls backend.comment() with the merged TaskPage and payload text", async () => {
@@ -305,13 +305,13 @@ describe("runWriteActions", () => {
     expect(calls).toEqual([
       {
         backend: "asana",
-        text: "Linked to WEB-297 in work log",
-        taskRef: "ECOMM-3585",
+        text: "Linked to GEORGE-297 in work log",
+        taskRef: "RINGO-3585",
       },
       {
         backend: "jira",
-        text: "Linked to ECOMM-3585 in work log",
-        taskRef: "ECOMM-3585",
+        text: "Linked to RINGO-3585 in work log",
+        taskRef: "RINGO-3585",
       },
     ]);
     expect(outcomes.every((o) => o.status === "success")).toBe(true);
@@ -500,7 +500,7 @@ describe("runWriteActions", () => {
         {
           action: "comment",
           backend: "asana",
-          target: "ECOMM-3585",
+          target: "RINGO-3585",
           payload: {},
         },
       ],

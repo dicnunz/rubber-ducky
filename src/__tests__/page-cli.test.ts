@@ -176,7 +176,7 @@ describe("page CLI", () => {
           "task",
           "Fix login bug",
           "--project",
-          "horizon-meyer",
+          "storefront",
         ],
         tmpDir
       );
@@ -188,7 +188,7 @@ describe("page CLI", () => {
       const match = content.match(/^---\n([\s\S]*?)\n---/);
       const fm = parseYaml(match![1]);
 
-      expect(fm.project).toBe("horizon-meyer");
+      expect(fm.project).toBe("storefront");
     });
 
     it("project defaults to null when --project not given", () => {
@@ -293,9 +293,9 @@ describe("page CLI", () => {
           "--end",
           "10:00",
           "--attendees",
-          "Brandt, Kelly",
+          "Ringo, George",
           "--project",
-          "horizon-meyer",
+          "storefront",
         ],
         tmpDir
       );
@@ -323,9 +323,9 @@ describe("page CLI", () => {
           "--end",
           "10:00",
           "--attendees",
-          "Brandt, Kelly",
+          "Ringo, George",
           "--project",
-          "horizon-meyer",
+          "storefront",
         ],
         tmpDir
       );
@@ -341,8 +341,8 @@ describe("page CLI", () => {
       expect(fm.date).toBe("2026-05-08");
       expect(fm.start).toBe("09:00");
       expect(fm.end).toBe("10:00");
-      expect(fm.attendees).toEqual(["Brandt", "Kelly"]);
-      expect(fm.project).toBe("horizon-meyer");
+      expect(fm.attendees).toEqual(["Ringo", "George"]);
+      expect(fm.project).toBe("storefront");
     });
 
     it("appends the meeting path to the meeting-date's daily page meetings_touched", () => {

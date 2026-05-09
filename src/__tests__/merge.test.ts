@@ -35,10 +35,10 @@ function seedWorkspace(root: string): void {
       "backends:",
       "  - type: asana",
       '    workspace_id: "123"',
-      '    identifier_field: "ECOMM ID"',
+      '    identifier_field: "RINGO ID"',
       "  - type: jira",
       '    server_url: "https://jira.example.com"',
-      '    project_key: "WEB"',
+      '    project_key: "GEORGE"',
       "---",
       "# Test Workspace",
     ].join("\n")
@@ -118,7 +118,7 @@ function writeAsanaPage(
   bodyParts.push(
     "## Activity log",
     "",
-    opts.activityLog ?? "- 2026-01-01T00:00:00.000Z \u2014 Ingested from asana (ECOMM-3585)",
+    opts.activityLog ?? "- 2026-01-01T00:00:00.000Z \u2014 Ingested from asana (RINGO-3585)",
     "",
     "## See also",
     "",
@@ -154,7 +154,7 @@ function writeJiraPage(
   const fm: Record<string, unknown> = {
     title: opts.title ?? "Jira Task",
     type: "task",
-    ref: opts.ref ?? "WEB-297",
+    ref: opts.ref ?? "GEORGE-297",
     source: "jira",
     status: opts.status ?? "backlog",
     priority: opts.priority ?? null,
@@ -165,7 +165,7 @@ function writeJiraPage(
     closed: null,
     pushed: null,
     due: null,
-    jira_ref: opts.jira_ref ?? "https://jira.example.com/browse/WEB-297",
+    jira_ref: opts.jira_ref ?? "https://jira.example.com/browse/GEORGE-297",
     asana_ref: null,
     gh_ref: null,
     jira_needed: null,
@@ -204,7 +204,7 @@ function writeJiraPage(
   bodyParts.push(
     "## Activity log",
     "",
-    opts.activityLog ?? "- 2026-01-02T00:00:00.000Z \u2014 Ingested from jira (WEB-297)",
+    opts.activityLog ?? "- 2026-01-02T00:00:00.000Z \u2014 Ingested from jira (GEORGE-297)",
     "",
     "## See also",
     "",
@@ -233,89 +233,89 @@ describe("runMerge", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("creates merged page with correct filename ECOMM-XXXX (WEB-NNN).md", () => {
+  it("creates merged page with correct filename RINGO-XXXX (GEORGE-NNN).md", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {
       ref: "https://app.asana.com/0/proj/3585",
       asana_ref: "https://app.asana.com/0/proj/3585",
     });
-    writeJiraPage(tmpDir, "WEB-297.md", {
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+    writeJiraPage(tmpDir, "GEORGE-297.md", {
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
     });
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     expect(result.success).toBe(true);
-    expect(result.mergedFilename).toBe("ECOMM-3585 (WEB-297).md");
+    expect(result.mergedFilename).toBe("RINGO-3585 (GEORGE-297).md");
     expect(
       fs.existsSync(
-        path.join(tmpDir, "wiki", "tasks", "ECOMM-3585 (WEB-297).md")
+        path.join(tmpDir, "wiki", "tasks", "RINGO-3585 (GEORGE-297).md")
       )
     ).toBe(true);
   });
 
   it("deletes the orphan Jira page after merge", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {});
-    writeJiraPage(tmpDir, "WEB-297.md", {});
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {});
+    writeJiraPage(tmpDir, "GEORGE-297.md", {});
 
     runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))
     ).toBe(false);
   });
 
   it("deletes the original Asana page after merge (replaced by merged page)", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {});
-    writeJiraPage(tmpDir, "WEB-297.md", {});
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {});
+    writeJiraPage(tmpDir, "GEORGE-297.md", {});
 
     runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     // Original is gone — merged file has the new name
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-3585.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-3585.md"))
     ).toBe(false);
     expect(
       fs.existsSync(
-        path.join(tmpDir, "wiki", "tasks", "ECOMM-3585 (WEB-297).md")
+        path.join(tmpDir, "wiki", "tasks", "RINGO-3585 (GEORGE-297).md")
       )
     ).toBe(true);
   });
 
   it("merged page retains source: asana, ref from Asana, jira_ref populated", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {
       ref: "https://app.asana.com/0/proj/3585",
       asana_ref: "https://app.asana.com/0/proj/3585",
     });
-    writeJiraPage(tmpDir, "WEB-297.md", {
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+    writeJiraPage(tmpDir, "GEORGE-297.md", {
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
     });
 
     runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     const merged = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-3585 (WEB-297).md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-3585 (GEORGE-297).md"),
       "utf-8"
     );
     expect(merged).toContain("source: asana");
@@ -324,26 +324,26 @@ describe("runMerge", () => {
     expect(merged).toMatch(/jira_needed: "?yes"?/);
   });
 
-  it("rewrites [[WEB-NNN]] wikilinks across the vault to [[ECOMM-XXXX (WEB-NNN)]]", () => {
+  it("rewrites [[GEORGE-NNN]] wikilinks across the vault to [[RINGO-XXXX (GEORGE-NNN)]]", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {});
-    writeJiraPage(tmpDir, "WEB-297.md", {});
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {});
+    writeJiraPage(tmpDir, "GEORGE-297.md", {});
 
     // Daily page references the Jira key
     fs.writeFileSync(
       path.join(tmpDir, "wiki", "daily", "2026-04-01.md"),
-      "---\ntitle: 2026-04-01\ntype: daily\n---\n## Work log\n- Worked on [[WEB-297]] today\n"
+      "---\ntitle: 2026-04-01\ntype: daily\n---\n## Work log\n- Worked on [[GEORGE-297]] today\n"
     );
 
     // Project page references both
     fs.writeFileSync(
       path.join(tmpDir, "wiki", "projects", "launch.md"),
-      "---\ntitle: Launch\ntype: project\n---\n## Tasks\n- [[ECOMM-3585]]\n- [[WEB-297]]\n"
+      "---\ntitle: Launch\ntype: project\n---\n## Tasks\n- [[RINGO-3585]]\n- [[GEORGE-297]]\n"
     );
 
     runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
@@ -351,27 +351,27 @@ describe("runMerge", () => {
       path.join(tmpDir, "wiki", "daily", "2026-04-01.md"),
       "utf-8"
     );
-    expect(daily).toContain("[[ECOMM-3585 (WEB-297)]]");
-    expect(daily).not.toContain("[[WEB-297]]");
+    expect(daily).toContain("[[RINGO-3585 (GEORGE-297)]]");
+    expect(daily).not.toContain("[[GEORGE-297]]");
 
     const project = fs.readFileSync(
       path.join(tmpDir, "wiki", "projects", "launch.md"),
       "utf-8"
     );
-    expect(project).toContain("[[ECOMM-3585 (WEB-297)]]");
+    expect(project).toContain("[[RINGO-3585 (GEORGE-297)]]");
     // Both old refs should be rewritten
-    expect(project).not.toMatch(/\[\[WEB-297\]\]/);
-    expect(project).not.toMatch(/\[\[ECOMM-3585\]\](?! \()/);
+    expect(project).not.toMatch(/\[\[GEORGE-297\]\]/);
+    expect(project).not.toMatch(/\[\[RINGO-3585\]\](?! \()/);
   });
 
   it("appends merge operation to wiki/log.md", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {});
-    writeJiraPage(tmpDir, "WEB-297.md", {});
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {});
+    writeJiraPage(tmpDir, "GEORGE-297.md", {});
 
     runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
@@ -379,17 +379,17 @@ describe("runMerge", () => {
       path.join(tmpDir, "wiki", "log.md"),
       "utf-8"
     );
-    expect(log).toContain("Merged ECOMM-3585 + WEB-297");
+    expect(log).toContain("Merged RINGO-3585 + GEORGE-297");
   });
 
   it("returns conflicts when status differs and no resolution provided", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", { status: "in-progress" });
-    writeJiraPage(tmpDir, "WEB-297.md", { status: "done" });
+    writeAsanaPage(tmpDir, "RINGO-3585.md", { status: "in-progress" });
+    writeJiraPage(tmpDir, "GEORGE-297.md", { status: "done" });
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
@@ -402,12 +402,12 @@ describe("runMerge", () => {
 
   it("succeeds when conflicts exist but resolutions are provided", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", { status: "in-progress" });
-    writeJiraPage(tmpDir, "WEB-297.md", { status: "done" });
+    writeAsanaPage(tmpDir, "RINGO-3585.md", { status: "in-progress" });
+    writeJiraPage(tmpDir, "GEORGE-297.md", { status: "done" });
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
       resolutions: { status: "done" },
     });
@@ -416,7 +416,7 @@ describe("runMerge", () => {
     expect(result.conflicts).toBeUndefined();
 
     const merged = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-3585 (WEB-297).md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-3585 (GEORGE-297).md"),
       "utf-8"
     );
     expect(merged).toContain("status: done");
@@ -424,72 +424,72 @@ describe("runMerge", () => {
 
   it("fails when Asana page not found", () => {
     seedWorkspace(tmpDir);
-    writeJiraPage(tmpDir, "WEB-297.md", {});
+    writeJiraPage(tmpDir, "GEORGE-297.md", {});
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain("ECOMM-3585");
+    expect(result.error).toContain("RINGO-3585");
   });
 
   it("fails when Jira page not found", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {});
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {});
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain("WEB-297");
+    expect(result.error).toContain("GEORGE-297");
   });
 
-  it("fails many-to-one: Jira key already linked to another ECOMM page", () => {
+  it("fails many-to-one: Jira key already linked to another Asana page", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {});
-    writeAsanaPage(tmpDir, "ECOMM-1000.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {});
+    writeAsanaPage(tmpDir, "RINGO-1000.md", {
       ref: "https://app.asana.com/0/proj/1000",
       asana_ref: "https://app.asana.com/0/proj/1000",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
     });
-    writeJiraPage(tmpDir, "WEB-297.md", {});
+    writeJiraPage(tmpDir, "GEORGE-297.md", {});
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     expect(result.success).toBe(false);
-    expect(result.error).toContain("ECOMM-1000");
-    expect(result.error).toContain("WEB-297");
+    expect(result.error).toContain("RINGO-1000");
+    expect(result.error).toContain("GEORGE-297");
   });
 
   it("merged page body has all backend-scoped sections", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {
       description: "Feature description from Asana",
       comments: "**Alice** \u2014 2026-01-01:\nGreat work!",
     });
-    writeJiraPage(tmpDir, "WEB-297.md", {
+    writeJiraPage(tmpDir, "GEORGE-297.md", {
       description: "Bug fix from Jira",
       comments: "**Bob** \u2014 2026-01-02:\nShipped it!",
     });
 
     runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
     const merged = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-3585 (WEB-297).md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-3585 (GEORGE-297).md"),
       "utf-8"
     );
 
@@ -507,18 +507,18 @@ describe("runMerge", () => {
 
   it("pipes the merged TaskPage and writeActions through runWriteActions, invoking each backend's comment()", async () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {
       ref: "https://app.asana.com/0/proj/3585",
       asana_ref: "https://app.asana.com/0/proj/3585",
     });
-    writeJiraPage(tmpDir, "WEB-297.md", {
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+    writeJiraPage(tmpDir, "GEORGE-297.md", {
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
     });
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
@@ -563,25 +563,25 @@ describe("runMerge", () => {
 
     expect(outcomes.map((o) => o.status)).toEqual(["success", "success"]);
     expect(calls).toEqual([
-      { backend: "asana", text: "Linked to WEB-297 in work log\n<!-- rubber-ducky:merge:ECOMM-3585+WEB-297 -->" },
-      { backend: "jira", text: "Linked to ECOMM-3585 in work log\n<!-- rubber-ducky:merge:ECOMM-3585+WEB-297 -->" },
+      { backend: "asana", text: "Linked to GEORGE-297 in work log\n<!-- rubber-ducky:merge:RINGO-3585+GEORGE-297 -->" },
+      { backend: "jira", text: "Linked to RINGO-3585 in work log\n<!-- rubber-ducky:merge:RINGO-3585+GEORGE-297 -->" },
     ]);
   });
 
   it("returns writeActions for back-link comments in Asana and Jira", () => {
     seedWorkspace(tmpDir);
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {
       ref: "https://app.asana.com/0/proj/3585",
       asana_ref: "https://app.asana.com/0/proj/3585",
     });
-    writeJiraPage(tmpDir, "WEB-297.md", {
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+    writeJiraPage(tmpDir, "GEORGE-297.md", {
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
     });
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
@@ -602,7 +602,7 @@ describe("runMerge", () => {
   it("integration: full merge with filesystem assertions", () => {
     seedWorkspace(tmpDir);
 
-    writeAsanaPage(tmpDir, "ECOMM-3585.md", {
+    writeAsanaPage(tmpDir, "RINGO-3585.md", {
       ref: "https://app.asana.com/0/proj/3585",
       asana_ref: "https://app.asana.com/0/proj/3585",
       title: "Implement dark mode",
@@ -615,9 +615,9 @@ describe("runMerge", () => {
       seeAlso: "- [[project-alpha]]",
     });
 
-    writeJiraPage(tmpDir, "WEB-297.md", {
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+    writeJiraPage(tmpDir, "GEORGE-297.md", {
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       title: "Dark mode bug",
       description: "Fix dark mode rendering",
       comments:
@@ -631,12 +631,12 @@ describe("runMerge", () => {
     // References scattered across vault
     fs.writeFileSync(
       path.join(tmpDir, "wiki", "daily", "2026-04-01.md"),
-      "---\ntitle: 2026-04-01\ntype: daily\n---\n## Work log\n- [[WEB-297]] fix deployed\n- Also [[ECOMM-3585|dark mode]]\n"
+      "---\ntitle: 2026-04-01\ntype: daily\n---\n## Work log\n- [[GEORGE-297]] fix deployed\n- Also [[RINGO-3585|dark mode]]\n"
     );
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
 
@@ -647,16 +647,16 @@ describe("runMerge", () => {
       tmpDir,
       "wiki",
       "tasks",
-      "ECOMM-3585 (WEB-297).md"
+      "RINGO-3585 (GEORGE-297).md"
     );
     expect(fs.existsSync(mergedPath)).toBe(true);
 
     // Orphans gone
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))
     ).toBe(false);
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-3585.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-3585.md"))
     ).toBe(false);
 
     // Content
@@ -676,16 +676,16 @@ describe("runMerge", () => {
       path.join(tmpDir, "wiki", "daily", "2026-04-01.md"),
       "utf-8"
     );
-    expect(daily).toContain("[[ECOMM-3585 (WEB-297)]]");
-    expect(daily).toContain("[[ECOMM-3585 (WEB-297)|dark mode]]");
-    expect(daily).not.toMatch(/\[\[WEB-297\]\]/);
+    expect(daily).toContain("[[RINGO-3585 (GEORGE-297)]]");
+    expect(daily).toContain("[[RINGO-3585 (GEORGE-297)|dark mode]]");
+    expect(daily).not.toMatch(/\[\[GEORGE-297\]\]/);
 
     // Log entry
     const log = fs.readFileSync(
       path.join(tmpDir, "wiki", "log.md"),
       "utf-8"
     );
-    expect(log).toContain("Merged ECOMM-3585 + WEB-297");
+    expect(log).toContain("Merged RINGO-3585 + GEORGE-297");
   });
 });
 
@@ -708,7 +708,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "---",
       'title: "Dark mode"',
       "type: task",
-      'ref: "ECOMM-3585"',
+      'ref: "RINGO-3585"',
       "source: asana",
       "status: backlog",
       "priority: null",
@@ -741,13 +741,13 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "",
       "## Activity log",
       "",
-      "- 2026-01-01T00:00:00.000Z — Ingested from asana (ECOMM-3585)",
+      "- 2026-01-01T00:00:00.000Z — Ingested from asana (RINGO-3585)",
       "",
       "## See also",
       "",
     ].join("\n");
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-3585.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-3585.md"),
       `${asanaYaml}\n${asanaBody}`
     );
 
@@ -755,7 +755,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "---",
       'title: "Dark mode"',
       "type: task",
-      'ref: "WEB-297"',
+      'ref: "GEORGE-297"',
       "source: jira",
       "status: backlog",
       "priority: null",
@@ -766,7 +766,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "closed: null",
       "pushed: null",
       "due: null",
-      'jira_ref: "https://jira.example.com/browse/WEB-297"',
+      'jira_ref: "https://jira.example.com/browse/GEORGE-297"',
       "asana_ref: null",
       "gh_ref: null",
       "jira_needed: null",
@@ -789,19 +789,19 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "",
       "## Activity log",
       "",
-      "- 2026-01-02T00:00:00.000Z — Ingested from jira (WEB-297)",
+      "- 2026-01-02T00:00:00.000Z — Ingested from jira (GEORGE-297)",
       "",
       "## See also",
       "",
     ].join("\n");
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "WEB-297.md"),
+      path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"),
       `${jiraYaml}\n${jiraBody}`
     );
 
     const opts: MergeOptions = {
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     };
     const result: MergeResult = runMerge(opts);
@@ -833,7 +833,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "---",
       'title: "Dark mode"',
       "type: task",
-      'ref: "ECOMM-3585"',
+      'ref: "RINGO-3585"',
       "source: asana",
       "status: backlog",
       "priority: null",
@@ -864,7 +864,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "",
     ].join("\n");
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-3585.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-3585.md"),
       `${asanaYaml}\n${asanaBody}`
     );
 
@@ -872,7 +872,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "---",
       'title: "Dark mode"',
       "type: task",
-      'ref: "WEB-297"',
+      'ref: "GEORGE-297"',
       "source: jira",
       "status: backlog",
       "priority: null",
@@ -883,7 +883,7 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "closed: null",
       "pushed: null",
       "due: null",
-      'jira_ref: "https://jira.example.com/browse/WEB-297"',
+      'jira_ref: "https://jira.example.com/browse/GEORGE-297"',
       "asana_ref: null",
       "gh_ref: null",
       "jira_needed: null",
@@ -903,13 +903,13 @@ describe("runMerge — zero data loss for hand-edited sections", () => {
       "",
     ].join("\n");
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "WEB-297.md"),
+      path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"),
       `${jiraYaml}\n${jiraBody}`
     );
 
     const result = runMerge({
-      asanaRef: "ECOMM-3585",
-      jiraRef: "WEB-297",
+      asanaRef: "RINGO-3585",
+      jiraRef: "GEORGE-297",
       workspaceRoot: tmpDir,
     });
     if (!result.success) {

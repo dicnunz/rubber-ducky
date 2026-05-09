@@ -250,7 +250,7 @@ export function registerIngestCommand(program: Command): void {
   ingest
     .command("jira")
     .description("Ingest Jira issues by key, project, or default config")
-    .argument("[ref]", "Issue key (ECOMM-4643), project:KEY, or omit for default project")
+    .argument("[ref]", "Issue key (RINGO-4643), project:KEY, or omit for default project")
     .option("--mine", "Only ingest issues assigned to me")
     .option("--all", "Ingest all issues (overrides ingest_scope config)")
     .action(async (ref: string | undefined, opts: { mine?: boolean; all?: boolean }, cmd: Command) => {

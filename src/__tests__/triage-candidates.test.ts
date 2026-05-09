@@ -30,7 +30,7 @@ function writeTaskPage(
   const fm: Record<string, unknown> = {
     title: "Task",
     type: "task",
-    ref: opts.source === "asana" ? "https://app.asana.com/0/proj/123" : `WEB-${filename.replace(/\.md$/, "")}`,
+    ref: opts.source === "asana" ? "https://app.asana.com/0/proj/123" : `GEORGE-${filename.replace(/\.md$/, "")}`,
     source: opts.source,
     status: opts.status ?? "backlog",
     priority: null,
@@ -100,83 +100,83 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("findJiraCandidates", () => {
-  it("finds a WEB-NNN mention in the Asana description", () => {
-    writeTaskPage(tmpDir, "ECOMM-100.md", {
+  it("finds a GEORGE-NNN mention in the Asana description", () => {
+    writeTaskPage(tmpDir, "RINGO-100.md", {
       source: "asana",
-      description: "This relates to WEB-297 in Jira.",
+      description: "This relates to GEORGE-297 in Jira.",
     });
-    writeTaskPage(tmpDir, "WEB-297.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-297.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-100.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-100.md"),
       tmpDir
     );
 
     expect(candidates).toHaveLength(1);
-    expect(candidates[0].jiraKey).toBe("WEB-297");
+    expect(candidates[0].jiraKey).toBe("GEORGE-297");
     expect(candidates[0].location).toBe("description");
   });
 
-  it("finds a WEB-NNN mention in the Asana comments section", () => {
-    writeTaskPage(tmpDir, "ECOMM-200.md", {
+  it("finds a GEORGE-NNN mention in the Asana comments section", () => {
+    writeTaskPage(tmpDir, "RINGO-200.md", {
       source: "asana",
-      comments: "Comment referencing WEB-501.",
+      comments: "Comment referencing GEORGE-501.",
     });
-    writeTaskPage(tmpDir, "WEB-501.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-501.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-200.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-200.md"),
       tmpDir
     );
 
     expect(candidates).toHaveLength(1);
-    expect(candidates[0].jiraKey).toBe("WEB-501");
+    expect(candidates[0].jiraKey).toBe("GEORGE-501");
     expect(candidates[0].location).toBe("comments");
   });
 
-  it("finds a WEB-NNN mention in the activity log", () => {
-    writeTaskPage(tmpDir, "ECOMM-300.md", {
+  it("finds a GEORGE-NNN mention in the activity log", () => {
+    writeTaskPage(tmpDir, "RINGO-300.md", {
       source: "asana",
-      activityLog: "- 2026-01-01 — Linked WEB-42 manually",
+      activityLog: "- 2026-01-01 — Linked GEORGE-42 manually",
     });
-    writeTaskPage(tmpDir, "WEB-42.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-42.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-300.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-300.md"),
       tmpDir
     );
 
     expect(candidates).toHaveLength(1);
-    expect(candidates[0].jiraKey).toBe("WEB-42");
+    expect(candidates[0].jiraKey).toBe("GEORGE-42");
     expect(candidates[0].location).toBe("activity log");
   });
 
   it("returns multiple candidates when several Jira keys are mentioned", () => {
-    writeTaskPage(tmpDir, "ECOMM-400.md", {
+    writeTaskPage(tmpDir, "RINGO-400.md", {
       source: "asana",
-      description: "See WEB-10 and WEB-20 for context.",
+      description: "See GEORGE-10 and GEORGE-20 for context.",
     });
-    writeTaskPage(tmpDir, "WEB-10.md", { source: "jira" });
-    writeTaskPage(tmpDir, "WEB-20.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-10.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-20.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-400.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-400.md"),
       tmpDir
     );
 
     expect(candidates).toHaveLength(2);
     const keys = candidates.map((c) => c.jiraKey).sort();
-    expect(keys).toEqual(["WEB-10", "WEB-20"]);
+    expect(keys).toEqual(["GEORGE-10", "GEORGE-20"]);
   });
 
   it("excludes Jira keys not present in the vault", () => {
-    writeTaskPage(tmpDir, "ECOMM-500.md", {
+    writeTaskPage(tmpDir, "RINGO-500.md", {
       source: "asana",
-      description: "Mentions WEB-999 which does not exist in vault.",
+      description: "Mentions GEORGE-999 which does not exist in vault.",
     });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-500.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-500.md"),
       tmpDir
     );
 
@@ -184,50 +184,50 @@ describe("findJiraCandidates", () => {
   });
 
   it("deduplicates the same key mentioned in multiple sections", () => {
-    writeTaskPage(tmpDir, "ECOMM-600.md", {
+    writeTaskPage(tmpDir, "RINGO-600.md", {
       source: "asana",
-      description: "Related to WEB-77.",
-      comments: "Also mentions WEB-77.",
-      activityLog: "- WEB-77 linked",
+      description: "Related to GEORGE-77.",
+      comments: "Also mentions GEORGE-77.",
+      activityLog: "- GEORGE-77 linked",
     });
-    writeTaskPage(tmpDir, "WEB-77.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-77.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-600.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-600.md"),
       tmpDir
     );
 
     // One candidate, but the location should reflect the first/best mention
     expect(candidates).toHaveLength(1);
-    expect(candidates[0].jiraKey).toBe("WEB-77");
+    expect(candidates[0].jiraKey).toBe("GEORGE-77");
     // description is the highest-priority location
     expect(candidates[0].location).toBe("description");
   });
 
-  it("handles case-insensitive Jira key matching (web-123 → WEB-123)", () => {
-    writeTaskPage(tmpDir, "ECOMM-700.md", {
+  it("handles case-insensitive Jira key matching (george-123 → GEORGE-123)", () => {
+    writeTaskPage(tmpDir, "RINGO-700.md", {
       source: "asana",
-      description: "See web-123 for details.",
+      description: "See george-123 for details.",
     });
-    writeTaskPage(tmpDir, "WEB-123.md", { source: "jira" });
+    writeTaskPage(tmpDir, "GEORGE-123.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-700.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-700.md"),
       tmpDir
     );
 
     expect(candidates).toHaveLength(1);
-    expect(candidates[0].jiraKey).toBe("WEB-123");
+    expect(candidates[0].jiraKey).toBe("GEORGE-123");
   });
 
-  it("returns empty array when the page body has no WEB-NNN mentions", () => {
-    writeTaskPage(tmpDir, "ECOMM-800.md", {
+  it("returns empty array when the page body has no GEORGE-NNN mentions", () => {
+    writeTaskPage(tmpDir, "RINGO-800.md", {
       source: "asana",
       description: "No Jira mentions here.",
     });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-800.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-800.md"),
       tmpDir
     );
 
@@ -235,14 +235,14 @@ describe("findJiraCandidates", () => {
   });
 
   it("matches keys with different project prefixes present in vault", () => {
-    writeTaskPage(tmpDir, "ECOMM-900.md", {
+    writeTaskPage(tmpDir, "RINGO-900.md", {
       source: "asana",
       description: "See PROJ-55 for details.",
     });
     writeTaskPage(tmpDir, "PROJ-55.md", { source: "jira" });
 
     const candidates = findJiraCandidates(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-900.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-900.md"),
       tmpDir
     );
 

@@ -154,7 +154,7 @@ describe("ensureNamingConfig", () => {
           type: "asana",
           workspace_id: "ws-123",
           project_gid: "proj-456",
-          identifier_field: "ECOMM",
+          identifier_field: "RINGO",
         },
       ],
     });
@@ -162,7 +162,7 @@ describe("ensureNamingConfig", () => {
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "identifier",
       naming_case: "lower",
-      identifier_field: "ECOMM",
+      identifier_field: "RINGO",
     });
 
     const result = await ensureNamingConfig({
@@ -172,7 +172,7 @@ describe("ensureNamingConfig", () => {
       backendConfig: {
         type: "asana",
         project_gid: "proj-456",
-        identifier_field: "ECOMM",
+        identifier_field: "RINGO",
       },
     });
 
@@ -181,14 +181,14 @@ describe("ensureNamingConfig", () => {
     // preselectedSource so the user's prior implicit choice is the default.
     expect(mockRunNamingPrompt).toHaveBeenCalledWith(
       expect.objectContaining({
-        preselectedSource: "ECOMM",
+        preselectedSource: "RINGO",
         preselectedCase: "lower",
       }),
     );
     expect(result).toEqual({
       namingSource: "identifier",
       namingCase: "lower",
-      identifierField: "ECOMM",
+      identifierField: "RINGO",
     });
 
     // Verify persisted

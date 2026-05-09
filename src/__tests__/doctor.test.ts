@@ -262,12 +262,12 @@ describe("Doctor module", () => {
         operation: "merge",
         timestamp: new Date().toISOString(),
         lastUpdated: new Date().toISOString(),
-        args: { asanaRef: "ECOMM-100", jiraRef: "WEB-50" },
+        args: { asanaRef: "RINGO-100", jiraRef: "GEORGE-50" },
         step: "started",
         merged: { filename: "", path: "", stem: "", oldAsanaStem: "", oldJiraStem: "" },
       };
       fs.writeFileSync(
-        path.join(txDir, "merge-ECOMM-100-WEB-50.json"),
+        path.join(txDir, "merge-RINGO-100-GEORGE-50.json"),
         JSON.stringify(sentinel),
         "utf-8",
       );
@@ -288,12 +288,12 @@ describe("Doctor module", () => {
         operation: "merge",
         timestamp: staleTime,
         lastUpdated: staleTime,
-        args: { asanaRef: "ECOMM-100", jiraRef: "WEB-50" },
+        args: { asanaRef: "RINGO-100", jiraRef: "GEORGE-50" },
         step: "orphans-deleted",
         merged: { filename: "", path: "", stem: "", oldAsanaStem: "", oldJiraStem: "" },
       };
       fs.writeFileSync(
-        path.join(txDir, "merge-ECOMM-100-WEB-50.json"),
+        path.join(txDir, "merge-RINGO-100-GEORGE-50.json"),
         JSON.stringify(sentinel),
         "utf-8",
       );
@@ -304,7 +304,7 @@ describe("Doctor module", () => {
       expect(check!.message).toContain("stale");
       expect(check!.message).toContain("--resume");
       expect(check!.message).toContain("--abort");
-      expect(check!.message).toContain("ECOMM-100");
+      expect(check!.message).toContain("RINGO-100");
       expect(result.healthy).toBe(false);
     });
   });

@@ -55,7 +55,7 @@ describe("init — workspace creation with discovery fields", () => {
         mcp_server: "asana",
         workspace_id: "ws-12345",
         project_gid: "proj-67890",
-        identifier_field: "ECOMM",
+        identifier_field: "RINGO",
       },
     ];
 
@@ -68,7 +68,7 @@ describe("init — workspace creation with discovery fields", () => {
 
     const fm = readFrontmatter(targetDir);
     const asanaBackend = (fm.backends as BackendConfig[])[0];
-    expect(asanaBackend.identifier_field).toBe("ECOMM");
+    expect(asanaBackend.identifier_field).toBe("RINGO");
   });
 
   it("writes project_key for Jira backend when provided", async () => {
@@ -78,7 +78,7 @@ describe("init — workspace creation with discovery fields", () => {
         type: "jira",
         mcp_server: "atlassian-remote",
         server_url: "https://myorg.atlassian.net",
-        project_key: "ECOMM",
+        project_key: "RINGO",
       },
     ];
 
@@ -91,7 +91,7 @@ describe("init — workspace creation with discovery fields", () => {
 
     const fm = readFrontmatter(targetDir);
     const jiraBackend = (fm.backends as BackendConfig[])[0];
-    expect(jiraBackend.project_key).toBe("ECOMM");
+    expect(jiraBackend.project_key).toBe("RINGO");
     expect(jiraBackend.server_url).toBe("https://myorg.atlassian.net");
   });
 
@@ -224,7 +224,7 @@ describe("init — workspace creation with discovery fields", () => {
   it("seeds wiki/status-mapping.md with Jira and Asana mappings", async () => {
     const targetDir = path.join(tmpDir, "ws-status-map");
     const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "WEB" },
+      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
       { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
     ];
 
@@ -280,7 +280,7 @@ describe("init — workspace creation with discovery fields", () => {
         type: "jira",
         mcp_server: "atlassian-remote",
         server_url: "https://myorg.atlassian.net",
-        project_key: "WEB",
+        project_key: "GEORGE",
       },
     ];
 
@@ -302,7 +302,7 @@ describe("init — workspace creation with discovery fields", () => {
 
     const jira = (fm.backends as BackendConfig[])[1];
     expect(jira.server_url).toBe("https://myorg.atlassian.net");
-    expect(jira.project_key).toBe("WEB");
+    expect(jira.project_key).toBe("GEORGE");
   });
 
   it("installs configure-status-mapping skill when workspace is created with backends", async () => {

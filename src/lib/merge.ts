@@ -121,8 +121,8 @@ function parsePageFile(filePath: string): ParsedPage {
 
 /**
  * Find a page already linked to `jiraRef` (excluding the two pages being
- * merged). Matches the Jira key at a word boundary so `WEB-297` and
- * `https://.../browse/WEB-297` both match without matching `WEB-2970`.
+ * merged). Matches the Jira key at a word boundary so `GEORGE-297` and
+ * `https://.../browse/GEORGE-297` both match without matching `GEORGE-2970`.
  */
 function findExistingJiraPairing(
   workspaceRoot: string,
@@ -250,7 +250,7 @@ export function runMerge(options: MergeOptions): MergeResult {
   if (existingPairing) {
     return {
       success: false,
-      error: `Cannot merge: ${jiraRef} is already linked to ${existingPairing}. One Jira key can only be linked to one ECOMM page.`,
+      error: `Cannot merge: ${jiraRef} is already linked to ${existingPairing}. One Jira key can only be linked to one Asana page.`,
     };
   }
 

@@ -32,7 +32,7 @@ function seedMergedVault(tmpDir: string): void {
     "---",
     "title: Fix checkout flow",
     "type: task",
-    "ref: ECOMM-4643",
+    "ref: RINGO-4643",
     "source: asana",
     "status: in-progress",
     "priority: High",
@@ -45,7 +45,7 @@ function seedMergedVault(tmpDir: string): void {
     "closed: null",
     "pushed: null",
     "due: 2024-02-15",
-    "jira_ref: https://myorg.atlassian.net/browse/WEB-297",
+    "jira_ref: https://myorg.atlassian.net/browse/GEORGE-297",
     "asana_ref: https://app.asana.com/0/project/1234567890",
     "gh_ref: null",
     "jira_needed: yes",
@@ -79,13 +79,13 @@ function seedMergedVault(tmpDir: string): void {
     "",
     "## Attachments",
     "",
-    "![crash.png](../../raw/assets/ECOMM-4643/crash.png)",
+    "![crash.png](../../raw/assets/RINGO-4643/crash.png)",
     "",
     "## Activity log",
     "",
-    "- 2024-01-10T00:00:00.000Z — Ingested from Asana (ECOMM-4643)",
-    "- 2024-01-13T00:00:00.000Z — Ingested from Jira (WEB-297)",
-    "- 2024-01-16T00:00:00.000Z — Merged ECOMM-4643 + WEB-297",
+    "- 2024-01-10T00:00:00.000Z — Ingested from Asana (RINGO-4643)",
+    "- 2024-01-13T00:00:00.000Z — Ingested from Jira (GEORGE-297)",
+    "- 2024-01-16T00:00:00.000Z — Merged RINGO-4643 + GEORGE-297",
     "",
     "## See also",
     "",
@@ -94,7 +94,7 @@ function seedMergedVault(tmpDir: string): void {
   ].join("\n");
 
   fs.writeFileSync(
-    path.join(tmpDir, "wiki", "tasks", "ECOMM-4643 (WEB-297).md"),
+    path.join(tmpDir, "wiki", "tasks", "RINGO-4643 (GEORGE-297).md"),
     mergedPage
   );
 
@@ -108,7 +108,7 @@ function seedMergedVault(tmpDir: string): void {
       "created: 2024-01-10",
       "---",
       "",
-      "Worked on [[ECOMM-4643 (WEB-297)]] today.",
+      "Worked on [[RINGO-4643 (GEORGE-297)]] today.",
     ].join("\n")
   );
 }
@@ -133,9 +133,9 @@ describe("merged vault re-ingest integration", () => {
   });
 
   it("re-ingests both backends on a merged page with correct isolation", async () => {
-    // ---- Step 1: Re-ingest Jira side (WEB-297) ----
+    // ---- Step 1: Re-ingest Jira side (GEORGE-297) ----
     const jiraIssue: JiraIssue = {
-      key: "WEB-297",
+      key: "GEORGE-297",
       fields: {
         summary: "Fix checkout flow",
         description: "UPDATED Jira: checkout crash fixed in build 42",
@@ -170,14 +170,14 @@ describe("merged vault re-ingest integration", () => {
 
     const jiraResult = await ingestJiraIssue({
       client: jiraClient,
-      ref: "WEB-297",
+      ref: "GEORGE-297",
       workspaceRoot: tmpDir,
       serverUrl: "https://myorg.atlassian.net",
     });
 
     expect(jiraResult.success).toBe(true);
     expect(jiraResult.skipped).toBe(false);
-    expect(jiraResult.filePath).toContain("ECOMM-4643 (WEB-297).md");
+    expect(jiraResult.filePath).toContain("RINGO-4643 (GEORGE-297).md");
 
     // Read after Jira re-ingest
     const afterJira = fs.readFileSync(
@@ -208,23 +208,23 @@ describe("merged vault re-ingest integration", () => {
     expect(fmJira.jira_status_raw).toBe("Done");
     expect(fmJira.asana_status_raw).toBe("In Progress");
     expect(fmJira.source).toBe("asana");
-    expect(fmJira.ref).toBe("ECOMM-4643");
+    expect(fmJira.ref).toBe("RINGO-4643");
     expect(fmJira.asana_ref).toBe("https://app.asana.com/0/project/1234567890");
-    expect(fmJira.jira_ref).toBe("https://myorg.atlassian.net/browse/WEB-297");
+    expect(fmJira.jira_ref).toBe("https://myorg.atlassian.net/browse/GEORGE-297");
 
     // Shared sections preserved
     expect(bodyJira).toContain("![crash.png]");
     expect(bodyJira).toContain("## Activity log");
-    expect(bodyJira).toContain("Re-ingested Jira side (WEB-297)");
+    expect(bodyJira).toContain("Re-ingested Jira side (GEORGE-297)");
     expect(bodyJira).toContain("## See also");
     expect(bodyJira).toContain("[[Daily 2024-01-10]]");
 
     // No orphan
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))
     ).toBe(false);
 
-    // ---- Step 2: Re-ingest Asana side (ECOMM-4643) ----
+    // ---- Step 2: Re-ingest Asana side (RINGO-4643) ----
     const asanaTask = {
       gid: "1234567890",
       name: "Fix checkout flow",
@@ -237,7 +237,7 @@ describe("merged vault re-ingest integration", () => {
       tags: [{ name: "bug" }, { name: "urgent" }],
       permalink_url: "https://app.asana.com/0/project/1234567890",
       custom_fields: [
-        { name: "Ticket ID", display_value: "ECOMM-4643" },
+        { name: "Ticket ID", display_value: "RINGO-4643" },
       ],
     };
 
@@ -273,7 +273,7 @@ describe("merged vault re-ingest integration", () => {
 
     expect(asanaResult.success).toBe(true);
     expect(asanaResult.skipped).toBe(false);
-    expect(asanaResult.filePath).toContain("ECOMM-4643 (WEB-297).md");
+    expect(asanaResult.filePath).toContain("RINGO-4643 (GEORGE-297).md");
 
     // Read after both re-ingests
     const afterBoth = fs.readFileSync(
@@ -308,19 +308,19 @@ describe("merged vault re-ingest integration", () => {
     expect(fmBoth.jira_needed).toBe("yes");
 
     // Activity log has both re-ingest entries
-    expect(bodyBoth).toContain("Re-ingested Jira side (WEB-297)");
-    expect(bodyBoth).toContain("Re-ingested Asana side (ECOMM-4643)");
+    expect(bodyBoth).toContain("Re-ingested Jira side (GEORGE-297)");
+    expect(bodyBoth).toContain("Re-ingested Asana side (RINGO-4643)");
 
     // Original log entries preserved
-    expect(bodyBoth).toContain("Ingested from Asana (ECOMM-4643)");
-    expect(bodyBoth).toContain("Merged ECOMM-4643 + WEB-297");
+    expect(bodyBoth).toContain("Ingested from Asana (RINGO-4643)");
+    expect(bodyBoth).toContain("Merged RINGO-4643 + GEORGE-297");
 
     // No orphan files
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))
     ).toBe(false);
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-4643.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-4643.md"))
     ).toBe(false);
 
     // Daily page wikilink preserved
@@ -328,6 +328,6 @@ describe("merged vault re-ingest integration", () => {
       path.join(tmpDir, "wiki", "daily", "2024-01-10.md"),
       "utf-8"
     );
-    expect(daily).toContain("[[ECOMM-4643 (WEB-297)]]");
+    expect(daily).toContain("[[RINGO-4643 (GEORGE-297)]]");
   });
 });

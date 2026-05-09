@@ -82,7 +82,7 @@ export type TaskRef =
 
 // Matches Asana custom IDs: alphabetic prefix, hyphen, digits. Deliberately
 // narrow so plain GIDs (all digits) and URLs (contain slashes/"asana.com")
-// do not collide. Examples that match: TIK-4647, ECOMM-123, Bug-9.
+// do not collide. Examples that match: TIK-4647, RINGO-123, Bug-9.
 const CUSTOM_ID_PATTERN = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 
 export function parseTaskRef(ref: string): TaskRef {

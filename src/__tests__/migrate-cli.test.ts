@@ -65,10 +65,10 @@ function createWorkspace(tmpDir: string): void {
       "backends:",
       "  - type: asana",
       '    workspace_id: "123"',
-      '    identifier_field: "ECOMM ID"',
+      '    identifier_field: "RINGO ID"',
       "  - type: jira",
       '    server_url: "https://jira.example.com"',
-      '    project_key: "WEB"',
+      '    project_key: "GEORGE"',
       "---",
       "",
       "# Test Workspace",
@@ -105,10 +105,10 @@ describe("rubber-ducky migrate CLI", () => {
 
     // Write old-format task
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ecomm-42.md"),
+      path.join(tmpDir, "wiki", "tasks", "ringo-42.md"),
       [
         "---",
-        'title: "ECOMM-42"',
+        'title: "RINGO-42"',
         "type: task",
         "source: asana",
         "status: backlog",
@@ -130,12 +130,12 @@ describe("rubber-ducky migrate CLI", () => {
     expect(parsed.filesRenamed).toBe(1);
     expect(parsed.headersRewritten).toBe(1);
     expect(parsed.renames).toEqual([
-      { from: "ecomm-42.md", to: "ECOMM-42.md" },
+      { from: "ringo-42.md", to: "RINGO-42.md" },
     ]);
 
     // Verify file was actually renamed
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ECOMM-42.md"))).toBe(true);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ecomm-42.md"))).toBe(false);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "RINGO-42.md"))).toBe(true);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ringo-42.md"))).toBe(false);
   });
 
   it("fails gracefully outside a workspace", () => {

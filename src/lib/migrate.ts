@@ -32,8 +32,8 @@ export interface MigrateResult {
 // ---------------------------------------------------------------------------
 
 /**
- * Pattern for identifier-based filenames (e.g., "ecomm-123", "web-45",
- * "ECOMM-3585"). These are the files that may need uppercase migration.
+ * Pattern for identifier-based filenames (e.g., "ringo-123", "george-45",
+ * "RINGO-3585"). These are the files that may need uppercase migration.
  * Matches: letters followed by hyphen followed by digits.
  */
 const IDENTIFIER_FILENAME_RE = /^[a-zA-Z]+-\d+$/;

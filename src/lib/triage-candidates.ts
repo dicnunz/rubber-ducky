@@ -1,6 +1,6 @@
 /**
  * Triage candidate detection: scans an Asana page body for Jira-style
- * ticket key mentions (e.g. WEB-297, PROJ-55) and intersects with
+ * ticket key mentions (e.g. GEORGE-297, PROJ-55) and intersects with
  * existing Jira pages in the vault.
  *
  * Public API: `findJiraCandidates(asanaPagePath, vaultRoot)`
@@ -15,7 +15,7 @@ import { parseFrontmatter } from "./frontmatter.js";
 // ---------------------------------------------------------------------------
 
 export interface JiraCandidate {
-  /** Uppercase Jira key, e.g. "WEB-297" */
+  /** Uppercase Jira key, e.g. "GEORGE-297" */
   jiraKey: string;
   /** Where the mention was found: "description", "comments", or "activity log" */
   location: "description" | "comments" | "activity log";
@@ -77,7 +77,7 @@ function locateMatch(
 
 /**
  * Collect the set of Jira-style filenames present in wiki/tasks/.
- * Returns a Set of uppercase stems (e.g. "WEB-297").
+ * Returns a Set of uppercase stems (e.g. "GEORGE-297").
  */
 function collectJiraStemsInVault(vaultRoot: string): Set<string> {
   const tasksDir = path.join(vaultRoot, "wiki", "tasks");

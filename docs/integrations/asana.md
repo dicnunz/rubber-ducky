@@ -48,7 +48,7 @@ backends:
 |---|---|---|
 | `workspace_id` | yes | Asana workspace GID. Used to resolve custom ID refs (e.g. `TIK-4647`) via workspace-scoped lookup. |
 | `project_gid` | yes | Default project GID used by `rubber-ducky ingest asana` (no args) and by `/ingest-asana` (no args). |
-| `identifier_field` | optional | Name of the Asana custom field whose value is the canonical identifier for each task (e.g., `TIK`, `ECOMM`). Used when `naming_source: identifier`. |
+| `identifier_field` | optional | Name of the Asana custom field whose value is the canonical identifier for each task (e.g., `TIK`, `RINGO`). Used when `naming_source: identifier`. |
 | `naming_source` | optional | Which value drives the task page filename: `identifier` (custom field), `title` (slugified name), or `gid` (raw Asana GID). |
 | `naming_case` | optional | Casing policy when `naming_source: identifier`: `preserve` (keeps `TIK-4647`) or `lower` (lowercases to `tik-4647`). |
 

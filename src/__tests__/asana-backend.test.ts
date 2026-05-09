@@ -596,7 +596,7 @@ describe("Asana backend", () => {
           {
             gid: "s1",
             type: "comment",
-            text: "Linked to WEB-50 in work log\n<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+            text: "Linked to GEORGE-50 in work log\n<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
             created_by: { name: "Bot", gid: "bot1" },
             created_at: "2026-01-01T00:00:00Z",
           },
@@ -611,7 +611,7 @@ describe("Asana backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(true);
       expect(result.commentUrl).toBeDefined();
@@ -638,7 +638,7 @@ describe("Asana backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(false);
     });
@@ -649,7 +649,7 @@ describe("Asana backend", () => {
           {
             gid: "s1",
             type: "system",
-            text: "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+            text: "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
             created_by: { name: "Bot", gid: "bot1" },
             created_at: "2026-01-01T00:00:00Z",
           },
@@ -664,7 +664,7 @@ describe("Asana backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(false);
     });
@@ -675,7 +675,7 @@ describe("Asana backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(false);
     });
@@ -778,9 +778,9 @@ describe("parseTaskRef", () => {
       kind: "custom_id",
       customId: "TIK-4647",
     });
-    expect(parseTaskRef("ECOMM-123")).toEqual({
+    expect(parseTaskRef("RINGO-123")).toEqual({
       kind: "custom_id",
-      customId: "ECOMM-123",
+      customId: "RINGO-123",
     });
   });
 

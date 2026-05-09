@@ -111,7 +111,7 @@ describe("JiraClient", () => {
         return {
           status: 200,
           body: {
-            key: "ECOMM-4643",
+            key: "RINGO-4643",
             fields: {
               summary: "Fix checkout flow",
               description: "The checkout crashes on submit",
@@ -130,13 +130,13 @@ describe("JiraClient", () => {
       });
 
       const client = createJiraClient({ ...baseOpts, fetch });
-      const issue = await client.getIssue("ECOMM-4643");
+      const issue = await client.getIssue("RINGO-4643");
 
-      expect(issue.key).toBe("ECOMM-4643");
+      expect(issue.key).toBe("RINGO-4643");
       expect(issue.fields.summary).toBe("Fix checkout flow");
       expect(issue.fields.description).toBe("The checkout crashes on submit");
       expect(issue.fields.assignee?.displayName).toBe("Alice Smith");
-      expect(capturedUrl).toContain("/rest/api/3/issue/ECOMM-4643");
+      expect(capturedUrl).toContain("/rest/api/3/issue/RINGO-4643");
     });
 
     it("throws on 404 not found", async () => {
@@ -190,12 +190,12 @@ describe("JiraClient", () => {
       });
 
       const client = createJiraClient({ ...baseOpts, fetch });
-      const comments = await client.getComments("ECOMM-4643");
+      const comments = await client.getComments("RINGO-4643");
 
       expect(comments).toHaveLength(2);
       expect(comments[0].body).toBe("I can reproduce this");
       expect(comments[0].author.displayName).toBe("Bob Jones");
-      expect(capturedUrl).toContain("/rest/api/3/issue/ECOMM-4643/comment");
+      expect(capturedUrl).toContain("/rest/api/3/issue/RINGO-4643/comment");
     });
 
     it("returns empty array when issue has no comments", async () => {
@@ -205,7 +205,7 @@ describe("JiraClient", () => {
       }));
 
       const client = createJiraClient({ ...baseOpts, fetch });
-      const comments = await client.getComments("ECOMM-1");
+      const comments = await client.getComments("RINGO-1");
       expect(comments).toEqual([]);
     });
   });
@@ -223,7 +223,7 @@ describe("JiraClient", () => {
             isLast: true,
             issues: [
               {
-                key: "ECOMM-1",
+                key: "RINGO-1",
                 fields: {
                   summary: "First issue",
                   description: null,
@@ -244,17 +244,17 @@ describe("JiraClient", () => {
       });
 
       const client = createJiraClient({ ...baseOpts, fetch });
-      const result = await client.searchIssues("project = ECOMM");
+      const result = await client.searchIssues("project = RINGO");
 
       expect(result.issues).toHaveLength(1);
-      expect(result.issues[0].key).toBe("ECOMM-1");
+      expect(result.issues[0].key).toBe("RINGO-1");
       // New endpoint has no `total`; the client's return shape drops it too.
       expect("total" in result).toBe(false);
       expect(capturedUrl).toContain("/rest/api/3/search/jql");
       expect(capturedInit?.method).toBe("POST");
 
       const body = JSON.parse((capturedInit?.body as string) ?? "{}");
-      expect(body.jql).toBe("project = ECOMM");
+      expect(body.jql).toBe("project = RINGO");
       expect(body.fields).toContain("*all");
     });
 
@@ -266,7 +266,7 @@ describe("JiraClient", () => {
       });
 
       const client = createJiraClient({ ...baseOpts, fetch });
-      await client.searchIssues("project = ECOMM", { maxResults: 50 });
+      await client.searchIssues("project = RINGO", { maxResults: 50 });
 
       const body = JSON.parse((capturedInit?.body as string) ?? "{}");
       expect(body.maxResults).toBe(50);
@@ -473,8 +473,8 @@ describe("JiraClient", () => {
         return {
           status: 200,
           body: [
-            { key: "ECOMM", name: "E-Commerce", id: "10001" },
-            { key: "WEB", name: "Website", id: "10002" },
+            { key: "RINGO", name: "E-Commerce", id: "10001" },
+            { key: "GEORGE", name: "Website", id: "10002" },
             { key: "MOB", name: "Mobile App", id: "10003" },
           ],
         };
@@ -484,9 +484,9 @@ describe("JiraClient", () => {
       const projects = await client.getProjects();
 
       expect(projects).toHaveLength(3);
-      expect(projects[0].key).toBe("ECOMM");
+      expect(projects[0].key).toBe("RINGO");
       expect(projects[0].name).toBe("E-Commerce");
-      expect(projects[1].key).toBe("WEB");
+      expect(projects[1].key).toBe("GEORGE");
       expect(capturedUrl).toContain("/rest/api/3/project");
     });
 

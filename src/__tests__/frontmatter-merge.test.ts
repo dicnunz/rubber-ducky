@@ -45,8 +45,8 @@ describe("mergeFrontmatter", () => {
     const jira = makeTaskPage({
       title: "Implement dark mode",
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       status: "in-progress",
       jira_status_raw: "In Progress",
     });
@@ -56,7 +56,7 @@ describe("mergeFrontmatter", () => {
     expect(result.merged.source).toBe("asana");
     expect(result.merged.ref).toBe("https://app.asana.com/0/proj/123");
     expect(result.merged.asana_ref).toBe("https://app.asana.com/0/proj/123");
-    expect(result.merged.jira_ref).toBe("https://jira.example.com/browse/WEB-297");
+    expect(result.merged.jira_ref).toBe("https://jira.example.com/browse/GEORGE-297");
     expect(result.merged.jira_needed).toBe("yes");
   });
 
@@ -70,8 +70,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       jira_status_raw: "Done",
       status: "done",
     });
@@ -92,8 +92,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       status: "done",
       jira_status_raw: "Done",
     });
@@ -116,8 +116,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       priority: "low",
     });
 
@@ -138,8 +138,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       assignee: "Bob",
     });
 
@@ -160,8 +160,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       status: "in-progress",
       priority: "high",
       assignee: "Alice",
@@ -182,8 +182,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       priority: null,
     });
 
@@ -202,8 +202,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       assignee: "Bob",
     });
 
@@ -222,8 +222,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       tags: ["p1", "dark-mode"],
     });
 
@@ -245,8 +245,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       title: "Jira Title",
     });
 
@@ -264,8 +264,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       comment_count: 2,
     });
 
@@ -283,8 +283,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       created: "2025-12-15T00:00:00.000Z",
     });
 
@@ -302,8 +302,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       updated: "2026-04-10T00:00:00.000Z",
     });
 
@@ -322,8 +322,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       status: "done",
       priority: "low",
     });
@@ -348,8 +348,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
       due: "2026-06-01",
     });
 
@@ -368,8 +368,8 @@ describe("mergeFrontmatter", () => {
     });
     const jira = makeTaskPage({
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "https://jira.example.com/browse/WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "https://jira.example.com/browse/GEORGE-297",
     });
 
     const result = mergeFrontmatter(asana, jira);

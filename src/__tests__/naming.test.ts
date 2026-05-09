@@ -11,18 +11,18 @@ describe("applyNamingScheme", () => {
   const baseInput: NamingInput = {
     gid: "1234567890",
     title: "Fix the login bug",
-    identifier: "ECOMM-4643",
+    identifier: "RINGO-4643",
   };
 
   describe("source: identifier", () => {
     it("lowercases and slugifies identifier with case: lower", () => {
       const scheme: NamingScheme = { source: "identifier", case: "lower" };
-      expect(applyNamingScheme(baseInput, scheme)).toBe("ecomm-4643");
+      expect(applyNamingScheme(baseInput, scheme)).toBe("ringo-4643");
     });
 
     it("preserves case and slugifies identifier with case: preserve", () => {
       const scheme: NamingScheme = { source: "identifier", case: "preserve" };
-      expect(applyNamingScheme(baseInput, scheme)).toBe("ECOMM-4643");
+      expect(applyNamingScheme(baseInput, scheme)).toBe("RINGO-4643");
     });
 
     it("falls back to GID when identifier is null", () => {
@@ -179,7 +179,7 @@ describe("inferLegacyScheme", () => {
 
   it("infers identifier + lower when identifier_field is set but no naming_source", () => {
     expect(
-      inferLegacyScheme({ identifier_field: "ECOMM" })
+      inferLegacyScheme({ identifier_field: "RINGO" })
     ).toEqual({ source: "identifier", case: "lower" });
   });
 

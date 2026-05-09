@@ -194,11 +194,11 @@ describe("generateTaskPage", () => {
 
   it("populates project from options", () => {
     const result = generateTaskPage("Fix login bug", {
-      project: "horizon-meyer",
+      project: "storefront",
     });
     const parsed = parseFrontmatter(result.content);
 
-    expect(parsed!.data.project).toBe("horizon-meyer");
+    expect(parsed!.data.project).toBe("storefront");
   });
 
   it("passes frontmatter validation for task type", () => {
@@ -301,8 +301,8 @@ describe("generateMeetingPage", () => {
       date: "2026-05-08",
       start: "09:00",
       end: "10:00",
-      attendees: ["Brandt", "Kelly"],
-      project: "horizon-meyer",
+      attendees: ["Ringo", "George"],
+      project: "storefront",
     });
     const parsed = parseFrontmatter(result.content);
 
@@ -311,8 +311,8 @@ describe("generateMeetingPage", () => {
     expect(parsed!.data.date).toBe("2026-05-08");
     expect(parsed!.data.start).toBe("09:00");
     expect(parsed!.data.end).toBe("10:00");
-    expect(parsed!.data.attendees).toEqual(["Brandt", "Kelly"]);
-    expect(parsed!.data.project).toBe("horizon-meyer");
+    expect(parsed!.data.attendees).toEqual(["Ringo", "George"]);
+    expect(parsed!.data.project).toBe("storefront");
   });
 
   it("passes frontmatter validation for meeting type", () => {

@@ -1263,7 +1263,7 @@ Create a same-backend relationship between two tickets and reflect the link in b
 
 Examples:
 - \`wiki/tasks/fix-login-bug.md wiki/tasks/auth-rewrite.md blocks\`
-- \`WEB-288 WEB-291 blocks\`
+- \`GEORGE-288 GEORGE-291 blocks\`
 - \`owner/repo#12 owner/repo#15 relates-to\`
 
 Supported relationship types: **blocks**, **blocked-by**, **relates-to**, **duplicates**, **duplicated-by**
@@ -1280,7 +1280,7 @@ Extract the two task references and the relationship type from \`$ARGUMENTS\`. I
 
 For each reference, find the corresponding wiki task page:
 - If the reference is a wiki path (e.g., \`wiki/tasks/foo.md\`), read it directly.
-- If the reference is a backend key (e.g., \`WEB-288\` or \`owner/repo#12\`), scan \`wiki/tasks/\` for a task page with a matching \`jira_ref\`, \`gh_ref\`, or \`asana_ref\` in frontmatter.
+- If the reference is a backend key (e.g., \`GEORGE-288\` or \`owner/repo#12\`), scan \`wiki/tasks/\` for a task page with a matching \`jira_ref\`, \`gh_ref\`, or \`asana_ref\` in frontmatter.
 
 If a wiki page cannot be found for a reference, inform the user and stop.
 
@@ -1579,7 +1579,7 @@ For each matching page, present:
 1. **Page title and ref** — the Asana task title and identifier
 2. **Current status** — the page's wiki status
 3. **Jira candidates** — run \`rubber-ducky triage-candidates <page-path>\` to find Jira keys mentioned in the page body. For each candidate, show:
-   - The Jira key (e.g. \`WEB-297\`)
+   - The Jira key (e.g. \`GEORGE-297\`)
    - Where it was found (location: description, comments, or activity log)
 
 If no candidates are found, note "No Jira candidates detected in page body."
@@ -1601,8 +1601,8 @@ Wait for the user's choice before proceeding.
 #### On accept or override:
 
 Run \`rubber-ducky merge <asana-ref> <jira-ref>\` where:
-- \`<asana-ref>\` is the Asana page's filename stem (e.g. \`ECOMM-3585\`)
-- \`<jira-ref>\` is the chosen Jira key (e.g. \`WEB-297\`)
+- \`<asana-ref>\` is the Asana page's filename stem (e.g. \`RINGO-3585\`)
+- \`<jira-ref>\` is the chosen Jira key (e.g. \`GEORGE-297\`)
 
 If merge returns **conflicts**, present each conflicted field to the user and ask them to pick the working value. Then re-run merge with resolution flags:
 \`\`\`
@@ -1610,7 +1610,7 @@ rubber-ducky merge <asana-ref> <jira-ref> --resolve-status <value> --resolve-pri
 \`\`\`
 Raw per-backend values are always preserved regardless of the user's resolution choice.
 
-If merge returns a **many-to-one rejection** (the Jira key is already linked to another ECOMM page), surface the error message which names the existing pairing. Let the user pick a different Jira key or skip this page.
+If merge returns a **many-to-one rejection** (the Jira key is already linked to another Asana page), surface the error message which names the existing pairing. Let the user pick a different Jira key or skip this page.
 
 If merge succeeds, confirm the merge and present the back-link comment write actions for the user to approve (single confirmation prompt covering both Asana and Jira writes).
 
@@ -1673,7 +1673,7 @@ Ask the user for any details not already provided:
 - **Date** — defaults to today; ask only if the meeting was on a different day.
 - **Start / end time** — optional but recommended for scheduling cross-references.
 - **Attendees** — comma-separated names.
-- **Project** — the related project slug, if any (e.g. \`horizon-meyer\`). Optional.
+- **Project** — the related project slug, if any (e.g. \`storefront\`). Optional.
 
 ### Step 2 — Create the meeting page
 

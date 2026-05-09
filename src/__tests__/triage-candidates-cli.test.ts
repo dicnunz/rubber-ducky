@@ -55,10 +55,10 @@ function createWorkspace(tmpDir: string): void {
       "backends:",
       "  - type: asana",
       '    workspace_id: "123"',
-      '    identifier_field: "ECOMM ID"',
+      '    identifier_field: "RINGO ID"',
       "  - type: jira",
       '    server_url: "https://jira.example.com"',
-      '    project_key: "WEB"',
+      '    project_key: "GEORGE"',
       "---",
       "",
       "# Test Workspace",
@@ -84,9 +84,9 @@ describe("rubber-ducky triage-candidates CLI", () => {
   it("outputs JSON with candidates when Jira keys found in body", () => {
     createWorkspace(tmpDir);
 
-    // Write an Asana page that mentions WEB-297
+    // Write an Asana page that mentions GEORGE-297
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-100.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-100.md"),
       [
         "---",
         'title: "Test task"',
@@ -110,7 +110,7 @@ describe("rubber-ducky triage-candidates CLI", () => {
         "---",
         "## Asana description",
         "",
-        "Related to WEB-297.",
+        "Related to GEORGE-297.",
         "",
         "## Asana comments",
         "",
@@ -121,14 +121,14 @@ describe("rubber-ducky triage-candidates CLI", () => {
       ].join("\n")
     );
 
-    // Write a Jira page so WEB-297 is in the vault
+    // Write a Jira page so GEORGE-297 is in the vault
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "WEB-297.md"),
+      path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"),
       [
         "---",
         'title: "Jira task"',
         "type: task",
-        'ref: "WEB-297"',
+        'ref: "GEORGE-297"',
         "source: jira",
         "status: backlog",
         "priority: null",
@@ -139,7 +139,7 @@ describe("rubber-ducky triage-candidates CLI", () => {
         "closed: null",
         "pushed: null",
         "due: null",
-        'jira_ref: "https://jira.example.com/browse/WEB-297"',
+        'jira_ref: "https://jira.example.com/browse/GEORGE-297"',
         "asana_ref: null",
         "gh_ref: null",
         "jira_needed: null",
@@ -157,14 +157,14 @@ describe("rubber-ducky triage-candidates CLI", () => {
     );
 
     const output = runCli(
-      ["--json", "triage-candidates", "wiki/tasks/ECOMM-100.md"],
+      ["--json", "triage-candidates", "wiki/tasks/RINGO-100.md"],
       tmpDir
     );
     const parsed = JSON.parse(output);
 
     expect(parsed.success).toBe(true);
     expect(parsed.candidates).toHaveLength(1);
-    expect(parsed.candidates[0].jiraKey).toBe("WEB-297");
+    expect(parsed.candidates[0].jiraKey).toBe("GEORGE-297");
     expect(parsed.candidates[0].location).toBe("description");
   });
 
@@ -172,7 +172,7 @@ describe("rubber-ducky triage-candidates CLI", () => {
     createWorkspace(tmpDir);
 
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-200.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-200.md"),
       [
         "---",
         'title: "No jira mentions"',
@@ -208,7 +208,7 @@ describe("rubber-ducky triage-candidates CLI", () => {
     );
 
     const output = runCli(
-      ["--json", "triage-candidates", "wiki/tasks/ECOMM-200.md"],
+      ["--json", "triage-candidates", "wiki/tasks/RINGO-200.md"],
       tmpDir
     );
     const parsed = JSON.parse(output);
@@ -223,7 +223,7 @@ describe("rubber-ducky triage-candidates CLI", () => {
     );
     try {
       const output = runCliExpectFail(
-        ["--json", "triage-candidates", "wiki/tasks/ECOMM-100.md"],
+        ["--json", "triage-candidates", "wiki/tasks/RINGO-100.md"],
         emptyDir
       );
       const parsed = JSON.parse(output);

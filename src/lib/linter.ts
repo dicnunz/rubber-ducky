@@ -65,7 +65,7 @@ export interface LinterOptions {
    *
    * Keys are issue/task refs as they appear in the wiki page's `<backend>_ref`
    * field — for GitHub this is the issue URL, for Jira the issue key
-   * (e.g. "WEB-123"), for Asana the task GID. The snapshot's `status` is the
+   * (e.g. "GEORGE-123"), for Asana the task GID. The snapshot's `status` is the
    * canonical wiki status, already mapped from the backend's native form
    * (the linter compares strings; mapping is the snapshot builder's job).
    * When a key is absent from the snapshot, drift checking is skipped for

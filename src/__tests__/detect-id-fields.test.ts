@@ -38,9 +38,9 @@ describe("detectAsanaIdFields", () => {
         gid: "1",
         custom_field: {
           gid: "cf1",
-          name: "ECOMM",
+          name: "RINGO",
           resource_subtype: "text",
-          id_prefix: "ECOMM",
+          id_prefix: "RINGO",
         },
       },
       {
@@ -59,7 +59,7 @@ describe("detectAsanaIdFields", () => {
       client,
     });
 
-    expect(result).toEqual([{ name: "ECOMM", id_prefix: "ECOMM" }]);
+    expect(result).toEqual([{ name: "RINGO", id_prefix: "RINGO" }]);
   });
 
   it("returns multiple ID fields when project has several", async () => {
@@ -68,9 +68,9 @@ describe("detectAsanaIdFields", () => {
         gid: "1",
         custom_field: {
           gid: "cf1",
-          name: "ECOMM",
+          name: "RINGO",
           resource_subtype: "text",
-          id_prefix: "ECOMM",
+          id_prefix: "RINGO",
         },
       },
       {
@@ -90,7 +90,7 @@ describe("detectAsanaIdFields", () => {
     });
 
     expect(result).toEqual([
-      { name: "ECOMM", id_prefix: "ECOMM" },
+      { name: "RINGO", id_prefix: "RINGO" },
       { name: "BUG", id_prefix: "BUG" },
     ]);
   });

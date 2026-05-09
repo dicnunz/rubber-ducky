@@ -25,8 +25,8 @@ function seedWorkspace(
   }
 ): void {
   const backends = opts?.backends ?? [
-    { type: "asana", workspace_id: "123", identifier_field: "ECOMM ID" },
-    { type: "jira", server_url: "https://jira.example.com", project_key: "WEB" },
+    { type: "asana", workspace_id: "123", identifier_field: "RINGO ID" },
+    { type: "jira", server_url: "https://jira.example.com", project_key: "GEORGE" },
   ];
 
   fs.mkdirSync(path.join(root, "wiki", "tasks"), { recursive: true });
@@ -125,7 +125,7 @@ describe("runMigrate", () => {
 
   it("renames lowercase Asana task files to uppercase", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "ecomm-123.md", {
+    writeOldTaskPage(tmpDir, "ringo-123.md", {
       source: "asana",
       ref: "https://app.asana.com/0/123/456",
       asana_ref: "https://app.asana.com/0/123/456",
@@ -133,29 +133,29 @@ describe("runMigrate", () => {
 
     const result = runMigrate(tmpDir);
 
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ECOMM-123.md"))).toBe(true);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ecomm-123.md"))).toBe(false);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "RINGO-123.md"))).toBe(true);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ringo-123.md"))).toBe(false);
     expect(result.filesRenamed).toBe(1);
   });
 
   it("renames lowercase Jira task files to uppercase", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "web-297.md", {
+    writeOldTaskPage(tmpDir, "george-297.md", {
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "GEORGE-297",
     });
 
     const result = runMigrate(tmpDir);
 
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))).toBe(true);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "web-297.md"))).toBe(false);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))).toBe(true);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "george-297.md"))).toBe(false);
     expect(result.filesRenamed).toBe(1);
   });
 
   it("rewrites generic section headers to backend-scoped (Asana)", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "ecomm-123.md", {
+    writeOldTaskPage(tmpDir, "ringo-123.md", {
       source: "asana",
       asana_ref: "https://app.asana.com/0/123/456",
     });
@@ -163,7 +163,7 @@ describe("runMigrate", () => {
     runMigrate(tmpDir);
 
     const content = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-123.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-123.md"),
       "utf-8"
     );
     expect(content).toContain("## Asana description");
@@ -174,15 +174,15 @@ describe("runMigrate", () => {
 
   it("rewrites generic section headers to backend-scoped (Jira)", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "web-297.md", {
+    writeOldTaskPage(tmpDir, "george-297.md", {
       source: "jira",
-      jira_ref: "WEB-297",
+      jira_ref: "GEORGE-297",
     });
 
     runMigrate(tmpDir);
 
     const content = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "WEB-297.md"),
+      path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"),
       "utf-8"
     );
     expect(content).toContain("## Jira description");
@@ -193,7 +193,7 @@ describe("runMigrate", () => {
 
   it("rewrites wikilinks across the vault after renaming", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "ecomm-123.md", {
+    writeOldTaskPage(tmpDir, "ringo-123.md", {
       source: "asana",
       asana_ref: "https://app.asana.com/0/123/456",
     });
@@ -201,7 +201,7 @@ describe("runMigrate", () => {
     // Daily page referencing old name
     fs.writeFileSync(
       path.join(tmpDir, "wiki", "daily", "2026-01-01.md"),
-      "---\ntitle: 2026-01-01\ntype: daily\n---\n## Work log\n- Worked on [[ecomm-123]]\n"
+      "---\ntitle: 2026-01-01\ntype: daily\n---\n## Work log\n- Worked on [[ringo-123]]\n"
     );
 
     runMigrate(tmpDir);
@@ -210,19 +210,19 @@ describe("runMigrate", () => {
       path.join(tmpDir, "wiki", "daily", "2026-01-01.md"),
       "utf-8"
     );
-    expect(daily).toContain("[[ECOMM-123]]");
-    expect(daily).not.toContain("[[ecomm-123]]");
+    expect(daily).toContain("[[RINGO-123]]");
+    expect(daily).not.toContain("[[ringo-123]]");
   });
 
   it("is idempotent — second run is a no-op", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "ecomm-123.md", {
+    writeOldTaskPage(tmpDir, "ringo-123.md", {
       source: "asana",
       asana_ref: "https://app.asana.com/0/123/456",
     });
-    writeOldTaskPage(tmpDir, "web-297.md", {
+    writeOldTaskPage(tmpDir, "george-297.md", {
       source: "jira",
-      jira_ref: "WEB-297",
+      jira_ref: "GEORGE-297",
     });
 
     const first = runMigrate(tmpDir);
@@ -256,45 +256,45 @@ describe("runMigrate", () => {
     seedWorkspace(tmpDir);
     // Already in uppercase (new format)
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-123.md"),
-      `---\ntitle: "ECOMM-123"\ntype: task\nsource: asana\nstatus: backlog\nasana_ref: "https://app.asana.com/0/123/456"\n---\n## Asana description\n\n## Asana comments\n`
+      path.join(tmpDir, "wiki", "tasks", "RINGO-123.md"),
+      `---\ntitle: "RINGO-123"\ntype: task\nsource: asana\nstatus: backlog\nasana_ref: "https://app.asana.com/0/123/456"\n---\n## Asana description\n\n## Asana comments\n`
     );
 
     const result = runMigrate(tmpDir);
 
     expect(result.filesRenamed).toBe(0);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-123.md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-123.md"))).toBe(true);
   });
 
   it("migrates multiple files in one run", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "ecomm-100.md", {
+    writeOldTaskPage(tmpDir, "ringo-100.md", {
       source: "asana",
       asana_ref: "https://app.asana.com/0/123/100",
     });
-    writeOldTaskPage(tmpDir, "ecomm-200.md", {
+    writeOldTaskPage(tmpDir, "ringo-200.md", {
       source: "asana",
       asana_ref: "https://app.asana.com/0/123/200",
     });
-    writeOldTaskPage(tmpDir, "web-10.md", {
+    writeOldTaskPage(tmpDir, "george-10.md", {
       source: "jira",
-      jira_ref: "WEB-10",
+      jira_ref: "GEORGE-10",
     });
 
     const result = runMigrate(tmpDir);
 
     expect(result.filesRenamed).toBe(3);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-100.md"))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-200.md"))).toBe(true);
-    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "WEB-10.md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-100.md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-200.md"))).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, "wiki", "tasks", "GEORGE-10.md"))).toBe(true);
   });
 
   it("does not rewrite headers that are already backend-scoped", () => {
     seedWorkspace(tmpDir);
     // A lowercase file but already has backend-scoped headers
     fs.writeFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ecomm-123.md"),
-      `---\ntitle: "ECOMM-123"\ntype: task\nsource: asana\nstatus: backlog\nasana_ref: "https://app.asana.com/0/123/456"\n---\n## Asana description\n\nSome content\n\n## Asana comments\n\n## Activity log\n`
+      path.join(tmpDir, "wiki", "tasks", "ringo-123.md"),
+      `---\ntitle: "RINGO-123"\ntype: task\nsource: asana\nstatus: backlog\nasana_ref: "https://app.asana.com/0/123/456"\n---\n## Asana description\n\nSome content\n\n## Asana comments\n\n## Activity log\n`
     );
 
     const result = runMigrate(tmpDir);
@@ -305,7 +305,7 @@ describe("runMigrate", () => {
     expect(result.headersRewritten).toBe(0);
 
     const content = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-123.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-123.md"),
       "utf-8"
     );
     expect(content).toContain("## Asana description");
@@ -331,7 +331,7 @@ describe("runMigrate", () => {
 
   it("returns a summary with rename details", () => {
     seedWorkspace(tmpDir);
-    writeOldTaskPage(tmpDir, "ecomm-123.md", {
+    writeOldTaskPage(tmpDir, "ringo-123.md", {
       source: "asana",
       asana_ref: "https://app.asana.com/0/123/456",
     });
@@ -343,7 +343,7 @@ describe("runMigrate", () => {
     expect(result.wikilinksRewritten).toBeGreaterThanOrEqual(0);
     expect(result.alreadyMigrated).toBe(false);
     expect(result.renames).toEqual([
-      { from: "ecomm-123.md", to: "ECOMM-123.md" },
+      { from: "ringo-123.md", to: "RINGO-123.md" },
     ]);
   });
 
@@ -362,7 +362,7 @@ describe("runMigrate", () => {
     seedWorkspace(tmpDir);
 
     // Old-format Asana page
-    writeOldTaskPage(tmpDir, "ecomm-3585.md", {
+    writeOldTaskPage(tmpDir, "ringo-3585.md", {
       source: "asana",
       ref: "https://app.asana.com/0/proj/3585",
       asana_ref: "https://app.asana.com/0/proj/3585",
@@ -371,10 +371,10 @@ describe("runMigrate", () => {
     });
 
     // Old-format Jira page
-    writeOldTaskPage(tmpDir, "web-297.md", {
+    writeOldTaskPage(tmpDir, "george-297.md", {
       source: "jira",
-      ref: "WEB-297",
-      jira_ref: "WEB-297",
+      ref: "GEORGE-297",
+      jira_ref: "GEORGE-297",
       description: "Bug fix for login",
       comments: "- Jira comment",
     });
@@ -388,8 +388,8 @@ describe("runMigrate", () => {
         "type: daily",
         "---",
         "## Work log",
-        "- Worked on [[ecomm-3585]] and [[web-297]]",
-        "- Also mentioned [[ecomm-3585|ECOMM ticket]] in passing",
+        "- Worked on [[ringo-3585]] and [[george-297]]",
+        "- Also mentioned [[ringo-3585|RINGO ticket]] in passing",
         "",
       ].join("\n")
     );
@@ -403,8 +403,8 @@ describe("runMigrate", () => {
         "type: project",
         "---",
         "## Tasks",
-        "- [[ecomm-3585]]",
-        "- [[web-297]]",
+        "- [[ringo-3585]]",
+        "- [[george-297]]",
         "",
       ].join("\n")
     );
@@ -414,14 +414,14 @@ describe("runMigrate", () => {
 
     // Assertions: files renamed
     expect(result.filesRenamed).toBe(2);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ECOMM-3585.md"))).toBe(true);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "WEB-297.md"))).toBe(true);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ecomm-3585.md"))).toBe(false);
-    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "web-297.md"))).toBe(false);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "RINGO-3585.md"))).toBe(true);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"))).toBe(true);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "ringo-3585.md"))).toBe(false);
+    expect(fileExistsWithCase(path.join(tmpDir, "wiki", "tasks", "george-297.md"))).toBe(false);
 
     // Assertions: headers rewritten
     const asanaContent = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-3585.md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-3585.md"),
       "utf-8"
     );
     expect(asanaContent).toContain("## Asana description");
@@ -430,7 +430,7 @@ describe("runMigrate", () => {
     expect(asanaContent).toContain("- Comment from team");
 
     const jiraContent = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "WEB-297.md"),
+      path.join(tmpDir, "wiki", "tasks", "GEORGE-297.md"),
       "utf-8"
     );
     expect(jiraContent).toContain("## Jira description");
@@ -443,18 +443,18 @@ describe("runMigrate", () => {
       path.join(tmpDir, "wiki", "daily", "2026-04-01.md"),
       "utf-8"
     );
-    expect(daily).toContain("[[ECOMM-3585]]");
-    expect(daily).toContain("[[WEB-297]]");
-    expect(daily).toContain("[[ECOMM-3585|ECOMM ticket]]");
-    expect(daily).not.toContain("[[ecomm-3585]]");
-    expect(daily).not.toContain("[[web-297]]");
+    expect(daily).toContain("[[RINGO-3585]]");
+    expect(daily).toContain("[[GEORGE-297]]");
+    expect(daily).toContain("[[RINGO-3585|RINGO ticket]]");
+    expect(daily).not.toContain("[[ringo-3585]]");
+    expect(daily).not.toContain("[[george-297]]");
 
     const project = fs.readFileSync(
       path.join(tmpDir, "wiki", "projects", "q2-launch.md"),
       "utf-8"
     );
-    expect(project).toContain("[[ECOMM-3585]]");
-    expect(project).toContain("[[WEB-297]]");
+    expect(project).toContain("[[RINGO-3585]]");
+    expect(project).toContain("[[GEORGE-297]]");
 
     // Assertions: idempotent
     const second = runMigrate(tmpDir);

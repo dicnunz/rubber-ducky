@@ -38,14 +38,14 @@ function makeSentinel(
   overrides?: Partial<Parameters<typeof createMergeSentinel>[0]>,
 ): MergeSentinel {
   return createMergeSentinel({
-    asanaRef: "ECOMM-100",
-    jiraRef: "WEB-50",
+    asanaRef: "RINGO-100",
+    jiraRef: "GEORGE-50",
     merged: {
-      filename: "ECOMM-100 (WEB-50).md",
-      path: "/wiki/tasks/ECOMM-100 (WEB-50).md",
-      stem: "ECOMM-100 (WEB-50)",
-      oldAsanaStem: "ECOMM-100",
-      oldJiraStem: "WEB-50",
+      filename: "RINGO-100 (GEORGE-50).md",
+      path: "/wiki/tasks/RINGO-100 (GEORGE-50).md",
+      stem: "RINGO-100 (GEORGE-50)",
+      oldAsanaStem: "RINGO-100",
+      oldJiraStem: "GEORGE-50",
     },
     ...overrides,
   });
@@ -69,8 +69,8 @@ describe("createMergeSentinel", () => {
     expect(s.schemaVersion).toBe(SENTINEL_SCHEMA_VERSION);
     expect(s.operation).toBe("merge");
     expect(s.step).toBe("started");
-    expect(s.args.asanaRef).toBe("ECOMM-100");
-    expect(s.args.jiraRef).toBe("WEB-50");
+    expect(s.args.asanaRef).toBe("RINGO-100");
+    expect(s.args.jiraRef).toBe("GEORGE-50");
     expect(s.timestamp).toBeTruthy();
     expect(s.lastUpdated).toBe(s.timestamp);
   });
@@ -93,7 +93,7 @@ describe("writeSentinel + readSentinel", () => {
 
     const loaded = readSentinel(fp);
     expect(loaded.schemaVersion).toBe(SENTINEL_SCHEMA_VERSION);
-    expect(loaded.args.asanaRef).toBe("ECOMM-100");
+    expect(loaded.args.asanaRef).toBe("RINGO-100");
     expect(loaded.step).toBe("started");
   });
 
@@ -138,7 +138,7 @@ describe("advanceSentinel", () => {
 
     const backLinks = [
       { backend: "asana" as const, target: "123", posted: false },
-      { backend: "jira" as const, target: "WEB-50", posted: false },
+      { backend: "jira" as const, target: "GEORGE-50", posted: false },
     ];
     const advanced = advanceSentinel(tmpDir, s, "logged", { backLinks });
     expect(advanced.backLinks).toEqual(backLinks);
@@ -182,7 +182,7 @@ describe("deleteSentinel", () => {
 
     const completeEntry = lines.find((l) => l.event === "complete");
     expect(completeEntry).toBeDefined();
-    expect(completeEntry.asanaRef).toBe("ECOMM-100");
+    expect(completeEntry.asanaRef).toBe("RINGO-100");
   });
 
   it("is safe to call when file already deleted", () => {
@@ -226,7 +226,7 @@ describe("listSentinels", () => {
     writeSentinel(tmpDir, makeSentinel());
     writeSentinel(
       tmpDir,
-      makeSentinel({ asanaRef: "ECOMM-200", jiraRef: "WEB-99" }),
+      makeSentinel({ asanaRef: "RINGO-200", jiraRef: "GEORGE-99" }),
     );
 
     const files = listSentinels(tmpDir);
@@ -290,11 +290,11 @@ describe("findOrphanSentinels", () => {
     expect(orphans).toHaveLength(1);
     expect(orphans[0].resumeCommand).toContain("--resume");
     expect(orphans[0].abortCommand).toContain("--abort");
-    expect(orphans[0].sentinel.args.asanaRef).toBe("ECOMM-100");
+    expect(orphans[0].sentinel.args.asanaRef).toBe("RINGO-100");
   });
 
   it("handles corrupted sentinel files gracefully", () => {
-    const fp = sentinelPath(tmpDir, "ECOMM-BAD", "WEB-BAD");
+    const fp = sentinelPath(tmpDir, "RINGO-BAD", "GEORGE-BAD");
     fs.mkdirSync(path.dirname(fp), { recursive: true });
     fs.writeFileSync(fp, "not json at all", "utf-8");
 
@@ -322,7 +322,7 @@ describe("describeRemainingWork", () => {
     s.step = "logged";
     s.backLinks = [
       { backend: "asana", target: "123", posted: false },
-      { backend: "jira", target: "WEB-50", posted: true },
+      { backend: "jira", target: "GEORGE-50", posted: true },
     ];
     const work = describeRemainingWork(s);
     expect(work).toHaveLength(1);

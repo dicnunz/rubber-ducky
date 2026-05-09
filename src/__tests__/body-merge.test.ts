@@ -103,7 +103,7 @@ describe("mergePageBodies", () => {
       "",
       "## Activity log",
       "",
-      "- 2026-01-01T10:00:00.000Z — Ingested from asana (ECOMM-123)",
+      "- 2026-01-01T10:00:00.000Z — Ingested from asana (RINGO-123)",
       "- 2026-01-03T10:00:00.000Z — Status changed to in-progress",
       "",
       "## See also",
@@ -117,7 +117,7 @@ describe("mergePageBodies", () => {
       "",
       "## Activity log",
       "",
-      "- 2026-01-02T10:00:00.000Z — Ingested from jira (WEB-297)",
+      "- 2026-01-02T10:00:00.000Z — Ingested from jira (GEORGE-297)",
       "",
       "## See also",
       "",
@@ -126,8 +126,8 @@ describe("mergePageBodies", () => {
     const result = mergePageBodies(asanaBody, jiraBody);
 
     // All three entries present
-    expect(result).toContain("Ingested from asana (ECOMM-123)");
-    expect(result).toContain("Ingested from jira (WEB-297)");
+    expect(result).toContain("Ingested from asana (RINGO-123)");
+    expect(result).toContain("Ingested from jira (GEORGE-297)");
     expect(result).toContain("Status changed to in-progress");
 
     // Chronological order

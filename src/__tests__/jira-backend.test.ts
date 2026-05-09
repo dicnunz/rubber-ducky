@@ -594,7 +594,7 @@ describe("Jira backend", () => {
         getComments: async () => [
           {
             id: "c1",
-            body: "Linked to ECOMM-100 in work log\n<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+            body: "Linked to RINGO-100 in work log\n<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
             author: { displayName: "Bot" },
             created: "2026-01-01T00:00:00Z",
           },
@@ -609,7 +609,7 @@ describe("Jira backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(true);
       expect(result.commentUrl).toContain("PROJ-123");
@@ -635,7 +635,7 @@ describe("Jira backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(false);
     });
@@ -649,7 +649,7 @@ describe("Jira backend", () => {
 
       const result = await backend.findCommentByMarker(
         taskPage,
-        "<!-- rubber-ducky:merge:ECOMM-100+WEB-50 -->",
+        "<!-- rubber-ducky:merge:RINGO-100+GEORGE-50 -->",
       );
       expect(result.found).toBe(false);
     });

@@ -40,7 +40,7 @@ Jira configuration lives in `workspace.md` frontmatter under `backends:`.
 backends:
   - type: jira
     server_url: https://myorg.atlassian.net
-    project_key: ECOMM
+    project_key: RINGO
 ```
 
 | Field | Required | What it does |
@@ -60,10 +60,10 @@ Ingest is **idempotent**: issues that already exist in your wiki are skipped by 
 
 ```bash
 # Single issue by key
-rubber-ducky ingest jira ECOMM-4643
+rubber-ducky ingest jira RINGO-4643
 
 # All issues from a project
-rubber-ducky ingest jira project:ECOMM
+rubber-ducky ingest jira project:RINGO
 
 # All issues from the default project (requires project_key)
 rubber-ducky ingest jira
@@ -81,17 +81,17 @@ Ingest defaults to your issues only (`--mine`). Pass `--all` for everything, or 
 
 You don't need to memorize the slash-commands — just tell Claude Code what you want in plain English:
 
-- *"Ingest ECOMM-4643 from Jira"*
-- *"Pull in Jira issue WEB-288"*
-- *"Ingest everything in the ECOMM project"*
+- *"Ingest RINGO-4643 from Jira"*
+- *"Pull in Jira issue GEORGE-288"*
+- *"Ingest everything in the RINGO project"*
 - *"Do a full Jira ingest"* (pulls the default project)
 - *"Pull in all my Jira issues"* (applies `--mine`)
 
 Claude Code maps these to the `/ingest-jira` skill, which invokes the CLI and layers vocabulary-aware tagging on top. You can invoke the skill directly as shorthand:
 
 ```
-/ingest-jira ECOMM-4643
-/ingest-jira project:ECOMM
+/ingest-jira RINGO-4643
+/ingest-jira project:RINGO
 ```
 
 ## Write-back

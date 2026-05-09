@@ -729,22 +729,22 @@ describe("createWorkspace + new config abstractions", () => {
       targetDir: target,
       intake: {
         primary_backend: "asana",
-        primary_project: "ECOMM",
+        primary_project: "RINGO",
         mirror_to: "jira",
-        mirror_project: "WEB",
+        mirror_project: "GEORGE",
       },
       repo_labels: [
-        { repo: "myorg/horizon-meyer", label: "repo:horizon-meyer" },
+        { repo: "myorg/storefront", label: "repo:storefront" },
       ],
     });
 
     const cfg = loadWorkspaceConfig(target);
     expect(cfg.intake?.primary_backend).toBe("asana");
-    expect(cfg.intake?.primary_project).toBe("ECOMM");
+    expect(cfg.intake?.primary_project).toBe("RINGO");
     expect(cfg.intake?.mirror_to).toBe("jira");
-    expect(cfg.intake?.mirror_project).toBe("WEB");
+    expect(cfg.intake?.mirror_project).toBe("GEORGE");
     expect(cfg.repo_labels).toEqual([
-      { repo: "myorg/horizon-meyer", label: "repo:horizon-meyer" },
+      { repo: "myorg/storefront", label: "repo:storefront" },
     ]);
   });
 
@@ -768,12 +768,12 @@ describe("createWorkspace + new config abstractions", () => {
       purpose: "Testing",
       targetDir: target,
       backends: [
-        { type: "jira", project_key: "WEB", ref_pattern: "WEB-\\d+" },
+        { type: "jira", project_key: "GEORGE", ref_pattern: "GEORGE-\\d+" },
       ],
     });
 
     const cfg = loadWorkspaceConfig(target);
-    expect(cfg.backends[0].ref_pattern).toBe("WEB-\\d+");
+    expect(cfg.backends[0].ref_pattern).toBe("GEORGE-\\d+");
   });
 });
 

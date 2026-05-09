@@ -96,13 +96,13 @@ describe("generateWorkspaceMd", () => {
 
   it("includes identifier_field for Asana backends when provided", () => {
     const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345", project_gid: "67890", identifier_field: "ECOMM" },
+      { type: "asana", workspace_id: "12345", project_gid: "67890", identifier_field: "RINGO" },
     ];
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
     const frontmatter = parseYaml(match![1]);
 
-    expect(frontmatter.backends[0].identifier_field).toBe("ECOMM");
+    expect(frontmatter.backends[0].identifier_field).toBe("RINGO");
     expect(frontmatter.backends[0].project_gid).toBe("67890");
   });
 
@@ -162,13 +162,13 @@ describe("generateWorkspaceMd", () => {
 
   it("includes identifier_field in asana backend config when provided", () => {
     const backends: BackendConfig[] = [
-      { type: "asana", mcp_server: "asana", workspace_id: "12345", project_gid: "67890", identifier_field: "ECOMM" },
+      { type: "asana", mcp_server: "asana", workspace_id: "12345", project_gid: "67890", identifier_field: "RINGO" },
     ];
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
     const frontmatter = parseYaml(match![1]);
 
-    expect(frontmatter.backends[0].identifier_field).toBe("ECOMM");
+    expect(frontmatter.backends[0].identifier_field).toBe("RINGO");
   });
 
   it("includes ingest_scope in frontmatter when provided", () => {
@@ -220,13 +220,13 @@ describe("generateWorkspaceMd", () => {
 
   it("emits ref_pattern on backends when provided", () => {
     const backends: BackendConfig[] = [
-      { type: "jira", project_key: "WEB", ref_pattern: "WEB-\\d+" },
+      { type: "jira", project_key: "GEORGE", ref_pattern: "GEORGE-\\d+" },
     ];
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing", backends });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
     const frontmatter = parseYaml(match![1]);
 
-    expect(frontmatter.backends[0].ref_pattern).toBe("WEB-\\d+");
+    expect(frontmatter.backends[0].ref_pattern).toBe("GEORGE-\\d+");
   });
 
   it("emits intake config when provided", () => {
@@ -235,18 +235,18 @@ describe("generateWorkspaceMd", () => {
       purpose: "Testing",
       intake: {
         primary_backend: "asana",
-        primary_project: "ECOMM",
+        primary_project: "RINGO",
         mirror_to: "jira",
-        mirror_project: "WEB",
+        mirror_project: "GEORGE",
       },
     });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
     const frontmatter = parseYaml(match![1]);
 
     expect(frontmatter.intake.primary_backend).toBe("asana");
-    expect(frontmatter.intake.primary_project).toBe("ECOMM");
+    expect(frontmatter.intake.primary_project).toBe("RINGO");
     expect(frontmatter.intake.mirror_to).toBe("jira");
-    expect(frontmatter.intake.mirror_project).toBe("WEB");
+    expect(frontmatter.intake.mirror_project).toBe("GEORGE");
   });
 
   it("omits intake when not provided", () => {
@@ -263,7 +263,7 @@ describe("generateWorkspaceMd", () => {
       purpose: "Testing",
       intake: {
         primary_backend: "asana",
-        primary_project: "ECOMM",
+        primary_project: "RINGO",
       },
     });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
@@ -279,16 +279,16 @@ describe("generateWorkspaceMd", () => {
       name: "Test",
       purpose: "Testing",
       repo_labels: [
-        { repo: "myorg/horizon-meyer", label: "repo:horizon-meyer" },
-        { repo: "myorg/meyer-rebuy", label: "repo:meyer-rebuy" },
+        { repo: "myorg/storefront", label: "repo:storefront" },
+        { repo: "myorg/inventory", label: "repo:inventory" },
       ],
     });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
     const frontmatter = parseYaml(match![1]);
 
     expect(frontmatter.repo_labels).toHaveLength(2);
-    expect(frontmatter.repo_labels[0].repo).toBe("myorg/horizon-meyer");
-    expect(frontmatter.repo_labels[0].label).toBe("repo:horizon-meyer");
+    expect(frontmatter.repo_labels[0].repo).toBe("myorg/storefront");
+    expect(frontmatter.repo_labels[0].label).toBe("repo:storefront");
   });
 
   it("omits repo_labels when not provided or empty", () => {
@@ -601,7 +601,7 @@ describe("generateBackendSkills", () => {
 
   it("generates ingest-jira and get-setup skills when jira backend is configured", () => {
     const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "WEB" },
+      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
     ];
     const skills = generateBackendSkills(backends);
     const paths = skills.map((s) => s.path);
@@ -620,7 +620,7 @@ describe("generateBackendSkills", () => {
 
   it("jira ingest skill includes vocabulary-aware tagging post-ingest", () => {
     const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "WEB" },
+      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
     ];
     const skills = generateBackendSkills(backends);
     const ingest = skills.find((s) => s.path === ".claude/commands/ingest-jira.md")!;
@@ -631,7 +631,7 @@ describe("generateBackendSkills", () => {
 
   it("jira ingest skill includes bulk and scope options", () => {
     const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "WEB" },
+      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
     ];
     const skills = generateBackendSkills(backends);
     const ingest = skills.find((s) => s.path === ".claude/commands/ingest-jira.md")!;
@@ -643,12 +643,12 @@ describe("generateBackendSkills", () => {
 
   it("includes server URL and project key in jira skill when configured", () => {
     const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "WEB" },
+      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
     ];
     const skills = generateBackendSkills(backends);
 
     expect(skills[0].content).toContain("https://myorg.atlassian.net");
-    expect(skills[0].content).toContain("WEB");
+    expect(skills[0].content).toContain("GEORGE");
   });
 
   it("generates ingest skills and get-setup for all three backends", () => {
@@ -888,14 +888,15 @@ describe("generateBackendSkills", () => {
     expect(setup.content).toContain("/ingest-github");
   });
 
-  it("get-setup skill omits Step 4 entirely when no backend needs a default project", () => {
-    // GitHub passes repos per-ingest — no default project to configure.
+  it("get-setup skill omits the Step 4 default-project flow for github-only setups but still surfaces the github repo configure command", () => {
+    // GitHub doesn't have a single "default project" — but it does have a
+    // tracked-repos list managed via `backend configure github --add-repo`.
     const backends: BackendConfig[] = [{ type: "github" }];
     const skills = generateBackendSkills(backends);
     const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
 
     expect(setup.content).not.toContain("Step 4 — Ensure each backend has a default project");
-    expect(setup.content).not.toContain("rubber-ducky backend configure");
+    expect(setup.content).toContain("rubber-ducky backend configure github --add-repo");
   });
 
   it("ingest-jira skill recovers inline via list+set on missing project_key", () => {

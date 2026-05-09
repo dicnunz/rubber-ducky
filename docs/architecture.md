@@ -162,9 +162,9 @@ generic skills and agents adapt to a specific instance without hardcoding:
   repo list.
 
 The boundary is clear: **framework code is generic; values live in the
-workspace's config files.** When an audit-driven feature feels Meyer-specific,
+workspace's config files.** When an audit-driven feature feels domain-specific,
 the right move is usually to introduce a config schema that makes it
-parametrizable, not to hardcode the Meyer values.
+parametrizable, not to hardcode the instance's values.
 
 ## How a contribution lands
 

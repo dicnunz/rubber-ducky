@@ -78,9 +78,9 @@ Create a daily, task, project, meeting, or spike page.
 ```bash
 rubber-ducky page create daily                     # today's daily page
 rubber-ducky page create task "Fix auth timeout"   # new task
-rubber-ducky page create task "Cart bug" --project horizon-meyer  # task scoped to a project
+rubber-ducky page create task "Cart bug" --project storefront  # task scoped to a project
 rubber-ducky page create project "API v2"          # new project (initiative)
-rubber-ducky page create meeting "Q2 kickoff" --date 2026-05-08 --start 09:00 --end 10:00 --attendees "Brandt, Kelly"
+rubber-ducky page create meeting "Q2 kickoff" --date 2026-05-08 --start 09:00 --end 10:00 --attendees "Ringo, George"
 rubber-ducky page create spike "Evaluate Klaviyo" --project app-audit --vendor Klaviyo
 ```
 
@@ -231,6 +231,64 @@ Verify connectivity for each configured backend — token, server URL, default p
 rubber-ducky backend check
 ```
 
+### `backend configure <type>`
+
+Configure a backend after `init`. Supports interactive discovery (Jira / Asana) and non-interactive flag-driven updates (all backends). Use this whenever you need to change a backend's project, naming, or — for GitHub — the list of tracked repos.
+
+```bash
+# Interactive (Jira / Asana only) — discovers projects via the API and prompts you to pick one
+rubber-ducky backend configure jira
+rubber-ducky backend configure asana
+
+# Non-interactive: list available projects (Jira / Asana)
+rubber-ducky backend configure jira  --list --json
+rubber-ducky backend configure asana --list --json
+
+# Non-interactive: set Jira default project
+rubber-ducky backend configure jira --project-key GEORGE
+
+# Non-interactive: set Asana workspace + project
+rubber-ducky backend configure asana --workspace-id 111 --project-gid 222
+
+# Non-interactive: set Asana naming
+rubber-ducky backend configure asana --naming-source title --naming-case lower
+rubber-ducky backend configure asana --naming-source identifier --identifier-field "Ticket ID"
+```
+
+**Flags by backend:**
+
+| Flag | Backend | Purpose |
+|---|---|---|
+| `--list` | jira, asana | Print available projects as JSON without changing config |
+| `--project-key <key>` | jira | Set the default project key in `workspace.md` |
+| `--project-gid <gid>` | asana | Set the default project GID |
+| `--workspace-id <gid>` | asana | Set the workspace GID |
+| `--naming-source <source>` | asana | `identifier`, `title`, or `gid` |
+| `--naming-case <case>` | asana | `preserve` or `lower` |
+| `--identifier-field <name>` | asana | Required when `--naming-source identifier` |
+| `--repos <list>` | github | Replace the tracked repo list (comma-separated `owner/repo`); empty value clears |
+| `--add-repo <list>` | github | Append one or more `owner/repo` (comma-separated); dedupes |
+| `--remove-repo <list>` | github | Remove one or more `owner/repo` from the list |
+
+**GitHub repo management** is intentionally not part of `init` — repos come and go over the life of a workspace, so they're managed by the same command at setup and forever after:
+
+```bash
+# At setup time — after `gh auth login`:
+rubber-ducky backend configure github --add-repo myorg/project-a
+rubber-ducky backend configure github --add-repo myorg/project-b,myorg/project-c
+
+# Later, when a project ends:
+rubber-ducky backend configure github --remove-repo myorg/project-a
+
+# Or replace the whole list at once:
+rubber-ducky backend configure github --repos myorg/x,myorg/y,myorg/z
+
+# Clear all tracked repos:
+rubber-ducky backend configure github --repos ""
+```
+
+Run `rubber-ducky backend list` to inspect the current set.
+
 ### `ingest asana [ref]`
 
 Ingest Asana tasks. See [Asana integration](./integrations/asana.md) for full detail.
@@ -251,8 +309,8 @@ Ingest Jira issues. See [Jira integration](./integrations/jira.md) for full deta
 
 ```bash
 rubber-ducky ingest jira                       # default project
-rubber-ducky ingest jira ECOMM-4643            # single issue
-rubber-ducky ingest jira project:ECOMM         # bulk from a project
+rubber-ducky ingest jira RINGO-4643            # single issue
+rubber-ducky ingest jira project:RINGO         # bulk from a project
 rubber-ducky ingest jira --mine                # only issues assigned to you
 rubber-ducky ingest jira --all                 # all issues
 ```

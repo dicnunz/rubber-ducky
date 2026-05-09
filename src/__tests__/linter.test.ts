@@ -564,7 +564,7 @@ version: "0.1.0"
 created: "2024-01-01"
 backends:
   - type: jira
-    project_key: WEB
+    project_key: GEORGE
 ---
 
 # Test
@@ -576,7 +576,7 @@ backends:
         title: "Task",
         type: "task",
         status: "in-progress",
-        jira_ref: "WEB-123",
+        jira_ref: "GEORGE-123",
         comment_count: 2,
         created: new Date().toISOString(),
         updated: new Date().toISOString(),
@@ -584,7 +584,7 @@ backends:
 
       const result = runLinter(tmpDir, {
         driftSnapshot: {
-          jira: { "WEB-123": { status: "done", commentCount: 2 } },
+          jira: { "GEORGE-123": { status: "done", commentCount: 2 } },
         },
       });
 
@@ -606,7 +606,7 @@ version: "0.1.0"
 created: "2024-01-01"
 backends:
   - type: jira
-    project_key: WEB
+    project_key: GEORGE
 ---
 
 # Test
@@ -618,7 +618,7 @@ backends:
         title: "Task",
         type: "task",
         status: "in-progress",
-        jira_ref: "WEB-456",
+        jira_ref: "GEORGE-456",
         comment_count: 3,
         created: new Date().toISOString(),
         updated: new Date().toISOString(),
@@ -626,7 +626,7 @@ backends:
 
       const result = runLinter(tmpDir, {
         driftSnapshot: {
-          jira: { "WEB-456": { status: "in-progress", commentCount: 7 } },
+          jira: { "GEORGE-456": { status: "in-progress", commentCount: 7 } },
         },
       });
 
@@ -647,7 +647,7 @@ version: "0.1.0"
 created: "2024-01-01"
 backends:
   - type: jira
-    project_key: WEB
+    project_key: GEORGE
 ---
 
 # Test
@@ -659,7 +659,7 @@ backends:
         title: "Task",
         type: "task",
         status: "in-progress",
-        jira_ref: "WEB-999",
+        jira_ref: "GEORGE-999",
         comment_count: 0,
         created: new Date().toISOString(),
         updated: new Date().toISOString(),
@@ -730,7 +730,7 @@ version: "0.1.0"
 created: "2024-01-01"
 backends:
   - type: jira
-    project_key: WEB
+    project_key: GEORGE
 ---
 
 # Test
@@ -742,7 +742,7 @@ backends:
         title: "Task",
         type: "task",
         status: "in-progress",
-        jira_ref: "WEB-123",
+        jira_ref: "GEORGE-123",
         due: null,
         comment_count: 0,
         created: new Date().toISOString(),
@@ -752,7 +752,7 @@ backends:
       const result = runLinter(tmpDir, {
         checkMissingDueDates: true,
         driftSnapshot: {
-          jira: { "WEB-123": { due: "2026-06-15" } },
+          jira: { "GEORGE-123": { due: "2026-06-15" } },
         },
       });
 
@@ -773,7 +773,7 @@ version: "0.1.0"
 created: "2024-01-01"
 backends:
   - type: jira
-    project_key: WEB
+    project_key: GEORGE
 ---
 
 # Test
@@ -785,7 +785,7 @@ backends:
         title: "Task",
         type: "task",
         status: "in-progress",
-        jira_ref: "WEB-123",
+        jira_ref: "GEORGE-123",
         due: "2026-06-10",
         comment_count: 0,
         created: new Date().toISOString(),
@@ -795,7 +795,7 @@ backends:
       const result = runLinter(tmpDir, {
         checkMissingDueDates: true,
         driftSnapshot: {
-          jira: { "WEB-123": { due: "2026-06-15" } },
+          jira: { "GEORGE-123": { due: "2026-06-15" } },
         },
       });
 
@@ -815,7 +815,7 @@ version: "0.1.0"
 created: "2024-01-01"
 backends:
   - type: jira
-    project_key: WEB
+    project_key: GEORGE
 ---
 
 # Test
@@ -827,7 +827,7 @@ backends:
         title: "Task",
         type: "task",
         status: "in-progress",
-        jira_ref: "WEB-123",
+        jira_ref: "GEORGE-123",
         due: null,
         comment_count: 0,
         created: new Date().toISOString(),
@@ -836,7 +836,7 @@ backends:
 
       const result = runLinter(tmpDir, {
         driftSnapshot: {
-          jira: { "WEB-123": { due: "2026-06-15" } },
+          jira: { "GEORGE-123": { due: "2026-06-15" } },
         },
       });
 

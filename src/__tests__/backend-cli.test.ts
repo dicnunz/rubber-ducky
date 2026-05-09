@@ -217,8 +217,8 @@ describe("backend CLI", () => {
   });
 
   describe("backend configure", () => {
-    it("refuses unsupported backend types", () => {
-      const target = path.join(tmpDir, "ws-github");
+    it("github configure without repo flags reports a usage error", () => {
+      const target = path.join(tmpDir, "ws-github-no-flags");
       const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
       runCli(["--json", "init", target, "--backends-json", backends]);
 
@@ -229,7 +229,156 @@ describe("backend CLI", () => {
         const stdout = (err as { stdout?: string | Buffer }).stdout?.toString() ?? "";
         const output = JSON.parse(stdout);
         expect(output.success).toBe(false);
-        expect(output.error).toMatch(/only 'jira' and 'asana'/i);
+        expect(output.error).toMatch(/--repos.*--add-repo.*--remove-repo/);
+      }
+    });
+
+    it("--add-repo appends to an empty repos list", () => {
+      const target = path.join(tmpDir, "ws-github-add-empty");
+      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      const output = runCli(
+        ["--json", "backend", "configure", "github", "--add-repo", "myorg/project-a"],
+        target
+      );
+      const result = JSON.parse(output);
+      expect(result.success).toBe(true);
+      expect(result.repos).toEqual(["myorg/project-a"]);
+
+      const workspaceMd = fs.readFileSync(path.join(target, "workspace.md"), "utf-8");
+      expect(workspaceMd).toMatch(/repos:[\s\S]*myorg\/project-a/);
+    });
+
+    it("--add-repo accepts comma-separated values and dedupes against existing", () => {
+      const target = path.join(tmpDir, "ws-github-add-many");
+      const backends = JSON.stringify([
+        { type: "github", mcp_server: "github", repos: ["myorg/project-a"] },
+      ]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      const output = runCli(
+        [
+          "--json",
+          "backend",
+          "configure",
+          "github",
+          "--add-repo",
+          "myorg/project-a, myorg/project-b, myorg/project-c",
+        ],
+        target
+      );
+      const result = JSON.parse(output);
+      expect(result.success).toBe(true);
+      expect(result.repos).toEqual([
+        "myorg/project-a",
+        "myorg/project-b",
+        "myorg/project-c",
+      ]);
+    });
+
+    it("--remove-repo drops repos from the tracked list", () => {
+      const target = path.join(tmpDir, "ws-github-remove");
+      const backends = JSON.stringify([
+        {
+          type: "github",
+          mcp_server: "github",
+          repos: ["myorg/a", "myorg/b", "myorg/c"],
+        },
+      ]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      const output = runCli(
+        [
+          "--json",
+          "backend",
+          "configure",
+          "github",
+          "--remove-repo",
+          "myorg/b",
+        ],
+        target
+      );
+      const result = JSON.parse(output);
+      expect(result.success).toBe(true);
+      expect(result.repos).toEqual(["myorg/a", "myorg/c"]);
+    });
+
+    it("--repos replaces the entire list", () => {
+      const target = path.join(tmpDir, "ws-github-replace");
+      const backends = JSON.stringify([
+        {
+          type: "github",
+          mcp_server: "github",
+          repos: ["myorg/old-a", "myorg/old-b"],
+        },
+      ]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      const output = runCli(
+        [
+          "--json",
+          "backend",
+          "configure",
+          "github",
+          "--repos",
+          "myorg/new-a,myorg/new-b",
+        ],
+        target
+      );
+      const result = JSON.parse(output);
+      expect(result.success).toBe(true);
+      expect(result.repos).toEqual(["myorg/new-a", "myorg/new-b"]);
+    });
+
+    it("--repos with empty value clears the list", () => {
+      const target = path.join(tmpDir, "ws-github-clear");
+      const backends = JSON.stringify([
+        { type: "github", mcp_server: "github", repos: ["myorg/a"] },
+      ]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      const output = runCli(
+        ["--json", "backend", "configure", "github", "--repos", ""],
+        target
+      );
+      const result = JSON.parse(output);
+      expect(result.success).toBe(true);
+      expect(result.repos).toEqual([]);
+    });
+
+    it("rejects repo values that aren't in owner/repo format", () => {
+      const target = path.join(tmpDir, "ws-github-bad-format");
+      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      try {
+        runCli(
+          ["--json", "backend", "configure", "github", "--add-repo", "not-a-valid-repo"],
+          target
+        );
+        throw new Error("expected failure");
+      } catch (err) {
+        const stdout = (err as { stdout?: string | Buffer }).stdout?.toString() ?? "";
+        const output = JSON.parse(stdout);
+        expect(output.success).toBe(false);
+        expect(output.error).toMatch(/owner\/repo format/);
+      }
+    });
+
+    it("rejects truly unsupported backend types", () => {
+      const target = path.join(tmpDir, "ws-unsupported");
+      const backends = JSON.stringify([{ type: "github", mcp_server: "github" }]);
+      runCli(["--json", "init", target, "--backends-json", backends]);
+
+      try {
+        runCli(["--json", "backend", "configure", "gitlab"], target);
+        throw new Error("expected failure");
+      } catch (err) {
+        const stdout = (err as { stdout?: string | Buffer }).stdout?.toString() ?? "";
+        const output = JSON.parse(stdout);
+        expect(output.success).toBe(false);
+        expect(output.error).toMatch(/jira, asana, github/i);
       }
     });
 
@@ -278,15 +427,15 @@ describe("backend CLI", () => {
       runCli(["--json", "init", target, "--backends-json", backends]);
 
       const output = runCli(
-        ["--json", "backend", "configure", "jira", "--project-key", "WEB"],
+        ["--json", "backend", "configure", "jira", "--project-key", "GEORGE"],
         target
       );
       const result = JSON.parse(output);
       expect(result.success).toBe(true);
-      expect(result.project_key).toBe("WEB");
+      expect(result.project_key).toBe("GEORGE");
 
       const workspaceMd = fs.readFileSync(path.join(target, "workspace.md"), "utf-8");
-      expect(workspaceMd).toContain("project_key: WEB");
+      expect(workspaceMd).toContain("project_key: GEORGE");
     });
 
     it("persists naming config non-interactively for asana", () => {

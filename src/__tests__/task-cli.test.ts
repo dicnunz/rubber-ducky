@@ -88,7 +88,7 @@ describe("task start CLI", () => {
 
   it("adds project to projects_touched on daily page when task has a project", () => {
     runCli(
-      ["--json", "page", "create", "task", "Project task", "--project", "horizon-meyer"],
+      ["--json", "page", "create", "task", "Project task", "--project", "storefront"],
       tmpDir
     );
     runCli(
@@ -98,7 +98,7 @@ describe("task start CLI", () => {
 
     const content = fs.readFileSync(path.join(tmpDir, "wiki", "daily", "2024-03-15.md"), "utf-8");
     const parsed = parseFrontmatter(content);
-    expect(parsed!.data.projects_touched).toContain("horizon-meyer");
+    expect(parsed!.data.projects_touched).toContain("storefront");
   });
 
   it("does not modify projects_touched when task has no project", () => {

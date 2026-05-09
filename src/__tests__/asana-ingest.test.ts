@@ -543,7 +543,7 @@ describe("ingestAsanaTask", () => {
       const client = makeMockClient({
         task: {
           custom_fields: [
-            { gid: "cf1", name: "ECOMM", display_value: "ECOMM-4643" },
+            { gid: "cf1", name: "RINGO", display_value: "RINGO-4643" },
           ],
         },
       });
@@ -552,19 +552,19 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ECOMM",
+        identifierField: "RINGO",
       });
 
       expect(result.success).toBe(true);
-      expect(result.taskPage!.ref).toBe("ECOMM-4643");
-      expect(result.filePath).toContain("ECOMM-4643.md");
+      expect(result.taskPage!.ref).toBe("RINGO-4643");
+      expect(result.filePath).toContain("RINGO-4643.md");
     });
 
     it("matches identifier_field case-insensitively", async () => {
       const client = makeMockClient({
         task: {
           custom_fields: [
-            { gid: "cf1", name: "Ecomm Number", display_value: "ECOMM-100" },
+            { gid: "cf1", name: "Ringo Number", display_value: "RINGO-100" },
           ],
         },
       });
@@ -573,11 +573,11 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ecomm number",
+        identifierField: "ringo number",
       });
 
-      expect(result.taskPage!.ref).toBe("ECOMM-100");
-      expect(result.filePath).toContain("ECOMM-100.md");
+      expect(result.taskPage!.ref).toBe("RINGO-100");
+      expect(result.filePath).toContain("RINGO-100.md");
     });
 
     it("falls back to GID when custom field is not present", async () => {
@@ -593,7 +593,7 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ECOMM",
+        identifierField: "RINGO",
       });
 
       expect(result.taskPage!.ref).toBe("1234567890");
@@ -605,7 +605,7 @@ describe("ingestAsanaTask", () => {
       const client = makeMockClient({
         task: {
           custom_fields: [
-            { gid: "cf1", name: "ECOMM", display_value: null },
+            { gid: "cf1", name: "RINGO", display_value: null },
           ],
         },
       });
@@ -614,7 +614,7 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ECOMM",
+        identifierField: "RINGO",
       });
 
       expect(result.taskPage!.ref).toBe("1234567890");
@@ -626,7 +626,7 @@ describe("ingestAsanaTask", () => {
       const client = makeMockClient({
         task: {
           custom_fields: [
-            { gid: "cf1", name: "ECOMM", display_value: "" },
+            { gid: "cf1", name: "RINGO", display_value: "" },
           ],
         },
       });
@@ -635,7 +635,7 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ECOMM",
+        identifierField: "RINGO",
       });
 
       expect(result.taskPage!.ref).toBe("1234567890");
@@ -645,7 +645,7 @@ describe("ingestAsanaTask", () => {
       const client = makeMockClient({
         task: {
           custom_fields: [
-            { gid: "cf1", name: "ECOMM", display_value: "ECOMM-4643" },
+            { gid: "cf1", name: "RINGO", display_value: "RINGO-4643" },
           ],
         },
       });
@@ -654,7 +654,7 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ECOMM",
+        identifierField: "RINGO",
       });
 
       expect(result.taskPage!.asana_ref).toBe(
@@ -757,7 +757,7 @@ describe("ingestAsanaTask", () => {
       const client = makeMockClient({
         task: {
           custom_fields: [
-            { gid: "cf1", name: "ECOMM", display_value: "ECOMM-4643" },
+            { gid: "cf1", name: "RINGO", display_value: "RINGO-4643" },
           ],
         },
         attachments: [
@@ -775,14 +775,14 @@ describe("ingestAsanaTask", () => {
         client,
         ref: "1234567890",
         workspaceRoot: tmpDir,
-        identifierField: "ECOMM",
+        identifierField: "RINGO",
       });
 
       const assetPath = path.join(
         tmpDir,
         "raw",
         "assets",
-        "ECOMM-4643",
+        "RINGO-4643",
         "mockup.jpg"
       );
       expect(fs.existsSync(assetPath)).toBe(true);
@@ -791,7 +791,7 @@ describe("ingestAsanaTask", () => {
         path.join(tmpDir, result.filePath!),
         "utf-8"
       );
-      expect(content).toContain("raw/assets/ECOMM-4643/mockup.jpg");
+      expect(content).toContain("raw/assets/RINGO-4643/mockup.jpg");
     });
 
     it("includes attachment count in result", async () => {
@@ -1219,13 +1219,13 @@ describe("Asana ingest on merged pages", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  /** Seed a merged page at wiki/tasks/ECOMM-4643 (WEB-297).md */
+  /** Seed a merged page at wiki/tasks/RINGO-4643 (GEORGE-297).md */
   function seedMergedPage(): string {
     const content = [
       "---",
       "title: Fix checkout flow",
       "type: task",
-      "ref: ECOMM-4643",
+      "ref: RINGO-4643",
       "source: asana",
       "status: in-progress",
       "priority: High",
@@ -1237,7 +1237,7 @@ describe("Asana ingest on merged pages", () => {
       "closed: null",
       "pushed: null",
       "due: null",
-      "jira_ref: https://myorg.atlassian.net/browse/WEB-297",
+      "jira_ref: https://myorg.atlassian.net/browse/GEORGE-297",
       "asana_ref: https://app.asana.com/0/project/1234567890",
       "gh_ref: null",
       "jira_needed: yes",
@@ -1267,14 +1267,14 @@ describe("Asana ingest on merged pages", () => {
       "",
       "## Activity log",
       "",
-      "- 2024-01-15T10:00:00.000Z — Ingested from Asana (ECOMM-4643)",
-      "- 2024-01-16T10:00:00.000Z — Merged ECOMM-4643 + WEB-297",
+      "- 2024-01-15T10:00:00.000Z — Ingested from Asana (RINGO-4643)",
+      "- 2024-01-16T10:00:00.000Z — Merged RINGO-4643 + GEORGE-297",
       "",
       "## See also",
       "",
     ].join("\n");
 
-    const filename = "ECOMM-4643 (WEB-297).md";
+    const filename = "RINGO-4643 (GEORGE-297).md";
     fs.writeFileSync(
       path.join(tmpDir, "wiki", "tasks", filename),
       content
@@ -1290,7 +1290,7 @@ describe("Asana ingest on merged pages", () => {
       memberships: [{ section: { name: "Done", gid: "s1" } }],
       permalink_url: "https://app.asana.com/0/project/1234567890",
       custom_fields: [
-        { name: "Ticket ID", display_value: "ECOMM-4643" },
+        { name: "Ticket ID", display_value: "RINGO-4643" },
       ],
     });
 
@@ -1329,7 +1329,7 @@ describe("Asana ingest on merged pages", () => {
 
     expect(result.success).toBe(true);
     expect(result.skipped).toBe(false);
-    expect(result.filePath).toContain("ECOMM-4643 (WEB-297).md");
+    expect(result.filePath).toContain("RINGO-4643 (GEORGE-297).md");
 
     const content = fs.readFileSync(
       path.join(tmpDir, result.filePath!),
@@ -1414,14 +1414,14 @@ describe("Asana ingest on merged pages", () => {
     const fm = parsed!.data;
 
     // Jira-side frontmatter preserved
-    expect(fm.jira_ref).toBe("https://myorg.atlassian.net/browse/WEB-297");
+    expect(fm.jira_ref).toBe("https://myorg.atlassian.net/browse/GEORGE-297");
     expect(fm.jira_status_raw).toBe("To Do");
     expect(fm.jira_needed).toBe("yes");
     expect(fm.source).toBe("asana");
-    expect(fm.ref).toBe("ECOMM-4643");
+    expect(fm.ref).toBe("RINGO-4643");
   });
 
-  it("never creates a standalone ECOMM-4643.md file", async () => {
+  it("never creates a standalone RINGO-4643.md file", async () => {
     seedMergedPage();
 
     const client = makeMergedAsanaClient();
@@ -1433,7 +1433,7 @@ describe("Asana ingest on merged pages", () => {
     });
 
     const standaloneExists = fs.existsSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-4643.md")
+      path.join(tmpDir, "wiki", "tasks", "RINGO-4643.md")
     );
     expect(standaloneExists).toBe(false);
   });
@@ -1455,10 +1455,10 @@ describe("Asana ingest on merged pages", () => {
     );
 
     // Original activity log preserved
-    expect(content).toContain("Ingested from Asana (ECOMM-4643)");
-    expect(content).toContain("Merged ECOMM-4643 + WEB-297");
+    expect(content).toContain("Ingested from Asana (RINGO-4643)");
+    expect(content).toContain("Merged RINGO-4643 + GEORGE-297");
     // New re-ingest entry appended
-    expect(content).toContain("Re-ingested Asana side (ECOMM-4643)");
+    expect(content).toContain("Re-ingested Asana side (RINGO-4643)");
   });
 
   it("bulk ingest updates merged pages in place", async () => {
@@ -1471,7 +1471,7 @@ describe("Asana ingest on merged pages", () => {
       memberships: [{ section: { name: "Done", gid: "s1" } }],
       permalink_url: "https://app.asana.com/0/project/1234567890",
       custom_fields: [
-        { name: "Ticket ID", display_value: "ECOMM-4643" },
+        { name: "Ticket ID", display_value: "RINGO-4643" },
       ],
     });
 
@@ -1497,17 +1497,17 @@ describe("Asana ingest on merged pages", () => {
     expect(results.skipped).toBe(0);
     expect(results.results[0].success).toBe(true);
     expect(results.results[0].skipped).toBe(false);
-    expect(results.results[0].filePath).toContain("ECOMM-4643 (WEB-297).md");
+    expect(results.results[0].filePath).toContain("RINGO-4643 (GEORGE-297).md");
 
     // Verify the merged page was updated
     const content = fs.readFileSync(
-      path.join(tmpDir, "wiki", "tasks", "ECOMM-4643 (WEB-297).md"),
+      path.join(tmpDir, "wiki", "tasks", "RINGO-4643 (GEORGE-297).md"),
       "utf-8"
     );
     expect(content).toContain("Bulk-updated Asana description");
     // No orphan
     expect(
-      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "ECOMM-4643.md"))
+      fs.existsSync(path.join(tmpDir, "wiki", "tasks", "RINGO-4643.md"))
     ).toBe(false);
   });
 });

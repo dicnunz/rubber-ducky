@@ -280,7 +280,7 @@ export function registerBackendCommand(program: Command): void {
 
   backend
     .command("configure")
-    .argument("<type>", "Backend type to configure (jira or asana)")
+    .argument("<type>", "Backend type to configure (jira, asana, or github)")
     .option("--list", "List available projects as JSON without changing config")
     .option("--project-key <key>", "Jira: set the default project_key in workspace.md")
     .option("--project-gid <gid>", "Asana: set the default project_gid in workspace.md")
@@ -288,6 +288,9 @@ export function registerBackendCommand(program: Command): void {
     .option("--naming-source <source>", "Asana: set naming_source (identifier|title|gid)")
     .option("--naming-case <case>", "Asana: set naming_case (preserve|lower)")
     .option("--identifier-field <name>", "Asana: set identifier_field name (used when naming-source=identifier)")
+    .option("--repos <list>", "GitHub: replace tracked repos (comma-separated owner/repo)")
+    .option("--add-repo <list>", "GitHub: add one or more repos to the tracked list (comma-separated owner/repo)")
+    .option("--remove-repo <list>", "GitHub: remove one or more repos from the tracked list (comma-separated owner/repo)")
     .description(
       "Configure a backend's default project (interactive), or use --list / flags for non-interactive flows"
     )
@@ -301,6 +304,9 @@ export function registerBackendCommand(program: Command): void {
         namingSource?: string;
         namingCase?: string;
         identifierField?: string;
+        repos?: string;
+        addRepo?: string;
+        removeRepo?: string;
       },
       cmd: Command
     ) => {
@@ -313,7 +319,10 @@ export function registerBackendCommand(program: Command): void {
         opts.workspaceId !== undefined ||
         opts.namingSource !== undefined ||
         opts.namingCase !== undefined ||
-        opts.identifierField !== undefined;
+        opts.identifierField !== undefined ||
+        opts.repos !== undefined ||
+        opts.addRepo !== undefined ||
+        opts.removeRepo !== undefined;
       // Only fall back to TTY detection when no non-interactive flags are present —
       // otherwise the caller has explicitly chosen a non-interactive mode.
       const jsonMode =
@@ -339,9 +348,9 @@ export function registerBackendCommand(program: Command): void {
         fail("Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.");
       }
 
-      if (type !== "jira" && type !== "asana") {
+      if (type !== "jira" && type !== "asana" && type !== "github") {
         fail(
-          `Backend "${type}" cannot be configured here. Only 'jira' and 'asana' support discovery.`
+          `Backend "${type}" cannot be configured. Supported: jira, asana, github.`
         );
       }
 
@@ -503,6 +512,72 @@ export function registerBackendCommand(program: Command): void {
             clack.log.info(
               `This project has custom ID fields: ${chalk.cyan(names)}. Run ${chalk.bold("rubber-ducky asana configure-naming")} to use one as the filename.`
             );
+          }
+        }
+        return;
+      }
+
+      // === GitHub: repo list management (no discovery, no interactive flow) ===
+      if (type === "github") {
+        if (
+          opts.repos === undefined &&
+          opts.addRepo === undefined &&
+          opts.removeRepo === undefined
+        ) {
+          fail(
+            "GitHub configure needs one of --repos, --add-repo, or --remove-repo. Run `rubber-ducky backend list` to see current repos."
+          );
+        }
+
+        const parseRepoList = (raw: string, flag: string): string[] => {
+          const items = raw.split(",").map((s) => s.trim()).filter(Boolean);
+          for (const r of items) {
+            if (!/^[a-zA-Z0-9._-]+\/[a-zA-Z0-9._-]+$/.test(r)) {
+              fail(`${flag}: "${r}" is not in owner/repo format`);
+            }
+          }
+          return items;
+        };
+
+        const existing = (backendConfig!.repos ?? []) as string[];
+        let next: string[];
+
+        if (opts.repos !== undefined) {
+          next = parseRepoList(opts.repos, "--repos");
+        } else {
+          next = [...existing];
+        }
+
+        if (opts.addRepo !== undefined) {
+          const toAdd = parseRepoList(opts.addRepo, "--add-repo");
+          for (const r of toAdd) {
+            if (!next.includes(r)) next.push(r);
+          }
+        }
+
+        if (opts.removeRepo !== undefined) {
+          const toRemove = parseRepoList(opts.removeRepo, "--remove-repo");
+          next = next.filter((r) => !toRemove.includes(r));
+        }
+
+        // Dedupe while preserving order, in case --repos contained duplicates.
+        next = next.filter((r, i) => next.indexOf(r) === i);
+
+        updateWorkspaceBackend(workspaceRoot!, "github", { repos: next });
+
+        const payload = { success: true, backend: "github", repos: next };
+        if (machineOutput) {
+          console.log(
+            formatOutput(payload, {
+              json: true,
+              humanReadable: `Saved repos=[${next.join(", ")}] to workspace.md.`,
+            })
+          );
+        } else {
+          if (next.length === 0) {
+            clack.log.success("Cleared GitHub repos in workspace.md.");
+          } else {
+            clack.log.success(`Saved ${next.length} repo(s) to workspace.md: ${next.join(", ")}`);
           }
         }
         return;

@@ -36,8 +36,8 @@ export function registerMergeCommand(program: Command): void {
     .description(
       "Merge an Asana page and a Jira page into one canonical task page"
     )
-    .argument("<asana-ref>", "Asana page filename stem (e.g. ECOMM-3585)")
-    .argument("<jira-ref>", "Jira page filename stem (e.g. WEB-297)")
+    .argument("<asana-ref>", "Asana page filename stem (e.g. RINGO-3585)")
+    .argument("<jira-ref>", "Jira page filename stem (e.g. GEORGE-297)")
     .option("--resolve-status <status>", "Resolve status conflict with this value")
     .option("--resolve-priority <priority>", "Resolve priority conflict with this value")
     .option("--resolve-assignee <assignee>", "Resolve assignee conflict with this value")

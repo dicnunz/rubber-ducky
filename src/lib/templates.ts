@@ -15,7 +15,7 @@ export interface BackendConfig {
    * Regex (as string) matching this backend's ticket reference format.
    * Used by linter to validate task `ref` values and by ingest commands to
    * detect refs in source content.
-   * Examples: "WEB-\\d+" (Jira), "ECOMM-\\d+" (Asana with identifier field),
+   * Examples: "GEORGE-\\d+" (Jira), "RINGO-\\d+" (Asana with identifier field),
    *           "[a-z0-9-]+/[a-z0-9-]+#\\d+" (GitHub).
    * If absent, a sensible default per backend type is used.
    */
@@ -31,23 +31,24 @@ export interface VocabularyOptions {
 export type IngestScope = "mine" | "all" | "ask";
 
 /**
- * Defines an intake-then-mirror workflow (e.g., Meyer's Asana → Jira pattern).
+ * Defines an intake-then-mirror workflow (e.g., an Asana → Jira pattern where
+ * tickets originate in one system and get mirrored into another for tracking).
  * Optional. Workspaces without a two-tier intake leave this unset.
  */
 export interface IntakeConfig {
   /** Backend where new tickets originate (e.g. "asana"). */
   primary_backend: "github" | "jira" | "asana";
-  /** Project / board / repo identifier in the primary backend (e.g. "ECOMM"). */
+  /** Project / board / repo identifier in the primary backend (e.g. "RINGO"). */
   primary_project: string;
   /** Optional: backend tickets get mirrored to (e.g. "jira"). */
   mirror_to?: "github" | "jira" | "asana";
-  /** Project identifier in the mirror backend (e.g. "WEB"). Required when mirror_to is set. */
+  /** Project identifier in the mirror backend (e.g. "GEORGE"). Required when mirror_to is set. */
   mirror_project?: string;
 }
 
 /**
  * Maps a repo to a label that should be applied to tracking tickets.
- * E.g. { repo: "MeyerCorporation/horizon-meyer", label: "repo:horizon-meyer" }.
+ * E.g. { repo: "myorg/storefront", label: "repo:storefront" }.
  */
 export interface RepoLabel {
   repo: string;
@@ -528,7 +529,7 @@ ${configNotes}## Usage
 /ingest-jira [issue-key]
 \`\`\`
 
-Example: \`/ingest-jira WEB-288\`
+Example: \`/ingest-jira GEORGE-288\`
 
 ## Prerequisites
 
@@ -564,7 +565,7 @@ Example: \`/ingest-jira WEB-288\`
 
 ## Ref formats
 
-- Single issue: \`/ingest-jira <issue-key>\` (e.g., \`/ingest-jira WEB-288\`)
+- Single issue: \`/ingest-jira <issue-key>\` (e.g., \`/ingest-jira GEORGE-288\`)
 - Project bulk: \`/ingest-jira project:<project-key>\`
 - Default project: \`/ingest-jira\` (uses configured project_key)
 
@@ -615,7 +616,7 @@ function generateGetSetupSkill(backends: BackendConfig[]): string {
         "- **Asana**: the project GID is the long number in a project URL — `https://app.asana.com/0/`**`1234567890`**`/list`. Again, you don't need to copy it — the configure command lists your projects."
       );
       writeChoiceLines.push(
-        "   - Asana: `rubber-ducky backend configure asana --workspace-id <GID> --project-gid <GID> --json` (if Asana's `workspaces` list has more than one entry, ask which workspace first as its own question; then re-run `--list` with `--workspace-id <chosen>` to get that workspace's projects). **Check the JSON response for an `id_fields` array.** If `id_fields` is non-empty, the project has custom ID fields (e.g. `ECOMM-123`) that can be used as filenames. Present the options to the user: each custom ID field name from `id_fields`, plus \"Task title\" as the default. If the user picks a custom ID field, run: `rubber-ducky backend configure asana --naming-source identifier --naming-case lower --identifier-field \"<field name>\" --json`. If the user picks \"Task title\" or `id_fields` is empty, run: `rubber-ducky backend configure asana --naming-source title --naming-case lower --json`. **Always set `--naming-source` and `--naming-case`** — without them, the next ingest will crash trying to open an interactive naming prompt."
+        "   - Asana: `rubber-ducky backend configure asana --workspace-id <GID> --project-gid <GID> --json` (if Asana's `workspaces` list has more than one entry, ask which workspace first as its own question; then re-run `--list` with `--workspace-id <chosen>` to get that workspace's projects). **Check the JSON response for an `id_fields` array.** If `id_fields` is non-empty, the project has custom ID fields (e.g. `RINGO-123`) that can be used as filenames. Present the options to the user: each custom ID field name from `id_fields`, plus \"Task title\" as the default. If the user picks a custom ID field, run: `rubber-ducky backend configure asana --naming-source identifier --naming-case lower --identifier-field \"<field name>\" --json`. If the user picks \"Task title\" or `id_fields` is empty, run: `rubber-ducky backend configure asana --naming-source title --naming-case lower --json`. **Always set `--naming-source` and `--naming-case`** — without them, the next ingest will crash trying to open an interactive naming prompt."
       );
     }
   }
@@ -668,7 +669,16 @@ GitHub uses the \`gh\` CLI. Tell the user to run this in their terminal:
 gh auth login
 \`\`\`
 
-Then verify: \`rubber-ducky backend check github\``);
+Then verify connectivity: \`rubber-ducky backend check github\`
+
+**Add the repos you want to track.** Repos are managed independently of the backend connection — the same command adds them at setup time and any time later when a new project starts:
+
+\`\`\`bash
+rubber-ducky backend configure github --add-repo owner/project-a
+rubber-ducky backend configure github --add-repo owner/project-b,owner/project-c
+\`\`\`
+
+Run \`rubber-ducky backend list\` to see the current set. Use \`--remove-repo owner/repo\` to drop one, or \`--repos owner/a,owner/b\` to replace the whole list. Repos can be added or removed at any time without re-running \`init\`.`);
     }
     if (backend.type === "asana") {
       setupSteps.push(`#### Asana
