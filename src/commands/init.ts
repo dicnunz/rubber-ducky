@@ -2,13 +2,8 @@ import { Command } from "commander";
 import * as path from "node:path";
 import * as fs from "node:fs";
 import chalk from "chalk";
-import { createWorkspace } from "../lib/workspace.js";
-import {
-  ExitCode,
-  formatOutput,
-  resolveOutputOptions,
-  summarizeArray,
-} from "../lib/output.js";
+import { createWorkspace, workspaceResultToJson } from "../lib/workspace.js";
+import { ExitCode, formatOutput, resolveOutputOptions } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerInitCommand(program: Command): void {
@@ -56,15 +51,7 @@ export function registerInitCommand(program: Command): void {
         });
 
         if (out.json) {
-          console.log(formatOutput(
-            {
-              success: true,
-              workspacePath: result.workspacePath,
-              filesCreated: summarizeArray(result.filesCreated, { verbose: out.verbose === true }),
-              dirsCreated: summarizeArray(result.dirsCreated, { verbose: out.verbose === true }),
-            },
-            out
-          ));
+          console.log(formatOutput(workspaceResultToJson(result, out), out));
           return;
         }
 

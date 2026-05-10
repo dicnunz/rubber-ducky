@@ -5,6 +5,7 @@ import * as os from "node:os";
 import {
   getBundledTemplates,
   getBundledReferenceFiles,
+  getBundledObsidianConfig,
   scanWorkspace,
   generateDiff,
   applyFileUpdate,
@@ -119,6 +120,38 @@ describe("getBundledTemplates", () => {
 
     expect(skill).toBeDefined();
     expect(skill!.content).toContain("work-historian");
+  });
+});
+
+describe("getBundledObsidianConfig", () => {
+  it("ships community-plugins.json listing dataview", () => {
+    const cfg = getBundledObsidianConfig();
+    const cp = cfg.find((c) => c.relativePath === ".obsidian/community-plugins.json");
+
+    expect(cp).toBeDefined();
+    const enabled = JSON.parse(cp!.content);
+    expect(enabled).toContain("dataview");
+  });
+
+  it("ships dataview settings with conservative defaults", () => {
+    const cfg = getBundledObsidianConfig();
+    const dv = cfg.find((c) => c.relativePath === ".obsidian/plugins/dataview/data.json");
+
+    expect(dv).toBeDefined();
+    const settings = JSON.parse(dv!.content);
+    expect(settings.enableInlineDataview).toBe(true);
+    // JS execution must default off — security boundary.
+    expect(settings.enableInlineDataviewJs).toBe(false);
+    expect(settings.enableDataviewJs).toBe(false);
+  });
+
+  it("only emits files under .obsidian/", () => {
+    // Path-category invariant — `.obsidian/` config is its own producer,
+    // separate from `.claude/...` skills served by getBundledTemplates.
+    const cfg = getBundledObsidianConfig();
+    for (const c of cfg) {
+      expect(c.relativePath.startsWith(".obsidian/"), `unexpected path: ${c.relativePath}`).toBe(true);
+    }
   });
 });
 
@@ -247,6 +280,7 @@ describe("scanWorkspace", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     for (const t of allTemplates) {
       writeBundledFile(t.relativePath, t.content);
@@ -263,6 +297,7 @@ describe("scanWorkspace", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     // Write all files but modify the first one
     for (const t of allTemplates) {
@@ -283,6 +318,7 @@ describe("scanWorkspace", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     const result = scanWorkspace(workspacePath);
 

@@ -68,8 +68,10 @@ export const DEFAULT_SAMPLE_SIZE = 5;
  */
 export function summarizeArray<T>(
   items: T[],
-  options: { verbose: boolean; sampleSize?: number },
+  options: { verbose?: boolean; sampleSize?: number },
 ): T[] | ArrayEnvelope<T> {
+  // `verbose` is optional so callers can pass an `OutputOptions` directly.
+  // Undefined is treated as false — the agent-native default.
   if (options.verbose) return items;
   return {
     count: items.length,

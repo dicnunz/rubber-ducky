@@ -13,7 +13,8 @@ import {
   type IntakeConfig,
   type RepoLabel,
 } from "./templates.js";
-import { getBundledTemplates } from "./update.js";
+import { getBundledTemplates, getBundledObsidianConfig } from "./update.js";
+import { summarizeArray, type ArrayEnvelope } from "./output.js";
 
 // User-facing content dirs that start empty. Git doesn't track empty folders,
 // so scaffolded workspaces drop a `.gitkeep` in each to keep them in the repo.
@@ -37,6 +38,35 @@ export interface WorkspaceResult {
   dirsCreated: string[];
 }
 
+/**
+ * Public JSON contract for `rubber-ducky init`. The two array fields default
+ * to a `{count, sample}` envelope and become full arrays under `--verbose`.
+ * Mode is the discriminator — within either mode the field shape is stable.
+ */
+export interface WorkspaceJson {
+  success: true;
+  workspacePath: string;
+  filesCreated: string[] | ArrayEnvelope<string>;
+  dirsCreated: string[] | ArrayEnvelope<string>;
+}
+
+/**
+ * Shape a `WorkspaceResult` for JSON output. Pure transformation — co-located
+ * with `createWorkspace` so the source type and its on-the-wire contract
+ * evolve together. CLI handler is glue: `formatOutput(workspaceResultToJson(...))`.
+ */
+export function workspaceResultToJson(
+  result: WorkspaceResult,
+  opts: { verbose?: boolean },
+): WorkspaceJson {
+  return {
+    success: true,
+    workspacePath: result.workspacePath,
+    filesCreated: summarizeArray(result.filesCreated, opts),
+    dirsCreated: summarizeArray(result.dirsCreated, opts),
+  };
+}
+
 const DIRS = [
   "wiki/daily",
   "wiki/tasks",
@@ -57,6 +87,7 @@ interface InstalledFiles {
   bundled: string[];
   skills: string[];
   refs: string[];
+  obsidian: string[];
   settings: string;
 }
 
@@ -85,6 +116,14 @@ function installWorkspaceFiles(targetDir: string, backends?: BackendConfig[]): I
     fs.writeFileSync(refPath, ref.content, "utf-8");
   }
 
+  // Obsidian vault config — Dataview pre-enabled with conservative defaults
+  const obsidian = getBundledObsidianConfig();
+  for (const cfg of obsidian) {
+    const cfgPath = path.join(targetDir, cfg.relativePath);
+    fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
+    fs.writeFileSync(cfgPath, cfg.content, "utf-8");
+  }
+
   // Claude Code settings (permissions for CLI, git, gh, etc.)
   const settingsPath = path.join(targetDir, ".claude", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
@@ -94,6 +133,7 @@ function installWorkspaceFiles(targetDir: string, backends?: BackendConfig[]): I
     bundled: bundled.map((t) => t.relativePath),
     skills: skills.map((s) => s.path),
     refs: refs.map((r) => r.path),
+    obsidian: obsidian.map((c) => c.relativePath),
     settings: ".claude/settings.json",
   };
 }
@@ -152,6 +192,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
       ...installed.bundled,
       ...installed.skills,
       ...installed.refs,
+      ...installed.obsidian,
       installed.settings,
     ],
     dirsCreated: DIRS.filter((d) => d !== ".obsidian"),

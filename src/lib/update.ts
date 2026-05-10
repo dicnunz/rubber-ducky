@@ -30,6 +30,85 @@ export interface UpdateScanResult {
   deprecated: FileComparison[];
 }
 
+export interface ScanCounts {
+  total: number;
+  unchanged: number;
+  modified: number;
+  newFiles: number;
+  deprecated: number;
+}
+
+/**
+ * Public JSON contract for `rubber-ducky update`. Default response carries
+ * counts plus the action-needed lists; `--verbose` adds the noisy `unchanged`
+ * and full `comparisons` arrays. Field shape is mode-stable.
+ */
+export interface ScanJson {
+  counts: ScanCounts;
+  modified: Array<{
+    relativePath: string;
+    status: string;
+    description: string;
+    diff: string | null;
+  }>;
+  newFiles: Array<{ relativePath: string; status: string; description: string }>;
+  deprecated: Array<{ relativePath: string; status: string; description: string }>;
+  /** Present only under `--verbose`. The unchanged list is noise for agents
+   *  that only need to know what action is required. */
+  unchanged?: Array<{ relativePath: string; status: string; description: string }>;
+  /** Present only under `--verbose`. Full per-file comparisons including
+   *  diffs for unchanged/new/deprecated files (modified diffs are already
+   *  carried by `modified[]`). */
+  comparisons?: Array<{
+    relativePath: string;
+    status: string;
+    description: string;
+    diff: string | null;
+  }>;
+}
+
+/**
+ * Shape an `UpdateScanResult` for JSON output. Pure transformation —
+ * co-located with `scanWorkspace` so the source type and its on-the-wire
+ * contract evolve together.
+ */
+export function scanResultToJson(
+  scan: UpdateScanResult,
+  opts: { verbose?: boolean },
+): ScanJson {
+  const toSummary = (c: FileComparison) => ({
+    relativePath: c.relativePath,
+    status: c.status,
+    description: c.description,
+    diff: c.diff,
+  });
+  const toShort = (c: FileComparison) => ({
+    relativePath: c.relativePath,
+    status: c.status,
+    description: c.description,
+  });
+
+  const json: ScanJson = {
+    counts: {
+      total: scan.comparisons.length,
+      unchanged: scan.unchanged.length,
+      modified: scan.modified.length,
+      newFiles: scan.newFiles.length,
+      deprecated: scan.deprecated.length,
+    },
+    modified: scan.modified.map(toSummary),
+    newFiles: scan.newFiles.map(toShort),
+    deprecated: scan.deprecated.map(toShort),
+  };
+
+  if (opts.verbose) {
+    json.unchanged = scan.unchanged.map(toShort);
+    json.comparisons = scan.comparisons.map(toSummary);
+  }
+
+  return json;
+}
+
 export type UpdateAction = "keep" | "overwrite" | "skip" | "delete";
 
 /**
@@ -1660,6 +1739,63 @@ A populated meeting page with all sections filled in (or marked TBD with a quest
   ];
 }
 
+/**
+ * Bundled Obsidian vault configuration — pre-enables Dataview and ships
+ * conservative plugin settings so the vault is query-ready as soon as the
+ * user installs the Dataview community plugin.
+ *
+ * This is a separate source from `getBundledTemplates` because the path
+ * category is different (`.obsidian/...` vs `.claude/...`). `scanWorkspace`
+ * concatenates all sources so existing vaults pick these up via
+ * `rubber-ducky update`.
+ */
+export function getBundledObsidianConfig(): BundledTemplate[] {
+  return [
+    {
+      relativePath: ".obsidian/community-plugins.json",
+      content: OBSIDIAN_COMMUNITY_PLUGINS_CONTENT,
+      description:
+        "Obsidian community-plugin manifest — pre-enables Dataview so the vault picks it up once the plugin is installed via Obsidian's plugin browser",
+    },
+    {
+      relativePath: ".obsidian/plugins/dataview/data.json",
+      content: OBSIDIAN_DATAVIEW_DATA_CONTENT,
+      description:
+        "Dataview plugin settings — conservative defaults (inline queries on, JS execution off) so DQL works out of the box",
+    },
+  ];
+}
+
+// `.obsidian/community-plugins.json` is a flat array of plugin IDs Obsidian
+// should consider enabled in this vault. Listing `dataview` here means the
+// plugin is enabled the moment the user installs it from Obsidian's
+// community plugin browser — no extra toggle. Obsidian still gates community
+// plugins behind the user's "trust this vault" prompt on first open, which
+// is the right safety boundary; we're not bypassing it.
+const OBSIDIAN_COMMUNITY_PLUGINS_CONTENT = `[
+  "dataview"
+]
+`;
+
+// Dataview plugin settings. Intentionally minimal: we set only the values
+// that matter for security and basic usability and let Dataview supply its
+// own defaults for everything else, so a Dataview version bump can't drift
+// against a long list of explicit settings we forgot to update.
+//
+// - `enableInlineDataview: true`            — \`= this.field\` inline queries render
+// - `enableInlineDataviewJs: false`         — JS execution is opt-in, not on by default
+// - `enableDataviewJs: false`               — same for JS query blocks
+// - `prettyRenderInlineFields: true`        — \`field:: value\` renders as a label, not raw text
+// - `showResultCount: true`                 — table queries report match counts
+const OBSIDIAN_DATAVIEW_DATA_CONTENT = `{
+  "enableInlineDataview": true,
+  "enableInlineDataviewJs": false,
+  "enableDataviewJs": false,
+  "prettyRenderInlineFields": true,
+  "showResultCount": true
+}
+`;
+
 const CONNECT_SKILL_CONTENT = `# Connect
 
 Wire an external system into this workspace as an integration. Replaces the
@@ -1807,6 +1943,7 @@ export function scanWorkspace(workspacePath: string): UpdateScanResult {
   const templates = [
     ...getBundledTemplates(),
     ...getBundledReferenceFiles(workspacePath),
+    ...getBundledObsidianConfig(),
   ];
   const comparisons: FileComparison[] = [];
 

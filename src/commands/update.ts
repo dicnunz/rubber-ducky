@@ -5,8 +5,8 @@ import * as path from "node:path";
 import chalk from "chalk";
 import {
   scanWorkspace,
+  scanResultToJson,
   applyFileUpdate,
-  type FileComparison,
   type UpdateAction,
 } from "../lib/update.js";
 import { ExitCode, formatOutput, resolveOutputOptions, type OutputOptions } from "../lib/output.js";
@@ -41,75 +41,6 @@ export function registerUpdateCommand(program: Command): void {
     });
 }
 
-interface ScanCounts {
-  total: number;
-  unchanged: number;
-  modified: number;
-  newFiles: number;
-  deprecated: number;
-}
-
-interface ScanJson {
-  counts: ScanCounts;
-  modified: Array<{
-    relativePath: string;
-    status: string;
-    description: string;
-    diff: string | null;
-  }>;
-  newFiles: Array<{ relativePath: string; status: string; description: string }>;
-  deprecated: Array<{ relativePath: string; status: string; description: string }>;
-  /** Present only under `--verbose`. The unchanged list is noise for agents
-   *  that only need to know what action is required. */
-  unchanged?: Array<{ relativePath: string; status: string; description: string }>;
-  /** Present only under `--verbose`. Full per-file comparisons including
-   *  diffs for unchanged/new/deprecated files (modified diffs are already
-   *  carried by `modified[]`). */
-  comparisons?: Array<{
-    relativePath: string;
-    status: string;
-    description: string;
-    diff: string | null;
-  }>;
-}
-
-function scanToJson(
-  scan: ReturnType<typeof scanWorkspace>,
-  verbose: boolean,
-): ScanJson {
-  const toSummary = (c: FileComparison) => ({
-    relativePath: c.relativePath,
-    status: c.status,
-    description: c.description,
-    diff: c.diff,
-  });
-  const toShort = (c: FileComparison) => ({
-    relativePath: c.relativePath,
-    status: c.status,
-    description: c.description,
-  });
-
-  const json: ScanJson = {
-    counts: {
-      total: scan.comparisons.length,
-      unchanged: scan.unchanged.length,
-      modified: scan.modified.length,
-      newFiles: scan.newFiles.length,
-      deprecated: scan.deprecated.length,
-    },
-    modified: scan.modified.map(toSummary),
-    newFiles: scan.newFiles.map(toShort),
-    deprecated: scan.deprecated.map(toShort),
-  };
-
-  if (verbose) {
-    json.unchanged = scan.unchanged.map(toShort);
-    json.comparisons = scan.comparisons.map(toSummary);
-  }
-
-  return json;
-}
-
 async function runNonInteractive(
   scan: ReturnType<typeof scanWorkspace>,
   out: OutputOptions,
@@ -117,7 +48,7 @@ async function runNonInteractive(
   const output = formatOutput(
     {
       success: true,
-      scan: scanToJson(scan, out.verbose === true),
+      scan: scanResultToJson(scan, out),
     },
     {
       ...out,

@@ -173,6 +173,33 @@ describe("createWorkspace", () => {
         fs.existsSync(path.join(result.workspacePath, ".obsidian"))
       ).toBe(true);
     });
+
+    it("pre-enables Dataview in community-plugins.json", async () => {
+      const result = await createWorkspace(opts());
+      const cpPath = path.join(result.workspacePath, ".obsidian", "community-plugins.json");
+      expect(fs.existsSync(cpPath)).toBe(true);
+      const enabled = JSON.parse(fs.readFileSync(cpPath, "utf-8"));
+      expect(enabled).toContain("dataview");
+    });
+
+    it("seeds conservative Dataview settings (inline on, JS off)", async () => {
+      const result = await createWorkspace(opts());
+      const settingsPath = path.join(
+        result.workspacePath, ".obsidian", "plugins", "dataview", "data.json",
+      );
+      expect(fs.existsSync(settingsPath)).toBe(true);
+      const settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
+      expect(settings.enableInlineDataview).toBe(true);
+      // JS execution stays opt-in for security.
+      expect(settings.enableInlineDataviewJs).toBe(false);
+      expect(settings.enableDataviewJs).toBe(false);
+    });
+
+    it("includes Obsidian config files in filesCreated", async () => {
+      const result = await createWorkspace(opts());
+      expect(result.filesCreated).toContain(".obsidian/community-plugins.json");
+      expect(result.filesCreated).toContain(".obsidian/plugins/dataview/data.json");
+    });
   });
 
   describe("backend configuration", () => {

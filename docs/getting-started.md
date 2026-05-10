@@ -137,6 +137,8 @@ While you're in **Settings**, two toggles are worth flipping at setup:
 - **Files and links → New link format** → set to **"Shortest path when possible"**. Wikilinks stay short and survive moves between folders.
 - **Files and links → Excluded files** → add `repos/` if you used the pattern above. Keeps Obsidian's graph and search focused on notes.
 
+**Install Dataview.** The vault ships with Dataview pre-enabled in `.obsidian/community-plugins.json` and conservative settings (inline queries on, JS execution off) in `.obsidian/plugins/dataview/data.json`. Open **Settings → Community plugins → Browse**, search for **Dataview**, and click **Install**. Once installed it picks up the bundled config automatically — no extra toggles. (JS-mode queries stay off by default; flip them on per-vault if you need them.)
+
 ## (Optional) Back it with a git remote
 
 A brain you've put work into is worth backing up. The brain folder works fine as a git repo:

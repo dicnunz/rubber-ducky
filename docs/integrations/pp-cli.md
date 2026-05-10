@@ -18,6 +18,18 @@ Pp-CLI integrations are different:
 
 There is no YAML manifest schema, no plugin contract, no field-mapping config. The bridge doc is markdown guidance Claude reads — same shape as `CLAUDE.md` and `references/*.md`.
 
+## Before you start
+
+**Pick the CLI you want.** Browse the [Printing Press catalog](https://printingpress.dev) for pre-printed CLIs (Linear, Slack, Discord, Stripe, …). If your service isn't pre-printed, the press can also print one from a service's API or website — see the [press's own docs](https://github.com/mvanhorn/cli-printing-press) for that path.
+
+**You'll need Go 1.26.3+.** The press is distributed as a Go module. `/connect` will offer to run `go install` for you, but it can't install Go itself.
+
+| If you have Go | If you don't |
+|---|---|
+| `/connect <name>-pp-cli` handles the press install for you. | Install Go from [go.dev/dl](https://go.dev/dl) first (it's a single binary; nothing else is required). Then come back to `/connect`. |
+
+Authentication for the printed CLI itself (your Linear API key, your Slack token, etc.) is the press's domain — each `*-pp-cli` ships its own auth flow and its own `/skill` for that flow. `/connect` will tell you what to run; usually it's `<binary> auth` or setting an env var the per-CLI skill describes.
+
 ## Connecting a pp-CLI integration
 
 From inside a workspace, with Claude Code running:
@@ -30,14 +42,64 @@ From inside a workspace, with Claude Code running:
 
 `/connect` recognizes the `-pp-cli` suffix and runs the pp-CLI dispatch path:
 
-1. **Check the binary.** Runs `which <name>`. If missing, checks for the press itself.
-2. **Soft-install the press** (if it's not already on `$PATH`). If you have Go 1.26.3+, `/connect` offers to run `go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest` for you. If you don't have Go, it points you at https://go.dev/dl and stops; rubber-ducky never installs language toolchains automatically.
-3. **Use the press to print/install the requested CLI.** This is one command (`printing-press <api>`); see the [press's own docs](https://github.com/mvanhorn/cli-printing-press#install) for what happens during a print.
-4. **Inspect the CLI.** Runs `<binary> --help` and the help for its main list/get verbs to learn what verbs it exposes and what fields its JSON output includes. Optionally runs a small sample command if you've authenticated.
-5. **Draft a bridge doc.** Creates `.rubber-ducky/integrations/<name>.md` with sections for resource→task mapping, status mapping, fetch verbs, and a pointer to the per-CLI skill. Claude proposes the contents based on the inspection in step 4; you confirm or edit.
-6. **Update `CLAUDE.md`** with a one-line entry under `## Connected integrations`: the name plus a pointer to the bridge doc.
-7. **Update `workspace.md`** to add the integration to an `integrations:` list.
-8. **Optional initial ingest.** Offer to fetch a few resources via the press CLI and write them into the wiki using the bridge mappings.
+1. **Check the binary.** Runs `which <name>`. If it's already installed, jumps to step 4.
+2. **Soft-install the press** if it isn't already on `$PATH`. With Go 1.26.3+, `/connect` offers to run `go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest`. Without Go, it stops here and points you at [go.dev/dl](https://go.dev/dl) — rubber-ducky never installs language toolchains automatically.
+3. **Print/install the requested CLI.** One command (`printing-press <api>`); see the [press's docs](https://github.com/mvanhorn/cli-printing-press#install) for what a print does.
+4. **Authenticate** if needed. Most pp-CLIs expose `<binary> auth` or read a token from an env var; `/connect` runs the binary's help to find the right path and walks you through it. Credentials land in your workspace's `.env.local` (never your shell profile).
+5. **Inspect the CLI.** Runs `<binary> --help` and the help for its main list/get verbs to learn what verbs it exposes and what fields its JSON output includes. Optionally runs a small sample command (e.g. `linear-pp-cli issues list --limit 1 --json`) to confirm the auth works.
+6. **Draft a bridge doc.** Creates `.rubber-ducky/integrations/<name>.md` with sections for resource→task mapping, status mapping, fetch verbs, and a pointer to the per-CLI skill. Claude proposes the contents based on the inspection in step 5; you confirm or edit.
+7. **Update `CLAUDE.md`** with a one-line entry under `## Connected integrations`: the name plus a pointer to the bridge doc.
+8. **Update `workspace.md`** to add the integration to an `integrations:` list.
+9. **Optional initial ingest.** Offer to fetch a few resources via the printed CLI and write them into the wiki using the bridge mappings.
+
+## What you can do once it's connected
+
+`/connect` leaves you with three things:
+
+- **The printed CLI on your `$PATH`** — `linear-pp-cli`, `slack-pp-cli`, etc. Use it directly from a shell whenever you want raw access.
+- **A per-CLI skill installed by the press** — `/linear`, `/slack`, etc. This is the press's own slash-command for talking to the service. It knows the CLI's verbs and field shapes.
+- **A bridge doc** at `.rubber-ducky/integrations/<name>.md` that tells Claude how the CLI's resources map to wiki conventions.
+
+In Claude Code, you describe what you want and Claude composes the two:
+
+> *"Pull in Linear issue ENG-432."*
+> Claude → `/linear issues get ENG-432 --json` → reads the bridge doc → `rubber-ducky page create task` with the right frontmatter → writes `wiki/tasks/eng-432.md`.
+
+The bridge doc is yours to evolve. Add fetch verbs as you learn the CLI's idioms, refine the status mapping, document any per-service quirks. Re-running `/connect <name>-pp-cli` on an already-connected integration offers to update the bridge doc rather than overwrite it.
+
+## A worked example: Linear
+
+Starting from a fresh workspace, with Go installed:
+
+```
+You:    /connect linear-pp-cli
+Claude: linear-pp-cli isn't installed. The Printing Press isn't either.
+        Go 1.26.3+ is available — want me to install the press? [y/N]
+You:    y
+Claude: Installing... done. Now printing linear-pp-cli...
+        Done. Found `/linear` skill installed by the press.
+        linear-pp-cli needs an API key (https://linear.app/settings/api).
+        Once you have it, set LINEAR_API_KEY in .env.local. Ready?
+You:    [paste key into .env.local]  done
+Claude: Running linear-pp-cli issues list --limit 1 --json...
+        Auth works. Drafting bridge doc — here's what I have:
+
+        # Linear (via linear-pp-cli)
+        ## How resources map to wiki
+        - Each issue → wiki/tasks/<identifier>.md (e.g. ENG-432.md)
+        - Status mapping: Todo → to-do, In Progress → in-progress, ...
+        ## How to fetch
+        - linear-pp-cli issues list --assignee me --json
+        - linear-pp-cli issues get <id> --json
+
+        Looks right? [y/edit]
+You:    y
+Claude: Wrote .rubber-ducky/integrations/linear.md.
+        Updated CLAUDE.md and workspace.md.
+        Want to do an initial ingest of your assigned issues? [y/N]
+```
+
+After that you talk to your vault in plain English. *"Pull in ENG-432"*, *"List my open Linear issues by priority"*, *"Push wiki/tasks/foo.md back to Linear as a new issue"* — Claude knows which tools to compose because the bridge doc told it how.
 
 ## What's in a bridge doc
 

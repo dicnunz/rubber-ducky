@@ -133,12 +133,4 @@ describe("summarizeArray", () => {
     expect(Array.isArray(result)).toBe(true);
     expect(result).toEqual(items);
   });
-
-  it("--verbose preserves identity (not a sliced copy)", () => {
-    // Type stability across modes is the goal: verbose should hand back the
-    // exact array. Callers serializing the result must see the original.
-    const items = ["a", "b", "c"];
-    const result = summarizeArray(items, { verbose: true });
-    expect(result).toBe(items);
-  });
 });

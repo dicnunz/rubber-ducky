@@ -22,7 +22,7 @@ Rubber-Ducky is a direct implementation of [Andrej Karpathy's LLM Wiki pattern](
 
 - **Raw sources** live in `raw/` and never change. Ingested tickets, screenshots, attachments — anything we pulled from somewhere else. This is the immutable bottom of the stack.
 - **Wiki** lives in `wiki/` and is LLM-maintained markdown. Daily pages, task pages, project pages — the active surface Claude reads and writes all day. This is what you interact with in Obsidian.
-- **Schema** lives in `workspace.md`, `CLAUDE.md`, `UBIQUITOUS_LANGUAGE.md`, and `references/`. These are the contracts that tell both humans and Claude how the wiki is supposed to look — frontmatter shapes, valid statuses, controlled vocabulary, ticket formats.
+- **Schema** lives in `workspace.md`, `CLAUDE.md`, `references/`, and (once a backend is connected) `UBIQUITOUS_LANGUAGE.md`. These are the contracts that tell both humans and Claude how the wiki is supposed to look — frontmatter shapes, valid statuses, controlled vocabulary, ticket formats. A fresh `init` ships only the bare schema; backend-specific schema files (controlled vocabulary, ticket templates, status mappings) land lazily when you run `/connect <integration>`, so a brand-new workspace stays minimal.
 
 Three operations move data through the layers:
 
@@ -52,7 +52,7 @@ Rubber-Ducky doesn't invent a new interface. It uses Obsidian's native primitive
 
 - **Wikilinks (`[[target]]`)** for cross-page references. Obsidian resolves these into clickable navigation, backlinks, and graph edges.
 - **Daily pages** as the temporal spine. Every interaction that has a "when" lands on today's page.
-- **Controlled vocabulary** in `UBIQUITOUS_LANGUAGE.md`. Brands, teams, and labels defined here become the canonical tags across the wiki. The linter flags drift.
+- **Controlled vocabulary** in `UBIQUITOUS_LANGUAGE.md` (created by `/connect <integration>` when a backend is wired up — absent in a brand-new workspace). Brands, teams, and labels defined here become the canonical tags across the wiki. The linter flags drift; until the file exists, the vocabulary check is a no-op.
 - **Local files on disk.** No sync service, no vendor lock-in, no API rate limits. Git handles versioning.
 
 The payoff: users don't learn Rubber-Ducky — they use Obsidian and Rubber-Ducky keeps their vault coherent. A new user who already knows Obsidian is productive on day one.

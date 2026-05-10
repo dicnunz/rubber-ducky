@@ -6,11 +6,9 @@ import {
   ExitCode,
   formatOutput,
   resolveOutputOptions,
-  summarizeArray,
-  type OutputOptions,
 } from "../lib/output.js";
 import { exitWithError as exitWithErrorShared } from "../lib/cli-errors.js";
-import type { BulkIngestResult } from "../lib/ingest-shared.js";
+import { bulkIngestResultToJson } from "../lib/ingest-shared.js";
 import { requireCredentials } from "../lib/backend.js";
 import { createAsanaClient } from "../lib/asana-client.js";
 import type { AsanaClient } from "../lib/asana-client.js";
@@ -34,27 +32,6 @@ import { guardOrphanSentinel } from "./shared.js";
 // shared layer; this adapter forwards it without supplying a default.
 function exitWithError(msg: string, jsonMode: boolean, code: ExitCode): never {
   exitWithErrorShared(msg, { json: jsonMode }, code);
-}
-
-/**
- * Shape a `BulkIngestResult` for JSON output. The default response carries
- * the actionable signal — counts, errors, and a sample of the results — so
- * an agent doesn't drown in a multi-thousand-entry `results` array. Pass
- * `--verbose` (via `out.verbose`) to get the full `results` array.
- *
- * `errors` always returns the full list: errors are the rare-but-actionable
- * subset, and a caller scripting against ingest needs every one.
- */
-function shapeBulkResult(result: BulkIngestResult, out: OutputOptions): unknown {
-  const errors = result.results.filter((r) => r.error || (!r.success && !r.skipped));
-  return {
-    success: true,
-    ingested: result.ingested,
-    skipped: result.skipped,
-    errored: errors.length,
-    errors,
-    results: summarizeArray(result.results, { verbose: out.verbose === true }),
-  };
 }
 
 // ---------------------------------------------------------------------------
@@ -248,7 +225,7 @@ export function registerIngestCommand(program: Command): void {
             });
 
             if (jsonMode) {
-              console.log(formatOutput(shapeBulkResult(result, out), out));
+              console.log(formatOutput(bulkIngestResultToJson(result, out), out));
             } else {
               clack.log.success(
                 `Bulk ingest complete: ${chalk.bold(String(result.ingested))} ingested, ${chalk.bold(String(result.skipped))} skipped`
@@ -382,7 +359,7 @@ export function registerIngestCommand(program: Command): void {
           });
 
           if (jsonMode) {
-            console.log(formatOutput(shapeBulkResult(result, out), out));
+            console.log(formatOutput(bulkIngestResultToJson(result, out), out));
           } else {
             clack.log.success(
               `Ingested ${chalk.bold(String(result.ingested))} issues, skipped ${result.skipped}`

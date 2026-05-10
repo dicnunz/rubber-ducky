@@ -14,6 +14,7 @@ import type { TaskPage } from "./backend.js";
 import type { IngestScope } from "./workspace.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { rebuildIndex, appendLog } from "./wiki.js";
+import { summarizeArray, type ArrayEnvelope } from "./output.js";
 
 // ---------------------------------------------------------------------------
 // Concurrency
@@ -73,6 +74,41 @@ export interface BulkIngestResult {
   ingested: number;
   skipped: number;
   results: IngestResult[];
+}
+
+/**
+ * Public JSON contract for `rubber-ducky ingest <backend>` bulk runs. The
+ * `results` field is the only one that varies by mode: `{count, sample}` by
+ * default, the full array under `--verbose`. Every other field is mode-stable.
+ *
+ * Partial-failure tolerance is not yet implemented: a per-task error
+ * propagates through `mapWithConcurrency` and aborts the entire bulk run,
+ * so the response is reached only on full success. When the producer chain
+ * grows per-task error capture, surface `errored: number` and
+ * `errors: IngestResult[]` here. Tracked in #98.
+ */
+export interface BulkIngestJson {
+  success: true;
+  ingested: number;
+  skipped: number;
+  results: IngestResult[] | ArrayEnvelope<IngestResult>;
+}
+
+/**
+ * Shape a `BulkIngestResult` for JSON output. Pure transformation —
+ * co-located with `finalizeBulkIngest` so the source type and its
+ * on-the-wire contract evolve together.
+ */
+export function bulkIngestResultToJson(
+  result: BulkIngestResult,
+  opts: { verbose?: boolean },
+): BulkIngestJson {
+  return {
+    success: true,
+    ingested: result.ingested,
+    skipped: result.skipped,
+    results: summarizeArray(result.results, opts),
+  };
 }
 
 export interface AttachmentRef {

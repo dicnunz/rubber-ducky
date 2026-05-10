@@ -53,8 +53,8 @@ For the full walkthrough see [Getting started](./docs/getting-started.md).
 
 ## Documentation
 
-- **[Getting started](./docs/getting-started.md)** — fresh installs, existing-vault migrations, first-day walkthrough.
-- **Integrations** — [Asana](./docs/integrations/asana.md) · [Jira](./docs/integrations/jira.md) · [GitHub](./docs/integrations/github.md).
+- **[Getting started](./docs/getting-started.md)** — install, create a workspace, first-day walkthrough.
+- **Integrations** — [Asana](./docs/integrations/asana.md) · [Jira](./docs/integrations/jira.md) · [GitHub](./docs/integrations/github.md) · [Printing Press CLIs](./docs/integrations/pp-cli.md) (Linear, Slack, Discord, …).
 - **[CLI reference](./docs/cli-reference.md)** — every `rubber-ducky` command with examples.
 - **[Skills reference](./docs/skills-reference.md)** — every Claude Code skill grouped by workflow.
 - **[Architecture](./docs/architecture.md)** — the three-layer model, why REST over MCP, the CLI-vs-Claude split.

@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
-import { getBundledTemplates, getBundledReferenceFiles } from "../lib/update.js";
+import {
+  getBundledTemplates,
+  getBundledReferenceFiles,
+  getBundledObsidianConfig,
+} from "../lib/update.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
 const TSX_PATH = path.resolve(__dirname, "..", "..", "node_modules", ".bin", "tsx");
@@ -55,6 +59,7 @@ describe("update --json", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     for (const t of allTemplates) {
       const fullPath = path.join(workspacePath, t.relativePath);
@@ -77,6 +82,7 @@ describe("update --json", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     for (const t of allTemplates) {
       const fullPath = path.join(workspacePath, t.relativePath);
