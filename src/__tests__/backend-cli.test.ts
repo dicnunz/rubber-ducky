@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
+import type { BackendConfig } from "../lib/templates.js";
+import { setupWorkspaceWithBackends } from "./helpers.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
 const TSX_PATH = path.resolve(
@@ -22,6 +24,12 @@ function runCli(args: string[], cwd?: string): string {
   });
 }
 
+// Test helper — set up a workspace with backends pre-configured.
+// Wraps the shared helper for backwards compatibility within this file.
+async function setupWorkspace(target: string, backends?: BackendConfig[]): Promise<void> {
+  return setupWorkspaceWithBackends(target, backends);
+}
+
 describe("backend CLI", () => {
   let tmpDir: string;
 
@@ -36,12 +44,12 @@ describe("backend CLI", () => {
   });
 
   describe("backend list --json", () => {
-    it("lists configured github backend with capabilities", () => {
+    it("lists configured github backend with capabilities", async () => {
       const target = path.join(tmpDir, "ws-gh");
       const backends = JSON.stringify([
         { type: "github" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(["--json", "backend", "list"], target);
       const result = JSON.parse(output);
@@ -58,12 +66,12 @@ describe("backend CLI", () => {
       expect(result.backends[0].capabilities).not.toContain("transition");
     });
 
-    it("lists configured asana backend with capabilities", () => {
+    it("lists configured asana backend with capabilities", async () => {
       const target = path.join(tmpDir, "ws-asana");
       const backends = JSON.stringify([
         { type: "asana" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(["--json", "backend", "list"], target);
       const result = JSON.parse(output);
@@ -80,9 +88,9 @@ describe("backend CLI", () => {
       expect(result.backends[0].capabilities).not.toContain("transition");
     });
 
-    it("shows empty list when no backends configured", () => {
+    it("shows empty list when no backends configured", async () => {
       const target = path.join(tmpDir, "ws-empty");
-      runCli(["--json", "init", target]);
+      await setupWorkspace(target);
 
       const output = runCli(["--json", "backend", "list"], target);
       const result = JSON.parse(output);
@@ -91,12 +99,12 @@ describe("backend CLI", () => {
       expect(result.backends).toHaveLength(0);
     });
 
-    it("lists configured jira backend with full capabilities", () => {
+    it("lists configured jira backend with full capabilities", async () => {
       const target = path.join(tmpDir, "ws-jira");
       const backends = JSON.stringify([
         { type: "jira", server_url: "https://myorg.atlassian.net" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(["--json", "backend", "list"], target);
       const result = JSON.parse(output);
@@ -111,13 +119,13 @@ describe("backend CLI", () => {
       expect(result.backends[0].capabilities).toContain("transition");
     });
 
-    it("lists multiple backends with mixed implementation status", () => {
+    it("lists multiple backends with mixed implementation status", async () => {
       const target = path.join(tmpDir, "ws-multi");
       const backends = JSON.stringify([
         { type: "github" },
         { type: "asana" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(["--json", "backend", "list"], target);
       const result = JSON.parse(output);
@@ -128,13 +136,13 @@ describe("backend CLI", () => {
       expect(result.backends[1].implemented).toBe(true);
     });
 
-    it("lists github and jira backends both as implemented", () => {
+    it("lists github and jira backends both as implemented", async () => {
       const target = path.join(tmpDir, "ws-gh-jira");
       const backends = JSON.stringify([
         { type: "github" },
         { type: "jira", server_url: "https://myorg.atlassian.net" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(["--json", "backend", "list"], target);
       const result = JSON.parse(output);
@@ -145,7 +153,7 @@ describe("backend CLI", () => {
       expect(result.backends[1].implemented).toBe(true);
     });
 
-    it("errors when run outside a workspace", () => {
+    it("errors when run outside a workspace", async () => {
       try {
         runCli(["--json", "backend", "list"], tmpDir);
         expect.fail("Should have thrown");
@@ -159,7 +167,7 @@ describe("backend CLI", () => {
   });
 
   describe("backend check --json", () => {
-    it("errors when run outside a workspace", () => {
+    it("errors when run outside a workspace", async () => {
       try {
         runCli(["--json", "backend", "check", "github"], tmpDir);
         expect.fail("Should have thrown");
@@ -171,9 +179,9 @@ describe("backend CLI", () => {
       }
     });
 
-    it("errors for unconfigured backend", () => {
+    it("errors for unconfigured backend", async () => {
       const target = path.join(tmpDir, "ws-no-gh");
-      runCli(["--json", "init", target]);
+      await setupWorkspace(target);
 
       try {
         runCli(["--json", "backend", "check", "github"], target);
@@ -186,9 +194,9 @@ describe("backend CLI", () => {
       }
     });
 
-    it("errors when no backends configured and no name given", () => {
+    it("errors when no backends configured and no name given", async () => {
       const target = path.join(tmpDir, "ws-no-backends");
-      runCli(["--json", "init", target]);
+      await setupWorkspace(target);
 
       try {
         runCli(["--json", "backend", "check"], target);
@@ -203,12 +211,12 @@ describe("backend CLI", () => {
   });
 
   describe("help", () => {
-    it("backend command appears in main help", () => {
+    it("backend command appears in main help", async () => {
       const output = runCli(["--help"]);
       expect(output).toContain("backend");
     });
 
-    it("backend list, check, and configure appear in backend help", () => {
+    it("backend list, check, and configure appear in backend help", async () => {
       const output = runCli(["backend", "--help"]);
       expect(output).toContain("list");
       expect(output).toContain("check");
@@ -217,10 +225,10 @@ describe("backend CLI", () => {
   });
 
   describe("backend configure", () => {
-    it("github configure without repo flags reports a usage error", () => {
+    it("github configure without repo flags reports a usage error", async () => {
       const target = path.join(tmpDir, "ws-github-no-flags");
       const backends = JSON.stringify([{ type: "github" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(["--json", "backend", "configure", "github"], target);
@@ -233,10 +241,10 @@ describe("backend CLI", () => {
       }
     });
 
-    it("--add-repo appends to an empty repos list", () => {
+    it("--add-repo appends to an empty repos list", async () => {
       const target = path.join(tmpDir, "ws-github-add-empty");
       const backends = JSON.stringify([{ type: "github" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         ["--json", "backend", "configure", "github", "--add-repo", "myorg/project-a"],
@@ -250,12 +258,12 @@ describe("backend CLI", () => {
       expect(workspaceMd).toMatch(/repos:[\s\S]*myorg\/project-a/);
     });
 
-    it("--add-repo accepts comma-separated values and dedupes against existing", () => {
+    it("--add-repo accepts comma-separated values and dedupes against existing", async () => {
       const target = path.join(tmpDir, "ws-github-add-many");
       const backends = JSON.stringify([
         { type: "github", repos: ["myorg/project-a"] },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         [
@@ -277,7 +285,7 @@ describe("backend CLI", () => {
       ]);
     });
 
-    it("--remove-repo drops repos from the tracked list", () => {
+    it("--remove-repo drops repos from the tracked list", async () => {
       const target = path.join(tmpDir, "ws-github-remove");
       const backends = JSON.stringify([
         {
@@ -285,7 +293,7 @@ describe("backend CLI", () => {
           repos: ["myorg/a", "myorg/b", "myorg/c"],
         },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         [
@@ -303,7 +311,7 @@ describe("backend CLI", () => {
       expect(result.repos).toEqual(["myorg/a", "myorg/c"]);
     });
 
-    it("--repos replaces the entire list", () => {
+    it("--repos replaces the entire list", async () => {
       const target = path.join(tmpDir, "ws-github-replace");
       const backends = JSON.stringify([
         {
@@ -311,7 +319,7 @@ describe("backend CLI", () => {
           repos: ["myorg/old-a", "myorg/old-b"],
         },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         [
@@ -329,12 +337,12 @@ describe("backend CLI", () => {
       expect(result.repos).toEqual(["myorg/new-a", "myorg/new-b"]);
     });
 
-    it("--repos with empty value clears the list", () => {
+    it("--repos with empty value clears the list", async () => {
       const target = path.join(tmpDir, "ws-github-clear");
       const backends = JSON.stringify([
         { type: "github", repos: ["myorg/a"] },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         ["--json", "backend", "configure", "github", "--repos", ""],
@@ -345,10 +353,10 @@ describe("backend CLI", () => {
       expect(result.repos).toEqual([]);
     });
 
-    it("rejects repo values that aren't in owner/repo format", () => {
+    it("rejects repo values that aren't in owner/repo format", async () => {
       const target = path.join(tmpDir, "ws-github-bad-format");
       const backends = JSON.stringify([{ type: "github" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(
@@ -364,10 +372,10 @@ describe("backend CLI", () => {
       }
     });
 
-    it("rejects truly unsupported backend types", () => {
+    it("rejects truly unsupported backend types", async () => {
       const target = path.join(tmpDir, "ws-unsupported");
       const backends = JSON.stringify([{ type: "github" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(["--json", "backend", "configure", "gitlab"], target);
@@ -380,10 +388,10 @@ describe("backend CLI", () => {
       }
     });
 
-    it("errors when backend type is not configured in the workspace", () => {
+    it("errors when backend type is not configured in the workspace", async () => {
       const target = path.join(tmpDir, "ws-github-only");
       const backends = JSON.stringify([{ type: "github" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(["--json", "backend", "configure", "jira"], target);
@@ -396,12 +404,12 @@ describe("backend CLI", () => {
       }
     });
 
-    it("refuses --json mode without non-interactive flags since clack can't run headless", () => {
+    it("refuses --json mode without non-interactive flags since clack can't run headless", async () => {
       const target = path.join(tmpDir, "ws-jira");
       const backends = JSON.stringify([
         { type: "jira", server_url: "https://example.atlassian.net" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(["--json", "backend", "configure", "jira"], target);
@@ -417,12 +425,12 @@ describe("backend CLI", () => {
       }
     });
 
-    it("persists --project-key non-interactively for jira", () => {
+    it("persists --project-key non-interactively for jira", async () => {
       const target = path.join(tmpDir, "ws-jira-set");
       const backends = JSON.stringify([
         { type: "jira", server_url: "https://example.atlassian.net" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         ["--json", "backend", "configure", "jira", "--project-key", "GEORGE"],
@@ -436,10 +444,10 @@ describe("backend CLI", () => {
       expect(workspaceMd).toContain("project_key: GEORGE");
     });
 
-    it("persists naming config non-interactively for asana", () => {
+    it("persists naming config non-interactively for asana", async () => {
       const target = path.join(tmpDir, "ws-asana-naming");
       const backends = JSON.stringify([{ type: "asana" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         [
@@ -464,10 +472,10 @@ describe("backend CLI", () => {
       expect(workspaceMd).toContain("naming_case: lower");
     });
 
-    it("rejects invalid --naming-case values", () => {
+    it("rejects invalid --naming-case values", async () => {
       const target = path.join(tmpDir, "ws-asana-bad-case");
       const backends = JSON.stringify([{ type: "asana" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(
@@ -483,10 +491,10 @@ describe("backend CLI", () => {
       }
     });
 
-    it("rejects invalid --naming-source values", () => {
+    it("rejects invalid --naming-source values", async () => {
       const target = path.join(tmpDir, "ws-asana-bad-src");
       const backends = JSON.stringify([{ type: "asana" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(
@@ -502,10 +510,10 @@ describe("backend CLI", () => {
       }
     });
 
-    it("requires --identifier-field when naming-source is identifier", () => {
+    it("requires --identifier-field when naming-source is identifier", async () => {
       const target = path.join(tmpDir, "ws-asana-needs-id");
       const backends = JSON.stringify([{ type: "asana" }]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       try {
         runCli(
@@ -528,12 +536,12 @@ describe("backend CLI", () => {
       }
     });
 
-    it("persists --project-gid and --workspace-id non-interactively for asana", () => {
+    it("persists --project-gid and --workspace-id non-interactively for asana", async () => {
       const target = path.join(tmpDir, "ws-asana-set");
       const backends = JSON.stringify([
         { type: "asana" },
       ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
+      await setupWorkspace(target, JSON.parse(backends));
 
       const output = runCli(
         [

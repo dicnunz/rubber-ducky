@@ -73,6 +73,7 @@ function createWorkspace(tmpDir: string, opts?: {
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/configure-status-mapping.md"), "# Configure Status Mapping\n", "utf-8");
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/triage.md"), "# Triage\n", "utf-8");
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/meeting-note.md"), "# Meeting Note\n", "utf-8");
+    fs.writeFileSync(path.join(tmpDir, ".claude/commands/connect.md"), "# Connect\n", "utf-8");
   }
 
   if (!skipFiles.includes("agents")) {

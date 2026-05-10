@@ -1,14 +1,21 @@
 import * as clack from "@clack/prompts";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
 import {
   assertNoOrphanSentinel,
   OrphanSentinelError,
-  EXIT_CODE_ORPHAN_TRANSACTION,
 } from "../lib/merge-sentinel.js";
 
 /**
  * Preflight guard: refuse to proceed if an orphan merge sentinel exists.
- * Formats the diagnostic for TTY or JSON mode and exits with code 2.
+ * Emits a structured diagnostic (operation, step, refs, resume/abort
+ * commands) so consumers can act on it, then exits `StateConflict` —
+ * the typed code for "the workspace is in a state that conflicts with
+ * what you're trying to do."
+ *
+ * Bypasses `exitWithError` because the diagnostic is structured (carries
+ * fields beyond a single message string) — the consolidated helper would
+ * collapse it to `{success: false, error}`. This is the same pattern the
+ * `merge` and `validate` commands use for their structured failures.
  *
  * Every vault-mutating command (merge, migrate, ingest) calls this at
  * the top of its action handler so the output shape is consistent and
@@ -45,7 +52,7 @@ export function guardOrphanSentinel(
         clack.log.info(`  Resume: ${orphan.resumeCommand}`);
         clack.log.info(`  Abort:  ${orphan.abortCommand}`);
       }
-      process.exit(EXIT_CODE_ORPHAN_TRANSACTION);
+      process.exit(ExitCode.StateConflict);
     }
     throw error;
   }

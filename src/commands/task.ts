@@ -3,7 +3,8 @@ import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
 import { startTask, closeTask } from "../lib/task.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerTaskCommand(program: Command): void {
   const task = program
@@ -102,41 +103,19 @@ export function registerTaskCommand(program: Command): void {
     });
 }
 
-function handleNoWorkspace(jsonMode: boolean): void {
-  if (jsonMode) {
-    const output = formatOutput(
-      {
-        success: false,
-        error: "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-      },
-      {
-        json: jsonMode,
-        humanReadable: "Error: Not inside a Rubber-Ducky workspace.",
-      }
-    );
-    console.log(output);
-    process.exit(1);
-  }
-
-  clack.log.error(
-    `Not inside a Rubber-Ducky workspace.\n` +
-    `Run ${chalk.bold("rubber-ducky init")} to create one.`
+function handleNoWorkspace(jsonMode: boolean): never {
+  exitWithError(
+    "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+    {
+      json: jsonMode,
+      humanReadable:
+        `Not inside a Rubber-Ducky workspace.\n` +
+        `Run ${chalk.bold("rubber-ducky init")} to create one.`,
+    },
+    ExitCode.NotFound,
   );
-  process.exit(1);
 }
 
-function handleError(error: unknown, jsonMode: boolean): void {
-  const message = error instanceof Error ? error.message : "Unknown error";
-
-  if (jsonMode) {
-    const output = formatOutput(
-      { success: false, error: message },
-      { json: jsonMode, humanReadable: `Error: ${message}` }
-    );
-    console.log(output);
-    process.exit(1);
-  }
-
-  clack.log.error(message);
-  process.exit(1);
+function handleError(error: unknown, jsonMode: boolean): never {
+  exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
 }

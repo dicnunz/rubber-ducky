@@ -17,13 +17,13 @@ describe("findWorkspaceRoot", () => {
   });
 
   it("returns the directory containing workspace.md when starting in workspace root", async () => {
-    await createWorkspace({ name: "Test", purpose: "Testing", targetDir: path.join(tmpDir, "ws") });
+    await createWorkspace({ name: "Test", targetDir: path.join(tmpDir, "ws") });
     const root = findWorkspaceRoot(path.join(tmpDir, "ws"));
     expect(root).toBe(path.join(tmpDir, "ws"));
   });
 
   it("finds workspace root from a nested subdirectory", async () => {
-    await createWorkspace({ name: "Test", purpose: "Testing", targetDir: path.join(tmpDir, "ws") });
+    await createWorkspace({ name: "Test", targetDir: path.join(tmpDir, "ws") });
     const nested = path.join(tmpDir, "ws", "wiki", "daily");
     const root = findWorkspaceRoot(nested);
     expect(root).toBe(path.join(tmpDir, "ws"));
@@ -63,11 +63,10 @@ describe("loadWorkspaceConfig", () => {
 
   it("parses workspace.md frontmatter and returns typed config", async () => {
     const wsPath = path.join(tmpDir, "ws");
-    await createWorkspace({ name: "My Project", purpose: "Track work", targetDir: wsPath });
+    await createWorkspace({ name: "My Project", targetDir: wsPath });
 
     const config = loadWorkspaceConfig(wsPath);
     expect(config.name).toBe("My Project");
-    expect(config.purpose).toBe("Track work");
     expect(config.version).toBe("0.1.0");
     expect(config.created).toBeDefined();
     expect(config.backends).toEqual([]);
@@ -75,7 +74,7 @@ describe("loadWorkspaceConfig", () => {
 
   it("returns the workspaceRoot path in the config", async () => {
     const wsPath = path.join(tmpDir, "ws");
-    await createWorkspace({ name: "Test", purpose: "Testing", targetDir: wsPath });
+    await createWorkspace({ name: "Test", targetDir: wsPath });
 
     const config = loadWorkspaceConfig(wsPath);
     expect(config.workspaceRoot).toBe(wsPath);
@@ -110,17 +109,14 @@ describe("workspace isolation", () => {
     const wsA = path.join(tmpDir, "workspace-a");
     const wsB = path.join(tmpDir, "workspace-b");
 
-    await createWorkspace({ name: "Work", purpose: "Professional tasks", targetDir: wsA });
-    await createWorkspace({ name: "Personal", purpose: "Side projects", targetDir: wsB });
+    await createWorkspace({ name: "Work", targetDir: wsA });
+    await createWorkspace({ name: "Personal", targetDir: wsB });
 
     const configA = loadWorkspaceConfig(wsA);
     const configB = loadWorkspaceConfig(wsB);
 
     expect(configA.name).toBe("Work");
-    expect(configA.purpose).toBe("Professional tasks");
     expect(configB.name).toBe("Personal");
-    expect(configB.purpose).toBe("Side projects");
-
     // Configs are fully independent
     expect(configA.workspaceRoot).not.toBe(configB.workspaceRoot);
   });
@@ -129,8 +125,8 @@ describe("workspace isolation", () => {
     const wsA = path.join(tmpDir, "workspace-a");
     const wsB = path.join(tmpDir, "workspace-b");
 
-    await createWorkspace({ name: "Work", purpose: "Professional tasks", targetDir: wsA });
-    await createWorkspace({ name: "Personal", purpose: "Side projects", targetDir: wsB });
+    await createWorkspace({ name: "Work", targetDir: wsA });
+    await createWorkspace({ name: "Personal", targetDir: wsB });
 
     const rootFromA = findWorkspaceRoot(path.join(wsA, "wiki", "daily"));
     const rootFromB = findWorkspaceRoot(path.join(wsB, "wiki", "tasks"));
@@ -143,8 +139,8 @@ describe("workspace isolation", () => {
     const wsA = path.join(tmpDir, "workspace-a");
     const wsB = path.join(tmpDir, "workspace-b");
 
-    await createWorkspace({ name: "Work", purpose: "Professional tasks", targetDir: wsA });
-    await createWorkspace({ name: "Personal", purpose: "Side projects", targetDir: wsB });
+    await createWorkspace({ name: "Work", targetDir: wsA });
+    await createWorkspace({ name: "Personal", targetDir: wsB });
 
     // Each has its own workspace.md
     const contentA = fs.readFileSync(path.join(wsA, "workspace.md"), "utf-8");
@@ -169,8 +165,8 @@ describe("workspace isolation", () => {
     const wsA = path.join(tmpDir, "workspace-a");
     const wsB = path.join(tmpDir, "workspace-b");
 
-    await createWorkspace({ name: "Work", purpose: "Professional tasks", targetDir: wsA });
-    await createWorkspace({ name: "Personal", purpose: "Side projects", targetDir: wsB });
+    await createWorkspace({ name: "Work", targetDir: wsA });
+    await createWorkspace({ name: "Personal", targetDir: wsB });
 
     // Add a file to workspace A
     fs.writeFileSync(path.join(wsA, "wiki", "tasks", "task-1.md"), "# Task 1\n");

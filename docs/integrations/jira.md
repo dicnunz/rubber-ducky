@@ -6,6 +6,16 @@ Rubber-Ducky's Jira backend ingests issues into your wiki, pushes local tasks ba
 
 **Capabilities:** ingest, pull, push, comment, transition.
 
+## Connect this integration
+
+From inside a workspace, with Claude Code running:
+
+```
+/connect jira
+```
+
+`/connect` walks you through everything below — API-token creation, env vars, project discovery, an optional initial ingest. The rest of this page is reference material for what `/connect` does under the hood (and what you can edit by hand later).
+
 ## Authentication
 
 Jira uses Basic Auth with an account email plus an API token.
@@ -48,7 +58,7 @@ backends:
 | `server_url` | yes | Your Jira Cloud or Server URL. Can be overridden by `JIRA_SERVER_URL` env var. |
 | `project_key` | yes | Default project key used by `rubber-ducky ingest jira` (no args) and by `/ingest-jira` (no args). |
 
-If `ASANA_ACCESS_TOKEN` and `JIRA_EMAIL`/`JIRA_API_TOKEN` are set during `init`, the wizard auto-discovers your projects so you don't have to hunt for keys manually.
+You shouldn't need to look these up by hand. `/connect jira` calls the Jira REST API with your credentials and lets you pick the project from a list. To run discovery non-interactively from the CLI, use `rubber-ducky backend configure jira --list --json`.
 
 ## Ingest
 

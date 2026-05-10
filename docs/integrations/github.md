@@ -6,6 +6,16 @@ Rubber-Ducky's GitHub backend ingests issues and pull requests into your wiki, p
 
 **Capabilities:** ingest, push, comment.
 
+## Connect this integration
+
+From inside a workspace, with Claude Code running:
+
+```
+/connect github
+```
+
+`/connect` walks you through everything below — `gh auth login`, repo registration, an optional initial ingest. The rest of this page is reference material for what `/connect` does under the hood (and what you can edit by hand later).
+
 ## Authentication
 
 GitHub auth piggybacks on the official GitHub CLI.
@@ -47,7 +57,21 @@ backends:
 |---|---|---|
 | `repos` | yes | List of `owner/repo` strings the backend should track. Used for default-project discovery and bulk ingest. |
 
-During `init`, the wizard asks which repos to track. Add more later by editing `workspace.md`.
+GitHub repos are managed at any time — `init` doesn't ask, and you don't need to edit `workspace.md` by hand. Use `backend configure github`:
+
+```bash
+# Add one or more repos (comma-separated, dedupes against existing)
+rubber-ducky backend configure github --add-repo myorg/project-a
+rubber-ducky backend configure github --add-repo myorg/project-b,myorg/project-c
+
+# Remove a repo
+rubber-ducky backend configure github --remove-repo myorg/project-a
+
+# Replace the whole list (empty value clears it)
+rubber-ducky backend configure github --repos myorg/x,myorg/y,myorg/z
+```
+
+Inspect what's currently tracked with `rubber-ducky backend list`.
 
 ## Ingest
 

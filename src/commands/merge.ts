@@ -2,7 +2,8 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot, loadWorkspaceConfig } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 import { runMerge, resumeMerge } from "../lib/merge.js";
 import {
   formatWritePreview,
@@ -68,19 +69,11 @@ export function registerMergeCommand(program: Command): void {
 
         const workspaceRoot = findWorkspaceRoot();
         if (!workspaceRoot) {
-          const msg =
-            "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.";
-          if (jsonMode) {
-            console.log(
-              formatOutput(
-                { success: false, error: msg },
-                { json: true, humanReadable: msg }
-              )
-            );
-          } else {
-            clack.log.error(msg);
-          }
-          process.exit(1);
+          exitWithError(
+            "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+            { json: jsonMode },
+            ExitCode.NotFound,
+          );
         }
 
         // ---- Abort path ----
@@ -115,6 +108,10 @@ export function registerMergeCommand(program: Command): void {
           });
 
           if (!result.success) {
+            // Structured failure with `conflicts`. Bypass exitWithError so
+            // consumers parsing JSON see the conflicts array on the same
+            // envelope (the generic helper's `{success, error}` shape would
+            // drop it).
             if (jsonMode) {
               console.log(
                 formatOutput(
@@ -144,7 +141,7 @@ export function registerMergeCommand(program: Command): void {
                 clack.log.error(result.error);
               }
             }
-            process.exit(1);
+            process.exit(ExitCode.Unclassified);
           }
 
           await completeBackLinksAndFinalize({
@@ -154,19 +151,7 @@ export function registerMergeCommand(program: Command): void {
             yes: opts.yes,
           });
         } catch (error) {
-          const msg =
-            error instanceof Error ? error.message : "Unknown error";
-          if (jsonMode) {
-            console.log(
-              formatOutput(
-                { success: false, error: msg },
-                { json: true, humanReadable: msg }
-              )
-            );
-          } else {
-            clack.log.error(msg);
-          }
-          process.exit(1);
+          exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
         }
       }
     );
@@ -191,13 +176,11 @@ async function handleResume(
   );
 
   if (!match) {
-    const msg = `No interrupted merge found for ${asanaRef} + ${jiraRef}.`;
-    if (jsonMode) {
-      console.log(formatOutput({ success: false, error: msg }, { json: true, humanReadable: msg }));
-    } else {
-      clack.log.error(msg);
-    }
-    process.exit(1);
+    exitWithError(
+      `No interrupted merge found for ${asanaRef} + ${jiraRef}.`,
+      { json: jsonMode },
+      ExitCode.NotFound,
+    );
   }
 
   const sentinel = readSentinel(match.filePath);
@@ -205,6 +188,11 @@ async function handleResume(
   try {
     const result = resumeMerge(workspaceRoot, sentinel);
     if (!result.success) {
+      // Resume failed with a known result shape (carries `conflicts`).
+      // Emit the structured payload via formatOutput, not exitWithError —
+      // consumers parsing JSON expect the `conflicts` array on the same
+      // envelope, which exitWithError's `{success: false, error}` shape
+      // would drop.
       if (jsonMode) {
         console.log(
           formatOutput(
@@ -215,7 +203,7 @@ async function handleResume(
       } else {
         clack.log.error(result.error);
       }
-      process.exit(1);
+      process.exit(ExitCode.Unclassified);
     }
 
     await completeBackLinksAndFinalize({
@@ -225,13 +213,7 @@ async function handleResume(
       yes,
     });
   } catch (error) {
-    const msg = error instanceof Error ? error.message : "Unknown error";
-    if (jsonMode) {
-      console.log(formatOutput({ success: false, error: msg }, { json: true, humanReadable: msg }));
-    } else {
-      clack.log.error(msg);
-    }
-    process.exit(1);
+    exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
   }
 }
 
@@ -254,13 +236,11 @@ async function handleAbort(
   );
 
   if (!match) {
-    const msg = `No interrupted merge found for ${asanaRef} + ${jiraRef}.`;
-    if (jsonMode) {
-      console.log(formatOutput({ success: false, error: msg }, { json: true, humanReadable: msg }));
-    } else {
-      clack.log.error(msg);
-    }
-    process.exit(1);
+    exitWithError(
+      `No interrupted merge found for ${asanaRef} + ${jiraRef}.`,
+      { json: jsonMode },
+      ExitCode.NotFound,
+    );
   }
 
   const sentinel = readSentinel(match.filePath);
@@ -372,7 +352,7 @@ async function completeBackLinksAndFinalize(params: CompleteParams): Promise<voi
     );
 
     if (outcomes && outcomesHaveDrift(outcomes)) {
-      process.exit(1);
+      process.exit(ExitCode.ExternalError);
     }
   } else {
     clack.intro(chalk.bold("rubber-ducky merge"));
@@ -425,7 +405,7 @@ async function completeBackLinksAndFinalize(params: CompleteParams): Promise<voi
                 : "Merge complete; audit log did not persist for every post."
             )
           );
-          process.exit(1);
+          process.exit(ExitCode.ExternalError);
         }
       }
     } else {

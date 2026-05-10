@@ -5,6 +5,7 @@ import * as os from "node:os";
 import {
   getBundledTemplates,
   getBundledReferenceFiles,
+  getBundledObsidianConfig,
   scanWorkspace,
   generateDiff,
   applyFileUpdate,
@@ -119,6 +120,38 @@ describe("getBundledTemplates", () => {
 
     expect(skill).toBeDefined();
     expect(skill!.content).toContain("work-historian");
+  });
+});
+
+describe("getBundledObsidianConfig", () => {
+  it("ships community-plugins.json listing dataview", () => {
+    const cfg = getBundledObsidianConfig();
+    const cp = cfg.find((c) => c.relativePath === ".obsidian/community-plugins.json");
+
+    expect(cp).toBeDefined();
+    const enabled = JSON.parse(cp!.content);
+    expect(enabled).toContain("dataview");
+  });
+
+  it("ships dataview settings with conservative defaults", () => {
+    const cfg = getBundledObsidianConfig();
+    const dv = cfg.find((c) => c.relativePath === ".obsidian/plugins/dataview/data.json");
+
+    expect(dv).toBeDefined();
+    const settings = JSON.parse(dv!.content);
+    expect(settings.enableInlineDataview).toBe(true);
+    // JS execution must default off — security boundary.
+    expect(settings.enableInlineDataviewJs).toBe(false);
+    expect(settings.enableDataviewJs).toBe(false);
+  });
+
+  it("only emits files under .obsidian/", () => {
+    // Path-category invariant — `.obsidian/` config is its own producer,
+    // separate from `.claude/...` skills served by getBundledTemplates.
+    const cfg = getBundledObsidianConfig();
+    for (const c of cfg) {
+      expect(c.relativePath.startsWith(".obsidian/"), `unexpected path: ${c.relativePath}`).toBe(true);
+    }
   });
 });
 
@@ -247,6 +280,7 @@ describe("scanWorkspace", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     for (const t of allTemplates) {
       writeBundledFile(t.relativePath, t.content);
@@ -263,6 +297,7 @@ describe("scanWorkspace", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     // Write all files but modify the first one
     for (const t of allTemplates) {
@@ -283,6 +318,7 @@ describe("scanWorkspace", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     const result = scanWorkspace(workspacePath);
 
@@ -880,72 +916,21 @@ describe("link skill template", () => {
   });
 });
 
-describe("configure-status-mapping skill template", () => {
-  function getTemplate() {
-    return getBundledTemplates().find(
+describe("configure-status-mapping skill template — REMOVED", () => {
+  it("is no longer in the bundled templates", () => {
+    const found = getBundledTemplates().find(
       (t) => t.relativePath === ".claude/commands/configure-status-mapping.md"
-    )!;
-  }
-
-  it("exists as a bundled template", () => {
-    expect(getTemplate()).toBeDefined();
+    );
+    expect(found).toBeUndefined();
   });
 
-  it("has a description", () => {
-    const t = getTemplate();
-    expect(t.description).toBeDefined();
-    expect(t.description.length).toBeGreaterThan(0);
-  });
-
-  it("reads wiki/status-mapping.md", () => {
-    const t = getTemplate();
-    expect(t.content).toContain("wiki/status-mapping.md");
-  });
-
-  it("presents each row for confirmation", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/confirm|accept|keep/i);
-    expect(t.content).toMatch(/row|mapping|entry/i);
-  });
-
-  it("explains canonical wiki status meanings", () => {
-    const t = getTemplate();
-    // Must explain all canonical statuses
-    expect(t.content).toMatch(/backlog/);
-    expect(t.content).toMatch(/to-do/);
-    expect(t.content).toMatch(/in-progress/);
-    expect(t.content).toMatch(/in-review/);
-    expect(t.content).toMatch(/pending/);
-    expect(t.content).toMatch(/blocked/);
-    expect(t.content).toContain("done");
-    expect(t.content).toMatch(/deferred/);
-  });
-
-  it("allows users to change, add, or remove rows", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/change|edit|modify/i);
-    expect(t.content).toMatch(/add|new/i);
-    expect(t.content).toMatch(/remove|delete/i);
-  });
-
-  it("writes the updated file at the end", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/write|save|update.*file/i);
-  });
-
-  it("is safe to re-run on an already-edited file", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/re-run|existing|already|idempotent|safe/i);
-  });
-
-  it("references UBIQUITOUS_LANGUAGE or explains wiki vocabulary inline", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/UBIQUITOUS_LANGUAGE|wiki vocabulary|canonical/i);
-  });
-
-  it("walks the user through each backend", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/each backend/i);
+  it("is listed in DEPRECATED_FILES so existing workspaces drop it", async () => {
+    const { DEPRECATED_FILES } = await import("../lib/update.js");
+    const dep = DEPRECATED_FILES.find(
+      (d) => d.relativePath === ".claude/commands/configure-status-mapping.md"
+    );
+    expect(dep).toBeDefined();
+    expect(dep!.reason).toMatch(/per-integration|status mapping/i);
   });
 });
 
@@ -1037,5 +1022,67 @@ describe("triage skill template", () => {
   it("handles many-to-one rejection from merge gracefully", () => {
     const t = getTemplate();
     expect(t.content).toMatch(/already linked|many.to.one|one Jira/i);
+  });
+});
+
+describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
+  let tmpDir: string;
+
+  beforeEach(async () => {
+    const fs = await import("node:fs");
+    const os = await import("node:os");
+    const path = await import("node:path");
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rd-deprecated-test-"));
+  });
+
+  afterEach(async () => {
+    const fs = await import("node:fs");
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("flags get-setup.md as deprecated when it exists in a workspace", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { scanWorkspace } = await import("../lib/update.js");
+    const { createWorkspace } = await import("../lib/workspace.js");
+
+    await createWorkspace({ name: "x", targetDir: tmpDir });
+    // Simulate a legacy workspace with get-setup.md still present
+    fs.writeFileSync(path.join(tmpDir, ".claude/commands/get-setup.md"), "# legacy", "utf-8");
+
+    const scan = scanWorkspace(tmpDir);
+    const dep = scan.deprecated.find(
+      (c) => c.relativePath === ".claude/commands/get-setup.md"
+    );
+    expect(dep).toBeDefined();
+    expect(dep!.status).toBe("deprecated");
+  });
+
+  it("does NOT flag deprecated files when they aren't present", async () => {
+    const { scanWorkspace } = await import("../lib/update.js");
+    const { createWorkspace } = await import("../lib/workspace.js");
+
+    await createWorkspace({ name: "x", targetDir: tmpDir });
+    const scan = scanWorkspace(tmpDir);
+    const dep = scan.deprecated.find(
+      (c) => c.relativePath === ".claude/commands/get-setup.md"
+    );
+    expect(dep).toBeUndefined();
+  });
+
+  it("applyFileUpdate with action=delete removes the file from disk", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { applyFileUpdate } = await import("../lib/update.js");
+    const { createWorkspace } = await import("../lib/workspace.js");
+
+    await createWorkspace({ name: "x", targetDir: tmpDir });
+    const target = path.join(tmpDir, ".claude/commands/get-setup.md");
+    fs.writeFileSync(target, "# legacy", "utf-8");
+    expect(fs.existsSync(target)).toBe(true);
+
+    const result = applyFileUpdate(tmpDir, ".claude/commands/get-setup.md", "", "delete");
+    expect(result.applied).toBe(true);
+    expect(fs.existsSync(target)).toBe(false);
   });
 });

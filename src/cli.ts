@@ -36,7 +36,15 @@ export function createProgram(): Command {
     .name("rubber-ducky")
     .description("AI-assisted work log & second brain CLI")
     .version(VERSION, "-v, --version")
-    .option("--json", "Output structured JSON");
+    // Output conventions, agent-native by default. Auto-JSON when stdout is
+    // not a TTY; --no-json overrides for the rare piped-but-human case.
+    .option("--json", "Force JSON output (auto-enabled when stdout is not a TTY)")
+    .option("--no-json", "Force human-readable output even when piped")
+    // Default JSON responses summarize unbounded arrays as `{count, sample}`.
+    // `--verbose` returns the full arrays under the same field names. Set per
+    // command — not every command emits summarizable arrays, but the global
+    // flag means scripts can pass it without checking which command they hit.
+    .option("--verbose", "Return full arrays instead of {count, sample} envelopes in JSON output");
 
   registerInitCommand(program);
   registerFrontmatterCommand(program);

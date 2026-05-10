@@ -21,12 +21,6 @@ export interface BackendConfig {
   ref_pattern?: string;
 }
 
-export interface VocabularyOptions {
-  brands?: string[];
-  teams?: string[];
-  labels?: string[];
-}
-
 export type IngestScope = "mine" | "all" | "ask";
 
 /**
@@ -56,7 +50,11 @@ export interface RepoLabel {
 
 export interface TemplateOptions {
   name: string;
-  purpose: string;
+  /**
+   * Optional. Silent `init` doesn't collect a purpose. Tests and any future
+   * caller may set one to control the workspace.md/CLAUDE.md prelude.
+   */
+  purpose?: string;
   backends?: BackendConfig[];
   ingest_scope?: IngestScope;
   intake?: IntakeConfig;
@@ -96,11 +94,17 @@ export function generateWorkspaceMd(opts: TemplateOptions): string {
 
   const frontmatter: Record<string, unknown> = {
     name: opts.name,
-    purpose: opts.purpose,
     version: "0.1.0",
     created: new Date().toISOString().split("T")[0],
-    backends,
   };
+
+  if (opts.purpose && opts.purpose.trim()) {
+    frontmatter.purpose = opts.purpose;
+  }
+
+  if (backends.length > 0) {
+    frontmatter.backends = backends;
+  }
 
   if (opts.ingest_scope) {
     frontmatter.ingest_scope = opts.ingest_scope;
@@ -122,10 +126,12 @@ export function generateWorkspaceMd(opts: TemplateOptions): string {
     }));
   }
 
+  const purposeBlock = opts.purpose && opts.purpose.trim()
+    ? `\n${opts.purpose}\n`
+    : "";
+
   const body = `# ${opts.name}
-
-${opts.purpose}
-
+${purposeBlock}
 ## Structure
 
 - \`wiki/daily/\` — Daily work logs
@@ -135,7 +141,9 @@ ${opts.purpose}
 
 ## Configuration
 
-Edit this file's frontmatter to configure your workspace.
+Edit this file's frontmatter to configure your workspace. Add an integration
+with \`/connect <name>\` from inside Claude Code.
+
 See \`rubber-ducky doctor\` to verify configuration.
 `;
 
@@ -146,6 +154,18 @@ export function generateClaudeMd(opts: TemplateOptions): string {
   const backendNames = (opts.backends ?? []).map((b) => b.type);
   const backendSection = backendNames.length > 0
     ? `\nConfigured backends: ${backendNames.join(", ")}. Check connectivity with \`rubber-ducky backend check\`.\n\n**IMPORTANT: Never ask the user to paste API tokens, passwords, or credentials into the chat.** If a backend connectivity check fails, refer the user to @references/backend-setup.md for setup instructions.\n`
+    : `\n## Connected integrations\n\nNo integrations connected yet. Run \`/connect <name>\` from inside Claude Code to wire up a builtin (asana, jira, github) or any [Printing Press](https://github.com/mvanhorn/cli-printing-press)-generated \`*-pp-cli\` binary.\n\nOnce an integration is connected, this section will list it along with a pointer to its bridge guidance at \`.rubber-ducky/integrations/<name>.md\`.\n`;
+
+  const purposeBlock = opts.purpose && opts.purpose.trim()
+    ? `\n${opts.purpose}\n`
+    : "";
+
+  const ubiquitousReference = backendNames.length > 0
+    ? "\n\nImport and follow @UBIQUITOUS_LANGUAGE.md for all terms and conventions."
+    : "";
+
+  const ubiquitousStructureLine = backendNames.length > 0
+    ? "- `UBIQUITOUS_LANGUAGE.md` — Controlled vocabulary for this workspace\n"
     : "";
 
   const credentialGuardrails = `
@@ -162,9 +182,7 @@ Credentials belong **only** in the workspace's untracked \`.env.local\` file. If
 `;
 
   return `# ${opts.name}
-
-${opts.purpose}
-
+${purposeBlock}
 ## You are the primary interface
 
 This is a Rubber-Ducky workspace. The user works by talking to you inside Claude Code. When they describe what they want — creating tasks, logging work, capturing ideas — you make it happen.
@@ -176,15 +194,13 @@ See @references/when-to-use-cli.md for the full rationale on what goes to CLI vs
 ## Workspace structure
 
 - \`workspace.md\` — Workspace configuration (YAML frontmatter)
-- \`UBIQUITOUS_LANGUAGE.md\` — Controlled vocabulary for this workspace
-- \`wiki/daily/\` — Daily work logs (YYYY-MM-DD.md)
+${ubiquitousStructureLine}- \`wiki/daily/\` — Daily work logs (YYYY-MM-DD.md)
 - \`wiki/tasks/\` — Task pages (slugified-title.md)
 - \`wiki/projects/\` — Project pages
 - \`wiki/index.md\` — Auto-generated page index
 - \`wiki/log.md\` — Timestamped activity log
 - \`raw/\` — Immutable input files (screenshots, attachments)
-${backendSection}${credentialGuardrails}
-Import and follow @UBIQUITOUS_LANGUAGE.md for all terms and conventions.
+${backendSection}${credentialGuardrails}${ubiquitousReference}
 
 ## CLI commands
 
@@ -364,10 +380,9 @@ export function generateBackendSkills(
     }
   }
 
-  skills.push({
-    path: ".claude/commands/get-setup.md",
-    content: generateGetSetupSkill(backends),
-  });
+  // /get-setup was removed in the onboarding simplification — its job moved
+  // to the /connect skill, which the user invokes per integration. Backend
+  // skill generation now produces only the per-backend ingest skills.
 
   return skills;
 }
@@ -568,267 +583,6 @@ Example: \`/ingest-jira GEORGE-288\`
 
 - \`--mine\` — Only ingest issues assigned to the authenticated user (default)
 - \`--all\` — Ingest all issues in the project
-`;
-}
-
-function generateGetSetupSkill(backends: BackendConfig[]): string {
-  const backendChecks = backends
-    .map((b) => `rubber-ducky backend check ${b.type}`)
-    .join("\n");
-
-  const ingestableBackends = backends.filter(
-    (b) => b.type === "asana" || b.type === "jira" || b.type === "github"
-  );
-  const ingestableBackendList = ingestableBackends.length > 0
-    ? ingestableBackends.map((b) => b.type).join(", ")
-    : "(none configured)";
-  const ingestCommandLines = ingestableBackends.map((b) => {
-    if (b.type === "asana") {
-      return "- **Asana**: `rubber-ducky ingest asana --mine --json`";
-    }
-    if (b.type === "jira") {
-      return "- **Jira**: `rubber-ducky ingest jira --mine --json`";
-    }
-    return "- **GitHub**: GitHub does not have a single `--mine` ingest command — ask the user which repo to pull from, then run `/ingest-github repo:<owner/repo>` (or filter by label with `label:<owner/repo>:<label>`).";
-  });
-  const ingestCommands = ingestCommandLines.length > 0
-    ? ingestCommandLines.join("\n")
-    : "_No ingestable backends configured — skip this step._";
-
-  const configureExplanationLines: string[] = [];
-  const writeChoiceLines: string[] = [];
-  for (const b of backends) {
-    if (b.type === "jira") {
-      configureExplanationLines.push(
-        "- **Jira**: the project key is the uppercase prefix in any Jira issue URL — `https://yourorg.atlassian.net/browse/`**`ABC`**`-123` means the key is `ABC`. You don't need to find it yourself — the configure command lists your projects."
-      );
-      writeChoiceLines.push(
-        "   - Jira: `rubber-ducky backend configure jira --project-key <KEY> --json`"
-      );
-    }
-    if (b.type === "asana") {
-      configureExplanationLines.push(
-        "- **Asana**: the project GID is the long number in a project URL — `https://app.asana.com/0/`**`1234567890`**`/list`. Again, you don't need to copy it — the configure command lists your projects."
-      );
-      writeChoiceLines.push(
-        "   - Asana: `rubber-ducky backend configure asana --workspace-id <GID> --project-gid <GID> --json` (if Asana's `workspaces` list has more than one entry, ask which workspace first as its own question; then re-run `--list` with `--workspace-id <chosen>` to get that workspace's projects). **Check the JSON response for an `id_fields` array.** If `id_fields` is non-empty, the project has custom ID fields (e.g. `RINGO-123`) that can be used as filenames. Present the options to the user: each custom ID field name from `id_fields`, plus \"Task title\" as the default. If the user picks a custom ID field, run: `rubber-ducky backend configure asana --naming-source identifier --naming-case lower --identifier-field \"<field name>\" --json`. If the user picks \"Task title\" or `id_fields` is empty, run: `rubber-ducky backend configure asana --naming-source title --naming-case lower --json`. **Always set `--naming-source` and `--naming-case`** — without them, the next ingest will crash trying to open an interactive naming prompt."
-      );
-    }
-  }
-  const hasProjectDefaults = writeChoiceLines.length > 0;
-
-  const step4Block = hasProjectDefaults
-    ? `### Step 4 — Ensure each backend has a default project
-
-Ingest needs a default project for Jira (\`project_key\`) and Asana (\`project_gid\`). These are populated during \`rubber-ducky init\` when the env vars are already set, but a first-time user who adds credentials *after* init will be missing them.
-
-Before offering ingest, read \`workspace.md\`'s \`backends:\` array and verify:
-
-- **Jira**: \`project_key\` is set
-- **Asana**: \`project_gid\` and \`workspace_id\` are set
-- **GitHub**: nothing extra needed (repos are passed per ingest)
-
-**Handle backends one at a time.** If both Jira and Asana need a default, do Jira first end-to-end (fetch → present → user picks → save), then move on to Asana. Do **not** fetch both lists up front and ask one combined question — multi-backend prompts are confusing and users miss options.
-
-For each backend missing its default, do this inline — do **not** ask the user to paste values from URLs, and do **not** send them to run a separate command in their terminal:
-
-1. **Fetch the list** over the API (just this backend):
-   \`\`\`bash
-   rubber-ducky backend configure <type> --list --json
-   \`\`\`
-   This returns \`{ projects: [{ key, name }] }\` for Jira, or \`{ workspaces: [...], projects: [{ gid, name }] }\` for Asana.
-
-2. **Show the user the options** in chat — a short list of \`key — name\` (Jira) or \`name\` (Asana). Don't dump the raw JSON. If the list is long (more than ~10), show the top 10 and tell the user there are more — they can name a different one or ask to see the full list.
-
-3. **Ask one question about this backend only.** Wait for the answer before touching the next backend.
-
-4. **Write the choice** with the appropriate flag (the JSON response confirms the write):
-${writeChoiceLines.join("\n")}
-
-5. **Move to the next backend** (if any) and repeat from step 1.
-
-${configureExplanationLines.join("\n")}
-
-If the user genuinely wants to see the URL pattern instead of picking from a list, you can show it, but prefer the list flow — it's faster and error-proof.`
-    : "";
-
-  const setupSteps: string[] = [];
-
-  for (const backend of backends) {
-    if (backend.type === "github") {
-      setupSteps.push(`#### GitHub
-
-GitHub uses the \`gh\` CLI. Tell the user to run this in their terminal:
-
-\`\`\`bash
-gh auth login
-\`\`\`
-
-Then verify connectivity: \`rubber-ducky backend check github\`
-
-**Add the repos you want to track.** Repos are managed independently of the backend connection — the same command adds them at setup time and any time later when a new project starts:
-
-\`\`\`bash
-rubber-ducky backend configure github --add-repo owner/project-a
-rubber-ducky backend configure github --add-repo owner/project-b,owner/project-c
-\`\`\`
-
-Run \`rubber-ducky backend list\` to see the current set. Use \`--remove-repo owner/repo\` to drop one, or \`--repos owner/a,owner/b\` to replace the whole list. Repos can be added or removed at any time without re-running \`init\`.`);
-    }
-    if (backend.type === "asana") {
-      setupSteps.push(`#### Asana
-
-Asana uses a Personal Access Token (PAT) for authentication.
-
-**Step 1: Create a PAT**
-
-Tell the user to open this URL in their browser:
-
-> https://app.asana.com/0/my-apps
-
-Then click **Create new token**, name it something descriptive like "rubber-ducky", and copy the token.
-
-**Step 2: Add to .env.local**
-
-Tell the user to open \`.env.local\` in the workspace root (copy from \`.env.example\` if it doesn't exist) and set:
-
-\`\`\`
-export ASANA_ACCESS_TOKEN=<their-token>
-\`\`\`
-
-The CLI picks up \`.env.local\` automatically — no need to source it.
-
-**Step 3: Verify connectivity**
-
-\`\`\`bash
-rubber-ducky backend check asana
-\`\`\`
-
-If it fails, ask the user to double-check their token value in \`.env.local\`.
-
-**Step 4: Run discovery (if project/workspace not yet configured)**
-
-If the workspace config is missing \`workspace_id\` or \`project_gid\`, tell the user to run \`rubber-ducky init\` again with their token set — it will auto-discover workspaces, projects, and custom fields via the API.
-
-**Step 5: Configure task naming**
-
-Once connectivity is confirmed and the project is configured, run the naming setup:
-
-\`\`\`bash
-rubber-ducky asana configure-naming
-\`\`\`
-
-This walks the user through choosing how task filenames are generated (custom field, title, or GID) with a live preview of real filenames from their project. The result is saved to workspace.md so that all future ingests use the chosen scheme.`);
-    }
-    if (backend.type === "jira") {
-      const serverUrl = backend.server_url;
-      const urlNote = serverUrl ? ` (configured instance: \`${serverUrl}\`)` : "";
-      setupSteps.push(`#### Jira
-
-Jira uses an API token with Basic Auth for authentication${urlNote}.
-
-**Step 1: Create an API token**
-
-Tell the user to open this URL in their browser:
-
-> https://id.atlassian.com/manage-profile/security/api-tokens
-
-Then click **Create API token**, give it a label like "rubber-ducky", and copy the token.
-
-**Step 2: Add to .env.local**
-
-Tell the user to open \`.env.local\` in the workspace root (copy from \`.env.example\` if it doesn't exist) and set:
-
-\`\`\`
-export JIRA_SERVER_URL=https://yourcompany.atlassian.net
-export JIRA_EMAIL=<their-atlassian-email>
-export JIRA_API_TOKEN=<their-token>
-\`\`\`
-
-The CLI picks up \`.env.local\` automatically — no need to source it.
-
-**Step 3: Verify connectivity**
-
-\`\`\`bash
-rubber-ducky backend check jira
-\`\`\`
-
-If it fails, ask the user to double-check their credentials in \`.env.local\`.
-
-**Step 4: Run discovery**
-
-After connectivity is confirmed, tell the user to re-run \`rubber-ducky init\` with their credentials loaded — it will read \`JIRA_SERVER_URL\` from the environment, write it to workspace config, and auto-discover projects.`);
-    }
-  }
-
-  return `# Get Setup
-
-Walk through connecting the backends configured in this workspace.
-
-**IMPORTANT: Never ask the user to paste API tokens, passwords, or credentials into the chat.** All authentication happens through environment variables. Never read or display the contents of \`.env\`, \`.env.local\`, or any file that may contain secrets.
-
-## Steps
-
-### Step 1 — Check current connectivity
-
-Run each backend check via Bash to see what is already connected:
-
-\`\`\`bash
-${backendChecks}
-\`\`\`
-
-Report which backends are connected and which need setup.
-
-If all backends are connected, continue to the next step below. Do not stop here — a fresh workspace has no tasks yet, so \`/good-morning\` would have nothing to work with until something is ingested.
-
-### Step 2 — Set up unconnected backends
-
-For each backend that failed the connectivity check, tell the user:
-
-1. Open \`.env.example\` in the workspace root — it lists the exact environment variables needed for their configured backends, with links to create tokens
-2. Copy it to \`.env.local\`: \`cp .env.example .env.local\`
-3. Fill in the values (instructions for creating each token are below)
-4. The CLI picks up \`.env.local\` automatically — no manual sourcing needed
-
-Then walk through each backend's token creation steps. **The user must create tokens and set env vars themselves** — never accept credentials pasted in the chat.
-
-${setupSteps.join("\n\n")}
-
-### Step 3 — Verify
-
-After the user completes setup, re-run the connectivity checks:
-
-\`\`\`bash
-${backendChecks}
-\`\`\`
-
-Report the results. If any backend still fails, refer the user to @references/backend-setup.md for detailed troubleshooting and stop here. Otherwise continue to the next step.
-
-${step4Block}
-
-### Step 5 — Offer initial ingest
-
-Now that each backend has a default project, offer to pull the user's open work into the wiki. A fresh workspace has no tasks yet, and \`/good-morning\` needs task pages to prioritize.
-
-**Ask per backend — not one grouped question.** Take them one at a time so the user can decide each integration on its own merits. If they say yes to one and no to the next, that's fine.
-
-For each ingestable backend, ask something like:
-
-> "Want me to pull in your assigned \`<backend>\` work now? (yes / skip)"
-
-Wait for the answer, run the ingest if they agree, report the result for that backend, and then move to the next backend. Run ingest commands with \`--mine\` scope (their assigned items only — the safe default). Do **not** pass \`--all\` unless the user explicitly asks for everything in the project.
-
-${ingestCommands}
-
-Report the result for each backend (count ingested, count skipped, any errors) before moving on.
-
-If ingest succeeds and at least one task page now exists, tell the user they are ready to go and can try \`/good-morning\` to start their day — or just say "good morning", natural language works.
-
-If the user skipped, tell them they can ingest anytime with the commands above, or by saying "pull in my Asana tasks" / "pull in my Jira issues".
-
-## Output
-
-Keep it conversational and concise. One backend at a time during setup. Wait for the user to confirm they have completed each step before moving to the next.
 `;
 }
 
@@ -1461,260 +1215,15 @@ export function generateClaudeSettings(backends?: BackendConfig[]): string {
   return JSON.stringify(settings, null, 2) + "\n";
 }
 
-export function generateUbiquitousLanguageMd(vocabulary?: VocabularyOptions): string {
-  const sections: string[] = [];
-
-  sections.push(`# Ubiquitous Language
-
-Controlled vocabulary for this workspace. When terms in this glossary appear in
-\`CLAUDE.md\`, agents, skills, or wiki content, they mean the definitions below
-— not their generic English meanings. The linter validates that page metadata
-(\`tags\`, \`brands\`) stays inside this vocabulary.`);
-
-  const brandRows = vocabulary?.brands && vocabulary.brands.length > 0
-    ? vocabulary.brands.map((b) => `| ${b} | | | |`).join("\n")
-    : `| <!-- ADD --> | <!-- code --> | <!-- one-line meaning --> | <!-- aliases to avoid --> |`;
-  sections.push(`\n## Brands
-
-Brand or business-unit names this workspace tracks. Empty for workspaces that
-don't have brand-shaped axes — leave the table header in place if you don't
-need it.
-
-| Term | Code | Definition | Aliases to avoid |
-|------|------|------------|------------------|
-${brandRows}`);
-
-  sections.push(`\n## Statuses
-
-Canonical task statuses. Backend status values get mapped to these via
-\`wiki/status-mapping.md\`.
-
-| Term | Meaning |
-|------|---------|
-| backlog | Not yet scheduled |
-| to-do | Scheduled, not started |
-| in-progress | Actively being worked on |
-| in-review | Awaiting review |
-| pending | Waiting on external input |
-| blocked | Cannot proceed |
-| done | Completed |
-| deferred | Postponed indefinitely |`);
-
-  sections.push(`\n## Wiki entities
-
-The named things that live in this workspace.
-
-| Term | Definition | Aliases to avoid |
-|------|------------|------------------|
-| daily page | A YYYY-MM-DD.md file in \`wiki/daily/\` | "today's log" |
-| task page | A page in \`wiki/tasks/\` describing one work item | "ticket" (a ticket is the *external* artifact) |
-| project page | A page in \`wiki/projects/\` grouping related tasks | "epic" |
-| meeting page | A page in \`wiki/meetings/\` for substantive meetings | "meeting note doc" |
-| spike page | An investigation page in \`wiki/spikes/\` | "research doc", "RFC" |
-| activity log | The \`## Activity log\` section on a task page | "comments" (those are external) |
-| log.md | The append-only operations log at \`wiki/log.md\` | "changelog" |`);
-
-  sections.push(`\n## Task sources
-
-Where new work originates. Each becomes a value of the \`source:\` frontmatter
-field on task pages.
-
-| Term | Definition | Aliases to avoid |
-|------|------------|------------------|
-| jira | A Jira issue tracked via the Jira backend | "Jira ticket" (use "Jira issue") |
-| asana | An Asana task tracked via the Asana backend | "Asana ticket" (use "Asana task") |
-| github | A GitHub issue or pull request | "GH ticket" |
-| internal | A task that originates here, not in any external system | "ad-hoc" |`);
-
-  sections.push(`\n## Operations
-
-Verbs that name workflows and skills.
-
-| Term | Definition | Aliases to avoid |
-|------|------------|------------------|
-| Ingest | Pull data from an external backend into the wiki | "import", "sync" |
-| Push | Write a wiki task into an external backend (create or update) | "send", "post" |
-| Pull | Refresh wiki state from external backends | "fetch" |
-| Lint | Run wiki health and drift checks | "audit" |
-| Good morning | Daily ritual: prioritized morning brief | "standup" |
-| Wrap-up | Daily ritual: end-of-day summary | "EOD" (use "wrap-up") |
-| Query | Read-only historical search via the work-historian agent | "search" (search is a tool; query is the operation) |`);
-
-  sections.push(`\n## Relationships
-
-How entities connect.
-
-- **Daily ↔ Task**: a daily page references tasks worked on that day in its body wikilinks and \`tasks_touched\` frontmatter. Each task page references the daily pages it was touched on in its \`## Activity log\`.
-- **Task ↔ Project**: a task with \`project: <slug>\` belongs to the project at \`wiki/projects/<slug>.md\`. The project page lists its tasks under \`## Tasks\`.
-- **Task ↔ External**: a task with \`source: <backend>\` and \`<backend>_ref: <id>\` is linked to an external artifact. Drift between them is a linter concern.
-- **Meeting ↔ Tasks**: meeting pages cross-link to tasks discussed; tasks' activity logs reference the meeting page when relevant.`);
-
-  sections.push(`\n## Example dialogue
-
-Canonical phrasings. When an agent or skill produces user-facing text, prefer
-these forms.
-
-<!-- Add 2–3 short examples of how the user typically phrases requests, and
-how Claude responds. This anchors voice consistency for the workspace. -->`);
-
-  sections.push(`\n## Flagged ambiguities
-
-Terms that mean different things in different contexts.
-
-<!-- Add any term that has been confused at least once. Each entry takes the
-form: term — context A meaning — context B meaning — how to disambiguate. -->`);
-
-  if (vocabulary?.teams && vocabulary.teams.length > 0) {
-    sections.push(`\n## Teams\n\n| Term |\n|------|\n${vocabulary.teams.map((t) => `| ${t} |`).join("\n")}`);
-  }
-
-  if (vocabulary?.labels && vocabulary.labels.length > 0) {
-    sections.push(`\n## Labels\n\n| Term |\n|------|\n${vocabulary.labels.map((l) => `| ${l} |`).join("\n")}`);
-  } else {
-    sections.push(`\n## Labels
-
-Tags allowed on \`tags:\` frontmatter values. The linter flags any tag not in this list.
-
-| Term |
-|------|
-| <!-- ADD --> |`);
-  }
-
-  sections.push(`\n## Custom terms
-
-Workspace-specific vocabulary that doesn't fit the sections above.
-
-<!-- Add your terms here -->
-`);
-
-  return sections.join("\n");
-}
-
 /**
  * Generate the default wiki/status-mapping.md seeded during init.
  * Maps backend-native status values to the canonical wiki vocabulary.
  * Only includes sections for backends that are actually configured.
  */
-export function generateStatusMappingMd(backends?: BackendConfig[]): string {
-  const backendTypes = (backends ?? []).map((b) => b.type);
-
-  const sections: string[] = [];
-
-  sections.push(`---
-type: config
----
-
-# Status Mapping
-
-Maps backend-native status values to the canonical wiki vocabulary.
-See [[UBIQUITOUS_LANGUAGE]] for the full vocabulary reference.`);
-
-  if (backendTypes.includes("jira")) {
-    sections.push(`
-## Jira → wiki
-
-- \`Backlog\` → \`backlog\`
-- \`To Do\` → \`to-do\`
-- \`Open\` → \`to-do\`
-- \`In Progress\` → \`in-progress\`
-- \`In Review\` → \`in-review\`
-- \`Review\` → \`in-review\`
-- \`Waiting\` → \`pending\`
-- \`Pending\` → \`pending\`
-- \`On Hold\` → \`pending\`
-- \`Blocked\` → \`blocked\`
-- \`Done\` → \`done\`
-- \`Closed\` → \`done\`
-- \`Resolved\` → \`done\`
-- \`Deferred\` → \`deferred\`
-- \`Won't Do\` → \`deferred\``);
-  }
-
-  if (backendTypes.includes("asana")) {
-    sections.push(`
-## Asana → wiki
-
-- \`Backlog\` → \`backlog\`
-- \`To Do\` → \`to-do\`
-- \`In Progress\` → \`in-progress\`
-- \`In Review\` → \`in-review\`
-- \`Waiting\` → \`pending\`
-- \`Blocked\` → \`blocked\`
-- \`Done\` → \`done\`
-- \`Deferred\` → \`deferred\``);
-  }
-
-  sections.push(`
-## Wiki vocabulary
-
-| Term | Meaning |
-|------|---------|
-| backlog | Not yet scheduled |
-| to-do | Scheduled, not started |
-| in-progress | Actively being worked on |
-| in-review | Awaiting review |
-| pending | Waiting on external input |
-| blocked | Cannot proceed |
-| done | Completed |
-| deferred | Postponed indefinitely |
-
-See [[UBIQUITOUS_LANGUAGE]] for the full vocabulary reference.
-`);
-
-  return sections.join("\n");
-}
-
 /**
  * Generate a .env.example tailored to the configured backends.
  * Shows exactly which env vars the user needs to set — no more, no less.
  */
-export function generateEnvExample(backends?: BackendConfig[]): string {
-  const sections: string[] = [
-    "# Rubber-Ducky environment variables",
-    "# Copy this file to .env.local and fill in your values:",
-    "#   cp .env.example .env.local",
-    "# The rubber-ducky CLI picks up this file automatically.",
-    "",
-  ];
-
-  const backendTypes = (backends ?? []).map((b) => b.type);
-
-  if (backendTypes.includes("asana")) {
-    sections.push(
-      "# Asana — create a Personal Access Token at https://app.asana.com/0/my-apps",
-      "export ASANA_ACCESS_TOKEN=",
-      ""
-    );
-  }
-
-  if (backendTypes.includes("jira")) {
-    sections.push(
-      "# Jira — create an API token at https://id.atlassian.com/manage-profile/security/api-tokens",
-      "export JIRA_SERVER_URL=https://yourcompany.atlassian.net",
-      "export JIRA_EMAIL=",
-      "export JIRA_API_TOKEN=",
-      ""
-    );
-  }
-
-  if (backendTypes.includes("github")) {
-    sections.push(
-      "# GitHub — authenticate via: gh auth login",
-      "# No env var needed — the gh CLI manages its own auth.",
-      ""
-    );
-  }
-
-  if (backendTypes.length === 0) {
-    sections.push(
-      "# No backends configured yet. Run `rubber-ducky init` to add integrations.",
-      ""
-    );
-  }
-
-  return sections.join("\n");
-}
-
 /**
  * Generate a .gitignore for rubber-ducky workspaces.
  * Protects credentials, ignores OS/editor junk, and keeps
@@ -1727,46 +1236,6 @@ export function generateEnvExample(backends?: BackendConfig[]): string {
  * it to capture their actual voice. Optional — the draft-generator falls back
  * to neutral defaults when this file is absent.
  */
-export function generateVoiceMd(): string {
-  return `# Voice Profile
-
-This file defines the tone, style, and conventions the \`draft-generator\` agent
-uses when producing tickets, PRs, summaries, and other written artifacts on your
-behalf. Fill in the sections below to teach the agent how *you* would write.
-
-If this file is empty or missing, the draft-generator falls back to a neutral,
-professional voice.
-
-## Tone
-
-<!-- One paragraph describing the overall feel. E.g.:
-"Decisive, concise, assumes deep technical knowledge in the audience.
-Reads like a senior engineer writing to themselves." -->
-
-## Audience assumptions
-
-<!-- Who reads what you write? What can you skip explaining? E.g.:
-"Audience is technical: engineers, PMs with eng background. Skip basic
-explanations of HTTP, REST, common patterns. Define domain-specific terms once." -->
-
-## Formatting preferences
-
-<!-- E.g. bullet style, code-block usage, headings, length targets. -->
-
-## Word choices to prefer
-
-<!-- Words and phrasings you use deliberately. -->
-
-## Word choices to avoid
-
-<!-- Banned words, corporate filler, hedge phrases, etc. -->
-
-## Examples
-
-<!-- Paste 1–3 short examples of writing that sounds like you. -->
-`;
-}
-
 export function generateGitignore(): string {
   return `# Credentials — never commit tokens or secrets
 .env

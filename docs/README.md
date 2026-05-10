@@ -15,7 +15,7 @@ Reference material for users and contributors. For the project pitch and quickst
 
 ### Setup
 
-- [Getting started](./getting-started.md) — install, create or migrate a workspace, and run your first day
+- [Getting started](./getting-started.md) — install, create a workspace, run your first day, wire up integrations with `/connect`
 - [Contributing](./contributing.md) — add a backend, write a skill, testing conventions
 
 ### Integrations
@@ -23,6 +23,7 @@ Reference material for users and contributors. For the project pitch and quickst
 - [Asana](./integrations/asana.md) — auth, configuration, ingest, write-back, troubleshooting
 - [Jira](./integrations/jira.md) — auth, configuration, ingest, write-back, troubleshooting
 - [GitHub](./integrations/github.md) — auth, configuration, ingest, write-back, troubleshooting
+- [Printing Press CLIs](./integrations/pp-cli.md) — connecting `*-pp-cli` binaries (Linear, Slack, Discord, Stripe, …) via `/connect` and bridge docs
 
 ### Reference
 

@@ -2,7 +2,13 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot, loadWorkspaceConfig } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import {
+  ExitCode,
+  formatOutput,
+  resolveOutputOptions,
+} from "../lib/output.js";
+import { exitWithError as exitWithErrorShared } from "../lib/cli-errors.js";
+import { bulkIngestResultToJson } from "../lib/ingest-shared.js";
 import { requireCredentials } from "../lib/backend.js";
 import { createAsanaClient } from "../lib/asana-client.js";
 import type { AsanaClient } from "../lib/asana-client.js";
@@ -20,18 +26,12 @@ import { inferLegacyScheme } from "../lib/naming.js";
 import type { BackendConfig } from "../lib/templates.js";
 import { guardOrphanSentinel } from "./shared.js";
 
-function exitWithError(msg: string, jsonMode: boolean): never {
-  if (jsonMode) {
-    console.log(
-      formatOutput(
-        { success: false, error: msg },
-        { json: true, humanReadable: msg }
-      )
-    );
-  } else {
-    clack.log.error(msg);
-  }
-  process.exit(1);
+// Local adapter: existing call sites pass `(msg, jsonMode, code?)` — keep
+// that shape so the file's call sites stay compact, while the actual
+// implementation lives in the shared helper. `code` is required at the
+// shared layer; this adapter forwards it without supplying a default.
+function exitWithError(msg: string, jsonMode: boolean, code: ExitCode): never {
+  exitWithErrorShared(msg, { json: jsonMode }, code);
 }
 
 // ---------------------------------------------------------------------------
@@ -112,13 +112,15 @@ export function registerIngestCommand(program: Command): void {
         cmd: Command
       ) => {
         const globalOpts = cmd.parent?.parent?.opts() ?? {};
-        const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+        const out = resolveOutputOptions(globalOpts);
+        const jsonMode = out.json;
 
         const workspaceRoot = findWorkspaceRoot();
         if (!workspaceRoot) {
           exitWithError(
             "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-            jsonMode
+            jsonMode,
+            ExitCode.NotFound
           );
         }
 
@@ -131,7 +133,8 @@ export function registerIngestCommand(program: Command): void {
         } catch (error) {
           exitWithError(
             error instanceof Error ? error.message : String(error),
-            jsonMode
+            jsonMode,
+            ExitCode.AuthError
           );
         }
 
@@ -167,7 +170,8 @@ export function registerIngestCommand(program: Command): void {
               // readable error the caller (skill, script, CI) can act on.
               exitWithError(
                 "Asana naming config is not set. Run `rubber-ducky backend configure asana --naming-source <identifier|title|gid> --naming-case <preserve|lower> [--identifier-field <name>]` (for example `--naming-source title --naming-case lower`) to set it non-interactively, or `rubber-ducky asana configure-naming` in your terminal to pick interactively with a live preview.",
-                true
+                true,
+                ExitCode.InvalidInput
               );
             }
             const naming = await ensureNamingConfig({
@@ -221,7 +225,7 @@ export function registerIngestCommand(program: Command): void {
             });
 
             if (jsonMode) {
-              console.log(formatOutput(result, { json: true }));
+              console.log(formatOutput(bulkIngestResultToJson(result, out), out));
             } else {
               clack.log.success(
                 `Bulk ingest complete: ${chalk.bold(String(result.ingested))} ingested, ${chalk.bold(String(result.skipped))} skipped`
@@ -242,7 +246,7 @@ export function registerIngestCommand(program: Command): void {
         } catch (error) {
           const msg =
             error instanceof Error ? error.message : "Unknown error";
-          exitWithError(msg, jsonMode);
+          exitWithError(msg, jsonMode, ExitCode.Unclassified);
         }
       }
     );
@@ -255,13 +259,15 @@ export function registerIngestCommand(program: Command): void {
     .option("--all", "Ingest all issues (overrides ingest_scope config)")
     .action(async (ref: string | undefined, opts: { mine?: boolean; all?: boolean }, cmd: Command) => {
       const globalOpts = cmd.parent?.parent?.opts() ?? {};
-      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+      const out = resolveOutputOptions(globalOpts);
+      const jsonMode = out.json;
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
         exitWithError(
           "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-          jsonMode
+          jsonMode,
+          ExitCode.NotFound
         );
       }
 
@@ -276,7 +282,8 @@ export function registerIngestCommand(program: Command): void {
       } catch (error) {
         exitWithError(
           error instanceof Error ? error.message : String(error),
-          jsonMode
+          jsonMode,
+          ExitCode.AuthError
         );
       }
 
@@ -286,7 +293,8 @@ export function registerIngestCommand(program: Command): void {
       if (!serverUrl) {
         exitWithError(
           "No Jira server URL configured. Set JIRA_SERVER_URL in .env.local.",
-          jsonMode
+          jsonMode,
+          ExitCode.AuthError
         );
       }
 
@@ -337,7 +345,8 @@ export function registerIngestCommand(program: Command): void {
           if (!bulkProjectKey) {
             exitWithError(
               "No project specified and no project_key in Jira backend config. Use `rubber-ducky ingest jira project:KEY` or set project_key.",
-              jsonMode
+              jsonMode,
+              ExitCode.InvalidInput
             );
           }
 
@@ -350,7 +359,7 @@ export function registerIngestCommand(program: Command): void {
           });
 
           if (jsonMode) {
-            console.log(formatOutput(result, { json: true }));
+            console.log(formatOutput(bulkIngestResultToJson(result, out), out));
           } else {
             clack.log.success(
               `Ingested ${chalk.bold(String(result.ingested))} issues, skipped ${result.skipped}`
@@ -367,7 +376,7 @@ export function registerIngestCommand(program: Command): void {
       } catch (error) {
         const msg =
           error instanceof Error ? error.message : "Unknown error";
-        exitWithError(msg, jsonMode);
+        exitWithError(msg, jsonMode, ExitCode.Unclassified);
       }
     });
 }

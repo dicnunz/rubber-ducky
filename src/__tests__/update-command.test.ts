@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
-import { getBundledTemplates, getBundledReferenceFiles } from "../lib/update.js";
+import {
+  getBundledTemplates,
+  getBundledReferenceFiles,
+  getBundledObsidianConfig,
+} from "../lib/update.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
 const TSX_PATH = path.resolve(__dirname, "..", "..", "node_modules", ".bin", "tsx");
@@ -36,21 +40,26 @@ describe("update --json", () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  it("returns JSON scan result with all files as new", () => {
+  it("returns JSON scan result with all files as new (counts + action arrays only)", () => {
     const output = runCli(["--json", "update"], workspacePath);
     const result = JSON.parse(output);
 
     expect(result.success).toBe(true);
     expect(result.scan).toBeDefined();
-    expect(result.scan.newFiles.length).toBeGreaterThan(0);
-    expect(result.scan.modified.length).toBe(0);
-    expect(result.scan.unchanged.length).toBe(0);
+    expect(result.scan.counts.newFiles).toBeGreaterThan(0);
+    expect(result.scan.counts.modified).toBe(0);
+    expect(result.scan.counts.unchanged).toBe(0);
+    expect(result.scan.newFiles.length).toBe(result.scan.counts.newFiles);
+    // Default omits noisy unchanged + comparisons entirely
+    expect(result.scan.unchanged).toBeUndefined();
+    expect(result.scan.comparisons).toBeUndefined();
   });
 
-  it("returns JSON scan result with unchanged files when templates match", () => {
+  it("returns counts only (no unchanged array) when templates match", () => {
     const allTemplates = [
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
     ];
     for (const t of allTemplates) {
       const fullPath = path.join(workspacePath, t.relativePath);
@@ -62,9 +71,32 @@ describe("update --json", () => {
     const result = JSON.parse(output);
 
     expect(result.success).toBe(true);
+    expect(result.scan.counts.unchanged).toBe(allTemplates.length);
+    expect(result.scan.counts.newFiles).toBe(0);
+    expect(result.scan.counts.modified).toBe(0);
+    // The unchanged list is the noise the agent-native default suppresses.
+    expect(result.scan.unchanged).toBeUndefined();
+  });
+
+  it("--verbose includes unchanged + comparisons arrays", () => {
+    const allTemplates = [
+      ...getBundledTemplates(),
+      ...getBundledReferenceFiles(workspacePath),
+      ...getBundledObsidianConfig(),
+    ];
+    for (const t of allTemplates) {
+      const fullPath = path.join(workspacePath, t.relativePath);
+      fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+      fs.writeFileSync(fullPath, t.content, "utf-8");
+    }
+
+    const output = runCli(["--json", "--verbose", "update"], workspacePath);
+    const result = JSON.parse(output);
+
+    expect(result.scan.unchanged).toBeDefined();
     expect(result.scan.unchanged.length).toBe(allTemplates.length);
-    expect(result.scan.newFiles.length).toBe(0);
-    expect(result.scan.modified.length).toBe(0);
+    expect(result.scan.comparisons).toBeDefined();
+    expect(result.scan.comparisons.length).toBe(allTemplates.length);
   });
 
   it("detects modified files and includes diff", () => {
@@ -77,7 +109,7 @@ describe("update --json", () => {
     const output = runCli(["--json", "update"], workspacePath);
     const result = JSON.parse(output);
 
-    expect(result.scan.modified.length).toBeGreaterThanOrEqual(1);
+    expect(result.scan.counts.modified).toBeGreaterThanOrEqual(1);
     const modifiedFile = result.scan.modified.find(
       (f: { relativePath: string }) => f.relativePath === first.relativePath
     );
@@ -86,8 +118,8 @@ describe("update --json", () => {
     expect(modifiedFile.diff.length).toBeGreaterThan(0);
   });
 
-  it("each comparison has relativePath, status, and description", () => {
-    const output = runCli(["--json", "update"], workspacePath);
+  it("each comparison has relativePath, status, and description (under --verbose)", () => {
+    const output = runCli(["--json", "--verbose", "update"], workspacePath);
     const result = JSON.parse(output);
 
     for (const comp of result.scan.comparisons) {

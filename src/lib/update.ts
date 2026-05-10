@@ -9,13 +9,14 @@ export interface BundledTemplate {
   description: string;
 }
 
-export type FileStatus = "unchanged" | "modified" | "new";
+export type FileStatus = "unchanged" | "modified" | "new" | "deprecated";
 
 export interface FileComparison {
   relativePath: string;
   status: FileStatus;
   description: string;
   localContent: string | null;
+  /** Empty string for deprecated files (nothing to write). */
   bundledContent: string;
   diff: string | null;
 }
@@ -25,9 +26,120 @@ export interface UpdateScanResult {
   unchanged: FileComparison[];
   modified: FileComparison[];
   newFiles: FileComparison[];
+  /** Files present in the workspace that we now want to remove. */
+  deprecated: FileComparison[];
 }
 
-export type UpdateAction = "keep" | "overwrite" | "skip";
+export interface ScanCounts {
+  total: number;
+  unchanged: number;
+  modified: number;
+  newFiles: number;
+  deprecated: number;
+}
+
+/**
+ * Public JSON contract for `rubber-ducky update`. Default response carries
+ * counts plus the action-needed lists; `--verbose` adds the noisy `unchanged`
+ * and full `comparisons` arrays. Field shape is mode-stable.
+ */
+export interface ScanJson {
+  counts: ScanCounts;
+  modified: Array<{
+    relativePath: string;
+    status: string;
+    description: string;
+    diff: string | null;
+  }>;
+  newFiles: Array<{ relativePath: string; status: string; description: string }>;
+  deprecated: Array<{ relativePath: string; status: string; description: string }>;
+  /** Present only under `--verbose`. The unchanged list is noise for agents
+   *  that only need to know what action is required. */
+  unchanged?: Array<{ relativePath: string; status: string; description: string }>;
+  /** Present only under `--verbose`. Full per-file comparisons including
+   *  diffs for unchanged/new/deprecated files (modified diffs are already
+   *  carried by `modified[]`). */
+  comparisons?: Array<{
+    relativePath: string;
+    status: string;
+    description: string;
+    diff: string | null;
+  }>;
+}
+
+/**
+ * Shape an `UpdateScanResult` for JSON output. Pure transformation —
+ * co-located with `scanWorkspace` so the source type and its on-the-wire
+ * contract evolve together.
+ */
+export function scanResultToJson(
+  scan: UpdateScanResult,
+  opts: { verbose?: boolean },
+): ScanJson {
+  const toSummary = (c: FileComparison) => ({
+    relativePath: c.relativePath,
+    status: c.status,
+    description: c.description,
+    diff: c.diff,
+  });
+  const toShort = (c: FileComparison) => ({
+    relativePath: c.relativePath,
+    status: c.status,
+    description: c.description,
+  });
+
+  const json: ScanJson = {
+    counts: {
+      total: scan.comparisons.length,
+      unchanged: scan.unchanged.length,
+      modified: scan.modified.length,
+      newFiles: scan.newFiles.length,
+      deprecated: scan.deprecated.length,
+    },
+    modified: scan.modified.map(toSummary),
+    newFiles: scan.newFiles.map(toShort),
+    deprecated: scan.deprecated.map(toShort),
+  };
+
+  if (opts.verbose) {
+    json.unchanged = scan.unchanged.map(toShort);
+    json.comparisons = scan.comparisons.map(toSummary);
+  }
+
+  return json;
+}
+
+export type UpdateAction = "keep" | "overwrite" | "skip" | "delete";
+
+/**
+ * Files that earlier versions of rubber-ducky shipped into workspaces but
+ * are no longer part of the current bundle. When `rubber-ducky update` runs
+ * on an existing workspace, it offers to delete any of these that are still
+ * present. Each entry has a short reason for the deprecation, surfaced to
+ * the user in the diff view.
+ */
+export const DEPRECATED_FILES: Array<{ relativePath: string; reason: string }> = [
+  {
+    relativePath: ".claude/commands/get-setup.md",
+    reason:
+      "Replaced by /connect. The new skill handles all integration wiring (Asana, Jira, GitHub, plus pp-CLIs and generic CLIs) from one entry point.",
+  },
+  {
+    relativePath: ".claude/commands/configure-status-mapping.md",
+    reason:
+      "Status mapping is no longer workspace-global. Per-integration mappings live in the builtin TS modules (Asana/Jira/GitHub) or in the bridge doc at .rubber-ducky/integrations/<name>.md for non-builtins.",
+  },
+  {
+    relativePath: "wiki/status-mapping.md",
+    reason:
+      "Status mapping moved into per-integration scope. The workspace-global file is no longer maintained or read by ingest commands.",
+  },
+  {
+    relativePath: ".claude/voice.md",
+    reason:
+      "voice.md is no longer scaffolded at init. Skills that referenced it (push, ticket-writer) treat it as optional context — present-only, not required.",
+  },
+];
 
 export interface UpdateFileResult {
   relativePath: string;
@@ -1435,114 +1547,9 @@ Structure your response as:
 `,
       description: "Research partner agent — web research with source citations",
     },
-    {
-      relativePath: ".claude/commands/configure-status-mapping.md",
-      content: `# Configure Status Mapping
-
-Conversational editor for \`wiki/status-mapping.md\`. Walks the user through each backend's status mapping row by row, explains the canonical wiki vocabulary, and writes the updated file.
-
-## When to invoke
-
-Run this skill when the user asks to configure, edit, or review status mappings — e.g. "configure status mapping", "edit my status mapping", "set up status mapping", or after \`rubber-ducky init\` when prompted to customize mappings.
-
-This skill is safe to re-run on an already-edited file. It reads the current state of \`wiki/status-mapping.md\` each time, so it always reflects the latest mappings.
-
-## Behavior
-
-### Step 1 — Read the current mapping file
-
-Read \`wiki/status-mapping.md\` from the workspace root. If the file does not exist, inform the user and offer to create a default one first by running:
-
-\`\`\`
-rubber-ducky init
-\`\`\`
-
-Parse the file to identify:
-- Which backends have mapping sections (e.g. Jira, Asana)
-- The current raw → canonical mappings for each backend
-- Any custom entries the user has already added
-
-Also read \`workspace.md\` frontmatter to identify configured backends — if a configured backend is missing from the mapping file, note it so you can offer to add a section.
-
-### Step 2 — Explain the canonical wiki vocabulary
-
-Before walking through mappings, present the canonical wiki status vocabulary so the user understands what they're mapping to:
-
-| Status | Meaning |
-|--------|---------|
-| backlog | Not yet scheduled |
-| to-do | Scheduled, not started |
-| in-progress | Actively being worked on |
-| in-review | Awaiting review |
-| pending | Waiting on external input |
-| blocked | Cannot proceed |
-| done | Completed |
-| deferred | Postponed indefinitely |
-
-Reference \`UBIQUITOUS_LANGUAGE.md\` for the full vocabulary. Explain that all backend statuses get translated to one of these canonical values during ingest, so downstream features (daily briefs, linting, drift detection) work consistently.
-
-### Step 3 — Walk through each backend
-
-Process each backend section one at a time. For each backend:
-
-1. **Show the current mappings** as a numbered list:
-   \`\`\`
-   Jira → wiki mappings:
-   1. Backlog → backlog
-   2. To Do → to-do
-   3. In Progress → in-progress
-   ...
-   \`\`\`
-
-2. **For each mapping row**, ask the user:
-   - **(k) Keep** — accept this row as-is
-   - **(c) Change** — change the canonical wiki value this raw status maps to
-   - **(r) Remove** — delete this mapping row
-   - **(s) Skip to end** — accept all remaining rows for this backend as-is
-
-   Wait for the user's choice before proceeding to the next row.
-
-3. **After reviewing all existing rows**, ask:
-   - "Do you want to **add** any new mapping rows for this backend?"
-   - If yes, collect the raw backend value and the canonical wiki value for each new entry.
-   - Validate that the canonical value is one of the eight wiki statuses listed above.
-
-4. **After all backends are reviewed**, check if any configured backends from \`workspace.md\` are missing a mapping section. Offer to add a default section for each missing backend.
-
-### Step 4 — Show a summary of changes
-
-Before writing, present a summary of all changes made:
-
-\`\`\`
-Changes to wiki/status-mapping.md:
-
-Jira → wiki:
-  - Changed: "Custom Status" → was "to-do", now "in-progress"
-  - Removed: "Old Status" → "backlog"
-  - Added: "New Status" → "in-review"
-
-Asana → wiki:
-  (no changes)
-\`\`\`
-
-If no changes were made, report "No changes — your status mapping is up to date." and stop.
-
-### Step 5 — Write the updated file
-
-After the user confirms the changes, write the updated \`wiki/status-mapping.md\`. Preserve the file format:
-- \`type: config\` frontmatter
-- \`# Status Mapping\` title
-- One \`## <Backend> → wiki\` section per backend with bullet lines: \`- \\\`<raw>\\\` → \\\`<canonical>\\\`\`
-- \`## Wiki vocabulary\` reference table at the end
-
-Write the file directly using the Edit tool or Write tool.
-
-## Output
-
-A conversational, row-by-row walkthrough. Keep each prompt concise. The goal is a quick review, not a wall of text.
-`,
-      description: "Configure status mapping skill — conversational editor for wiki/status-mapping.md",
-    },
+    // configure-status-mapping skill removed: status mapping is now
+    // per-integration (handled by builtin TS modules or non-builtin
+    // bridge docs). Existing workspaces drop the file via DEPRECATED_FILES.
     {
       relativePath: ".claude/commands/triage.md",
       content: `# Triage
@@ -1724,8 +1731,183 @@ A populated meeting page with all sections filled in (or marked TBD with a quest
 `,
       description: "Meeting note skill — scaffold a structured meeting page with cross-links",
     },
+    {
+      relativePath: ".claude/commands/connect.md",
+      content: CONNECT_SKILL_CONTENT,
+      description: "Connect skill — wire an external integration into the workspace",
+    },
   ];
 }
+
+/**
+ * Bundled Obsidian vault configuration — pre-enables Dataview and ships
+ * conservative plugin settings so the vault is query-ready as soon as the
+ * user installs the Dataview community plugin.
+ *
+ * This is a separate source from `getBundledTemplates` because the path
+ * category is different (`.obsidian/...` vs `.claude/...`). `scanWorkspace`
+ * concatenates all sources so existing vaults pick these up via
+ * `rubber-ducky update`.
+ */
+export function getBundledObsidianConfig(): BundledTemplate[] {
+  return [
+    {
+      relativePath: ".obsidian/community-plugins.json",
+      content: OBSIDIAN_COMMUNITY_PLUGINS_CONTENT,
+      description:
+        "Obsidian community-plugin manifest — pre-enables Dataview so the vault picks it up once the plugin is installed via Obsidian's plugin browser",
+    },
+    {
+      relativePath: ".obsidian/plugins/dataview/data.json",
+      content: OBSIDIAN_DATAVIEW_DATA_CONTENT,
+      description:
+        "Dataview plugin settings — conservative defaults (inline queries on, JS execution off) so DQL works out of the box",
+    },
+  ];
+}
+
+// `.obsidian/community-plugins.json` is a flat array of plugin IDs Obsidian
+// should consider enabled in this vault. Listing `dataview` here means the
+// plugin is enabled the moment the user installs it from Obsidian's
+// community plugin browser — no extra toggle. Obsidian still gates community
+// plugins behind the user's "trust this vault" prompt on first open, which
+// is the right safety boundary; we're not bypassing it.
+const OBSIDIAN_COMMUNITY_PLUGINS_CONTENT = `[
+  "dataview"
+]
+`;
+
+// Dataview plugin settings. Intentionally minimal: we set only the values
+// that matter for security and basic usability and let Dataview supply its
+// own defaults for everything else, so a Dataview version bump can't drift
+// against a long list of explicit settings we forgot to update.
+//
+// - `enableInlineDataview: true`            — \`= this.field\` inline queries render
+// - `enableInlineDataviewJs: false`         — JS execution is opt-in, not on by default
+// - `enableDataviewJs: false`               — same for JS query blocks
+// - `prettyRenderInlineFields: true`        — \`field:: value\` renders as a label, not raw text
+// - `showResultCount: true`                 — table queries report match counts
+const OBSIDIAN_DATAVIEW_DATA_CONTENT = `{
+  "enableInlineDataview": true,
+  "enableInlineDataviewJs": false,
+  "enableDataviewJs": false,
+  "prettyRenderInlineFields": true,
+  "showResultCount": true
+}
+`;
+
+const CONNECT_SKILL_CONTENT = `# Connect
+
+Wire an external system into this workspace as an integration. Replaces the
+older \`/get-setup\` skill.
+
+## Arguments
+
+\`$ARGUMENTS\` — the integration to connect. Examples:
+- A builtin: \`asana\`, \`jira\`, \`github\`
+- A [Printing Press](https://github.com/mvanhorn/cli-printing-press)-generated
+  CLI: \`linear-pp-cli\`, \`slack-pp-cli\`, etc.
+- Any other CLI binary on \`$PATH\`: \`<binary-name>\`
+
+If \`$ARGUMENTS\` is empty, ask the user which integration they want.
+
+## Three dispatch paths
+
+### Path 1 — Builtin (asana | jira | github)
+
+These have hand-written CLI subcommands and skill templates. Use the existing
+discovery/configuration flow:
+
+1. **Auth.** Tell the user what env vars are needed (\`ASANA_ACCESS_TOKEN\` for
+   Asana; \`JIRA_EMAIL\` + \`JIRA_API_TOKEN\` + \`JIRA_SERVER_URL\` for Jira;
+   \`gh auth login\` for GitHub). Walk them through populating \`.env.local\`
+   if they don't already have one. **Never** accept pasted credentials in chat.
+2. **Verify connectivity.** Run \`rubber-ducky backend check <type>\`. If it
+   fails, work with the user to debug — usually missing env vars or wrong
+   server URL.
+3. **Discovery & configure.** Run \`rubber-ducky backend configure <type>\`.
+   This auto-discovers project IDs / workspace IDs / repo names and writes
+   them to \`workspace.md\`. For Asana, also run
+   \`rubber-ducky asana configure-naming\` to choose the task-page filename
+   scheme (identifier custom field, title, or GID).
+4. **Install matching skill.** The integration's ingest/push/comment skills
+   ship as templates. Run \`rubber-ducky update\` so the workspace picks them
+   up; the user picks "overwrite" / "new" for each as needed.
+5. **Update CLAUDE.md.** Append a line under \`## Connected integrations\`:
+   the integration name and a pointer to \`rubber-ducky backend list\` for
+   current config.
+6. **Optional initial ingest.** Offer to run \`/ingest-<type>\` (or its
+   \`--mine\` variant) to pull existing assigned work into the wiki.
+
+### Path 2 — pp-CLI (binary name ends in \`-pp-cli\`, or matches a press catalog entry)
+
+The [Printing Press](https://github.com/mvanhorn/cli-printing-press) generates
+agent-native Go CLIs with predictable conventions (auto-JSON on pipe, typed
+exit codes, local SQLite). Each printed CLI ships with its own per-CLI skill
+that knows how to talk to its service. Rubber-ducky's job is the bridge.
+
+1. **Check binary.** Run \`which <name>\`. If missing, check whether the
+   press itself is installed: \`which printing-press\`. If neither:
+   - If Go is on \`$PATH\`: offer to install the press with
+     \`go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest\`.
+   - If Go is not on \`$PATH\`: stop and instruct the user to install Go from
+     https://go.dev/dl, then re-run.
+   - Once the press is available, use it to print/install the requested CLI.
+2. **Inspect the CLI.** Run \`<binary> --help\` and the help for its main
+   list/get verbs. Run a small sample command (e.g.
+   \`<binary> issues list --json | head\`) to see the shape of its data — but
+   only if the user has authenticated already.
+3. **Draft a bridge guidance doc.** Create
+   \`.rubber-ducky/integrations/<name>.md\` (slug from binary, e.g.
+   \`linear\` for \`linear-pp-cli\`). The doc describes:
+   - How resources from the service map to wiki task pages (filename, frontmatter
+     fields including \`source:\`, \`ref:\`, status mapping)
+   - How to fetch (which CLI verbs to use)
+   - That the press installs a per-CLI skill (\`/<name>\`) that handles
+     service operations; rubber-ducky composes its output with
+     \`rubber-ducky page create task\` to write the wiki side
+   Walk the user through confirming each section. Don't make up status
+   mappings — ask the user, or read them from a sample command.
+4. **Update CLAUDE.md.** Append under \`## Connected integrations\`: the
+   integration name and a pointer to its bridge doc at
+   \`.rubber-ducky/integrations/<name>.md\`.
+5. **Update workspace.md.** Add to an \`integrations:\` list at the root of
+   the frontmatter (create the list if missing).
+6. **Optional initial ingest.** Offer to fetch some resources and ingest
+   into the wiki using the bridge doc's mapping.
+
+### Path 3 — Generic CLI (no \`-pp-cli\` suffix, not a builtin)
+
+Same as Path 2, but skip the press-install step. The user is responsible for
+installing the binary; assume it's already on \`$PATH\`. If \`which <name>\`
+fails, abort with a helpful error.
+
+## What this skill does NOT do
+
+- **No credential handling.** Tokens go in \`.env.local\` (or via the CLI's own
+  auth, like \`gh auth login\`). Never accept pasted credentials.
+- **No reinventing the per-integration skill.** For pp-CLIs, the press's own
+  skill is what the user invokes for service operations. For builtins, the
+  hand-written \`/ingest-asana\`, \`/ingest-jira\`, \`/ingest-github\` skills
+  exist. \`/connect\` does not author per-operation skills generically.
+- **No YAML manifest schema.** The bridge doc is markdown guidance, not
+  parsed configuration.
+
+## Re-running on an existing integration
+
+If the integration is already in \`workspace.md\` or has a bridge doc, ask:
+"This integration is already connected — re-run setup, update the bridge
+doc, or cancel?" Never silently overwrite.
+
+## Output
+
+A short summary at the end:
+- What was added (workspace.md updates, bridge doc, CLAUDE.md note)
+- Where the bridge doc lives (\`.rubber-ducky/integrations/<name>.md\` for
+  non-builtins)
+- What's available now (per-CLI skill name; ingest command; etc.)
+- One-line next-step suggestion (typically: "Want to run an initial ingest?")
+`;
 
 /**
  * Generate the complete set of reference file templates for a workspace.
@@ -1754,12 +1936,14 @@ export function getBundledReferenceFiles(
 /**
  * Scan a workspace and compare local files against bundled templates.
  * Reads workspace.md to discover configured backends so backend-specific
- * reference files are included in the scan.
+ * reference files are included in the scan. Also flags any DEPRECATED_FILES
+ * still present in the workspace so `update` can offer to delete them.
  */
 export function scanWorkspace(workspacePath: string): UpdateScanResult {
   const templates = [
     ...getBundledTemplates(),
     ...getBundledReferenceFiles(workspacePath),
+    ...getBundledObsidianConfig(),
   ];
   const comparisons: FileComparison[] = [];
 
@@ -1791,11 +1975,30 @@ export function scanWorkspace(workspacePath: string): UpdateScanResult {
     });
   }
 
+  // Deprecated files: anything in DEPRECATED_FILES that still exists in the
+  // workspace shows up as a "deprecated" comparison so update can offer to
+  // delete it.
+  for (const dep of DEPRECATED_FILES) {
+    const fullPath = path.join(workspacePath, dep.relativePath);
+    if (fs.existsSync(fullPath)) {
+      const localContent = fs.readFileSync(fullPath, "utf-8");
+      comparisons.push({
+        relativePath: dep.relativePath,
+        status: "deprecated",
+        description: `Deprecated — ${dep.reason}`,
+        localContent,
+        bundledContent: "",
+        diff: null,
+      });
+    }
+  }
+
   return {
     comparisons,
     unchanged: comparisons.filter((c) => c.status === "unchanged"),
     modified: comparisons.filter((c) => c.status === "modified"),
     newFiles: comparisons.filter((c) => c.status === "new"),
+    deprecated: comparisons.filter((c) => c.status === "deprecated"),
   };
 }
 
@@ -1850,6 +2053,11 @@ export function generateDiff(localContent: string, bundledContent: string): stri
 
 /**
  * Apply an update action to a single file.
+ *
+ * Actions:
+ * - "keep" / "skip" — no-op, file untouched
+ * - "overwrite" — write bundledContent to the file (creating parent dirs)
+ * - "delete" — remove the file from disk (used for deprecated files)
  */
 export function applyFileUpdate(
   workspacePath: string,
@@ -1862,6 +2070,15 @@ export function applyFileUpdate(
   }
 
   const fullPath = path.join(workspacePath, relativePath);
+
+  if (action === "delete") {
+    if (fs.existsSync(fullPath)) {
+      fs.rmSync(fullPath, { force: true });
+      return { relativePath, action, applied: true };
+    }
+    return { relativePath, action, applied: false };
+  }
+
   fs.mkdirSync(path.dirname(fullPath), { recursive: true });
   fs.writeFileSync(fullPath, bundledContent, "utf-8");
 

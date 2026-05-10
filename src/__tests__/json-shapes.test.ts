@@ -1,0 +1,195 @@
+/**
+ * Lib-level contract tests for every `*ToJson` shape function.
+ *
+ * Per-command response shapes live next to their source types in `lib/`.
+ * These tests pin the on-the-wire contract — default `{count, sample}`
+ * envelopes, full arrays under `--verbose`, and any per-command structural
+ * invariants (e.g. update's mode-only fields, wiki search's limit/truncate
+ * semantics) — without going through the Commander/CLI layer. New shape
+ * functions should land alongside their tests here.
+ */
+
+import { describe, it, expect } from "vitest";
+import { workspaceResultToJson, type WorkspaceResult } from "../lib/workspace.js";
+import { scanResultToJson, type UpdateScanResult, type FileComparison } from "../lib/update.js";
+import { searchResultToJson, type SearchResult, type SearchMatch } from "../lib/wiki.js";
+import {
+  bulkIngestResultToJson,
+  type BulkIngestResult,
+  type IngestResult,
+} from "../lib/ingest-shared.js";
+import { DEFAULT_SAMPLE_SIZE } from "../lib/output.js";
+
+function fileComparison(
+  relativePath: string,
+  status: FileComparison["status"],
+): FileComparison {
+  return {
+    relativePath,
+    status,
+    description: `desc-${relativePath}`,
+    localContent: status === "new" ? null : `local-${relativePath}`,
+    bundledContent: status === "deprecated" ? "" : `bundled-${relativePath}`,
+    diff: status === "modified" ? `diff-${relativePath}` : null,
+  };
+}
+
+describe("workspaceResultToJson", () => {
+  const result: WorkspaceResult = {
+    workspacePath: "/tmp/ws",
+    filesCreated: Array.from({ length: 30 }, (_, i) => `file-${i}.md`),
+    dirsCreated: Array.from({ length: 7 }, (_, i) => `dir-${i}`),
+  };
+
+  it("emits {count, sample} envelopes for both arrays by default", () => {
+    const json = workspaceResultToJson(result, { verbose: false });
+    expect(json.success).toBe(true);
+    expect(json.workspacePath).toBe("/tmp/ws");
+    expect(json.filesCreated).toMatchObject({ count: 30 });
+    expect((json.filesCreated as { sample: string[] }).sample.length).toBe(DEFAULT_SAMPLE_SIZE);
+    expect(json.dirsCreated).toMatchObject({ count: 7 });
+  });
+
+  it("emits the full arrays under --verbose", () => {
+    const json = workspaceResultToJson(result, { verbose: true });
+    expect(Array.isArray(json.filesCreated)).toBe(true);
+    expect((json.filesCreated as string[]).length).toBe(30);
+    expect(Array.isArray(json.dirsCreated)).toBe(true);
+  });
+
+  it("count + sample are always present together (even when array is empty)", () => {
+    const empty: WorkspaceResult = { workspacePath: "/x", filesCreated: [], dirsCreated: [] };
+    const json = workspaceResultToJson(empty, { verbose: false });
+    expect(json.filesCreated).toEqual({ count: 0, sample: [] });
+  });
+});
+
+describe("scanResultToJson", () => {
+  const scan: UpdateScanResult = {
+    comparisons: [
+      fileComparison("a.md", "unchanged"),
+      fileComparison("b.md", "modified"),
+      fileComparison("c.md", "new"),
+      fileComparison("d.md", "deprecated"),
+    ],
+    unchanged: [fileComparison("a.md", "unchanged")],
+    modified: [fileComparison("b.md", "modified")],
+    newFiles: [fileComparison("c.md", "new")],
+    deprecated: [fileComparison("d.md", "deprecated")],
+  };
+
+  it("default returns counts + only the action-needed lists", () => {
+    const json = scanResultToJson(scan, { verbose: false });
+    expect(json.counts).toEqual({
+      total: 4,
+      unchanged: 1,
+      modified: 1,
+      newFiles: 1,
+      deprecated: 1,
+    });
+    expect(json.modified.length).toBe(1);
+    expect(json.newFiles.length).toBe(1);
+    expect(json.deprecated.length).toBe(1);
+    // Mode-discriminated: noisy lists are absent in default mode.
+    expect(json.unchanged).toBeUndefined();
+    expect(json.comparisons).toBeUndefined();
+  });
+
+  it("--verbose adds unchanged + comparisons", () => {
+    const json = scanResultToJson(scan, { verbose: true });
+    expect(json.unchanged).toBeDefined();
+    expect(json.unchanged?.length).toBe(1);
+    expect(json.comparisons).toBeDefined();
+    expect(json.comparisons?.length).toBe(4);
+  });
+
+  it("modified entries carry diff; deprecated/new use the short shape", () => {
+    const json = scanResultToJson(scan, { verbose: false });
+    expect(json.modified[0].diff).toBe("diff-b.md");
+    // Short shape doesn't have a diff field at all
+    expect("diff" in json.newFiles[0]).toBe(false);
+    expect("diff" in json.deprecated[0]).toBe(false);
+  });
+});
+
+describe("searchResultToJson", () => {
+  function match(relativePath: string): SearchMatch {
+    return {
+      relativePath,
+      type: "task",
+      frontmatter: { title: relativePath },
+      matchingLines: [{ lineNumber: 1, text: "hit" }],
+    };
+  }
+
+  const result: SearchResult = {
+    query: "auth",
+    matches: Array.from({ length: 12 }, (_, i) => match(`task-${i}.md`)),
+    totalMatches: 12,
+  };
+
+  it("caps matches at limit and reports truncated", () => {
+    const json = searchResultToJson(result, { verbose: false, limit: 10 });
+    expect(json.totalMatches).toBe(12);
+    expect(json.returnedMatches).toBe(10);
+    expect(json.truncated).toBe(true);
+    expect(json.matches.length).toBe(10);
+  });
+
+  it("--verbose returns every match regardless of limit", () => {
+    const json = searchResultToJson(result, { verbose: true, limit: 1 });
+    expect(json.returnedMatches).toBe(12);
+    expect(json.truncated).toBe(false);
+    expect(json.matches.length).toBe(12);
+  });
+
+  it("truncated is false when limit ≥ totalMatches", () => {
+    const json = searchResultToJson(result, { verbose: false, limit: 50 });
+    expect(json.truncated).toBe(false);
+    expect(json.returnedMatches).toBe(12);
+  });
+
+  it("limit 0 returns no matches but reports total accurately", () => {
+    const json = searchResultToJson(result, { verbose: false, limit: 0 });
+    expect(json.totalMatches).toBe(12);
+    expect(json.returnedMatches).toBe(0);
+    expect(json.truncated).toBe(true);
+    expect(json.matches).toEqual([]);
+  });
+});
+
+describe("bulkIngestResultToJson", () => {
+  function ingestResult(skipped: boolean): IngestResult {
+    return { success: true, skipped, filePath: skipped ? undefined : `file-${Math.random()}.md` };
+  }
+
+  const result: BulkIngestResult = {
+    ingested: 12,
+    skipped: 2,
+    results: [
+      ...Array.from({ length: 12 }, () => ingestResult(false)),
+      ...Array.from({ length: 2 }, () => ingestResult(true)),
+    ],
+  };
+
+  it("emits {count, sample} envelope for results by default", () => {
+    const json = bulkIngestResultToJson(result, { verbose: false });
+    expect(json.success).toBe(true);
+    expect(json.ingested).toBe(12);
+    expect(json.skipped).toBe(2);
+    expect(json.results).toMatchObject({ count: 14 });
+    expect((json.results as { sample: IngestResult[] }).sample.length).toBe(DEFAULT_SAMPLE_SIZE);
+  });
+
+  it("--verbose returns the full results[]", () => {
+    const json = bulkIngestResultToJson(result, { verbose: true });
+    expect(Array.isArray(json.results)).toBe(true);
+    expect((json.results as IngestResult[]).length).toBe(14);
+  });
+
+  it("ingested + skipped equals results.length under fail-fast model", () => {
+    // Documents the current invariant — see #98 for partial-failure tolerance.
+    const json = bulkIngestResultToJson(result, { verbose: true });
+    expect(json.ingested + json.skipped).toBe((json.results as IngestResult[]).length);
+  });
+});

@@ -69,11 +69,11 @@ function checkWorkspaceConfig(workspaceRoot: string): DoctorCheck {
 
   try {
     const config = loadWorkspaceConfig(workspaceRoot);
-    if (!config.name || !config.purpose) {
+    if (!config.name) {
       return {
         name: "workspace-config",
         pass: false,
-        message: "workspace.md is missing required fields (name, purpose)",
+        message: "workspace.md is missing required field (name)",
       };
     }
     return {

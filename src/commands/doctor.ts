@@ -2,7 +2,8 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 import { runDoctor } from "../lib/doctor.js";
 import { runLinter } from "../lib/linter.js";
 
@@ -16,19 +17,11 @@ export function registerDoctorCommand(program: Command): void {
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        const msg =
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+          { json: jsonMode },
+          ExitCode.NotFound,
+        );
       }
 
       try {
@@ -64,22 +57,12 @@ export function registerDoctorCommand(program: Command): void {
         }
 
         if (!result.healthy) {
-          process.exit(1);
+          // Health check failures are an unclassified state — the user should
+          // read the per-check messages to understand what's wrong.
+          process.exit(ExitCode.Unclassified);
         }
       } catch (error) {
-        const msg =
-          error instanceof Error ? error.message : "Unknown error";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 
@@ -92,19 +75,11 @@ export function registerDoctorCommand(program: Command): void {
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        const msg =
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+          { json: jsonMode },
+          ExitCode.NotFound,
+        );
       }
 
       try {
@@ -157,19 +132,7 @@ export function registerDoctorCommand(program: Command): void {
           );
         }
       } catch (error) {
-        const msg =
-          error instanceof Error ? error.message : "Unknown error";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 }

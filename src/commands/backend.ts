@@ -6,7 +6,8 @@ import {
   loadWorkspaceConfig,
   updateWorkspaceBackend,
 } from "../lib/workspace.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 import { getBackend, checkConnectivity } from "../lib/backend.js";
 import {
   detectAsanaIdFields,
@@ -15,6 +16,15 @@ import {
 } from "../lib/backend-discovery.js";
 import { createAsanaClient } from "../lib/asana-client.js";
 import { createJiraClient } from "../lib/jira-client.js";
+
+/**
+ * Single source of truth for the "you have no backends, here's how to add
+ * one" hint. Centralized so a future change to the wiring flow ( `/connect`
+ * → some other entry point) only needs to update one string instead of
+ * hunting it down across error/info branches.
+ */
+const NO_BACKENDS_HINT =
+  "No backends configured. Run `/connect <name>` from inside Claude Code (or `rubber-ducky backend configure <type>` for direct CLI use) to add one.";
 
 interface AsanaConfigureOpts {
   workspaceId?: string;
@@ -77,19 +87,11 @@ export function registerBackendCommand(program: Command): void {
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        const msg =
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+          { json: jsonMode },
+          ExitCode.NotFound,
+        );
       }
 
       try {
@@ -126,9 +128,7 @@ export function registerBackendCommand(program: Command): void {
         } else {
           clack.intro(chalk.bold("rubber-ducky backend list"));
           if (backends.length === 0) {
-            clack.log.info(
-              "No backends configured. Use `rubber-ducky init` to add backends."
-            );
+            clack.log.info(NO_BACKENDS_HINT);
           } else {
             for (const b of backends) {
               const status = b.implemented
@@ -147,19 +147,7 @@ export function registerBackendCommand(program: Command): void {
           );
         }
       } catch (error) {
-        const msg =
-          error instanceof Error ? error.message : "Unknown error";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 
@@ -173,19 +161,11 @@ export function registerBackendCommand(program: Command): void {
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        const msg =
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+          { json: jsonMode },
+          ExitCode.NotFound,
+        );
       }
 
       try {
@@ -195,33 +175,15 @@ export function registerBackendCommand(program: Command): void {
           : config.backends;
 
         if (name && targets.length === 0) {
-          const msg = `Backend "${name}" is not configured in this workspace.`;
-          if (jsonMode) {
-            console.log(
-              formatOutput(
-                { success: false, error: msg },
-                { json: true, humanReadable: msg }
-              )
-            );
-          } else {
-            clack.log.error(msg);
-          }
-          process.exit(1);
+          exitWithError(
+            `Backend "${name}" is not configured in this workspace.`,
+            { json: jsonMode },
+            ExitCode.NotFound,
+          );
         }
 
         if (targets.length === 0) {
-          const msg = "No backends configured. Use `rubber-ducky init` to add backends.";
-          if (jsonMode) {
-            console.log(
-              formatOutput(
-                { success: false, error: msg },
-                { json: true, humanReadable: msg }
-              )
-            );
-          } else {
-            clack.log.info(msg);
-          }
-          process.exit(1);
+          exitWithError(NO_BACKENDS_HINT, { json: jsonMode }, ExitCode.NotFound);
         }
 
         const results = await Promise.all(
@@ -259,22 +221,10 @@ export function registerBackendCommand(program: Command): void {
         }
 
         if (!allOk) {
-          process.exit(1);
+          process.exit(ExitCode.ExternalError);
         }
       } catch (error) {
-        const msg =
-          error instanceof Error ? error.message : "Unknown error";
-        if (jsonMode) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 
@@ -329,18 +279,13 @@ export function registerBackendCommand(program: Command): void {
         explicitJson || (nonInteractiveFlags ? false : !process.stdout.isTTY);
       const machineOutput = explicitJson || nonInteractiveFlags;
 
+      // Local adapter for the configure command's many pre-flight failure
+      // paths. `machineOutput` is the configure-specific decision (see above
+      // — it covers --list, --project-key, etc., where the caller has
+      // explicitly opted into a machine-readable response even without
+      // --json); pass that through to the shared helper as the `json` flag.
       const fail = (msg: string): never => {
-        if (machineOutput) {
-          console.log(
-            formatOutput(
-              { success: false, error: msg },
-              { json: true, humanReadable: msg }
-            )
-          );
-        } else {
-          clack.log.error(msg);
-        }
-        process.exit(1);
+        exitWithError(msg, { json: machineOutput }, ExitCode.Unclassified);
       };
 
       const workspaceRoot = findWorkspaceRoot();

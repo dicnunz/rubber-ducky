@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { parse as parseYaml } from "yaml";
-import { createWorkspace } from "../lib/workspace.js";
+import { setupWorkspaceWithBackends } from "./helpers.js";
 import type { BackendConfig } from "../lib/templates.js";
 
 // Mock only the interactive prompt; keep the pure helpers real so we
@@ -52,14 +52,9 @@ describe("configureNaming", () => {
 
   it("writes naming fields to workspace.md for identifier+preserve", async () => {
     const targetDir = path.join(tmpDir, "ws");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "identifier",
@@ -78,14 +73,9 @@ describe("configureNaming", () => {
 
   it("writes naming fields for title source", async () => {
     const targetDir = path.join(tmpDir, "ws2");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "title",
@@ -103,14 +93,9 @@ describe("configureNaming", () => {
 
   it("writes naming fields for gid source", async () => {
     const targetDir = path.join(tmpDir, "ws3");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "gid",
@@ -128,14 +113,9 @@ describe("configureNaming", () => {
 
   it("preserves existing backend fields", async () => {
     const targetDir = path.join(tmpDir, "ws4");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     mockRunNamingPrompt.mockResolvedValueOnce({
       naming_source: "title",

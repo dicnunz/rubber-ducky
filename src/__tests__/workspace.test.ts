@@ -3,17 +3,16 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
 import { parse as parseYaml } from "yaml";
+import { setupWorkspaceWithBackends } from "./helpers.js";
 import {
   createWorkspace,
-  migrateWorkspace,
-  detectExistingContent,
   updateWorkspaceBackend,
   loadWorkspaceConfig,
   defaultRefPatternForBackend,
   refPatternForBackend,
   type WorkspaceOptions,
 } from "../lib/workspace.js";
-import type { BackendConfig, VocabularyOptions } from "../lib/templates.js";
+import type { BackendConfig } from "../lib/templates.js";
 
 describe("createWorkspace", () => {
   let tmpDir: string;
@@ -28,16 +27,16 @@ describe("createWorkspace", () => {
 
   const defaultOpts: WorkspaceOptions = {
     name: "My Workspace",
-    purpose: "Testing things",
     targetDir: "", // set per test
   };
 
-  function opts(overrides?: Partial<WorkspaceOptions>): WorkspaceOptions {
-    return {
+  function opts(overrides?: Record<string, unknown>): WorkspaceOptions {
+    const merged = {
       ...defaultOpts,
       targetDir: path.join(tmpDir, "my-workspace"),
       ...overrides,
     };
+    return { name: merged.name as string, targetDir: merged.targetDir as string };
   }
 
   describe("directory structure", () => {
@@ -98,18 +97,6 @@ describe("createWorkspace", () => {
       expect(content).toMatch(/\n---\n/);
     });
 
-    it("includes workspace name and purpose in frontmatter", async () => {
-      const result = await createWorkspace(
-        opts({ name: "Dev Log", purpose: "Track daily work" })
-      );
-      const content = fs.readFileSync(
-        path.join(result.workspacePath, "workspace.md"),
-        "utf-8"
-      );
-
-      expect(content).toContain("name: Dev Log");
-      expect(content).toContain("purpose: Track daily work");
-    });
 
     it("includes version field in frontmatter", async () => {
       const result = await createWorkspace(opts());
@@ -143,27 +130,27 @@ describe("createWorkspace", () => {
       ).toBe(true);
     });
 
-    it("includes workspace identity in CLAUDE.md", async () => {
-      const result = await createWorkspace(
-        opts({ name: "Dev Log", purpose: "Track daily work" })
-      );
-      const content = fs.readFileSync(
-        path.join(result.workspacePath, "CLAUDE.md"),
-        "utf-8"
-      );
 
-      expect(content).toContain("Dev Log");
-      expect(content).toContain("Track daily work");
-    });
 
-    it("references UBIQUITOUS_LANGUAGE.md", async () => {
+    it("does NOT reference UBIQUITOUS_LANGUAGE.md in silent init (no backends)", async () => {
       const result = await createWorkspace(opts());
       const content = fs.readFileSync(
         path.join(result.workspacePath, "CLAUDE.md"),
         "utf-8"
       );
 
-      expect(content).toContain("UBIQUITOUS_LANGUAGE.md");
+      expect(content).not.toContain("Import and follow @UBIQUITOUS_LANGUAGE.md");
+    });
+
+    it("includes a Connected integrations placeholder when no backends", async () => {
+      const result = await createWorkspace(opts());
+      const content = fs.readFileSync(
+        path.join(result.workspacePath, "CLAUDE.md"),
+        "utf-8"
+      );
+
+      expect(content).toContain("## Connected integrations");
+      expect(content).toContain("/connect");
     });
 
     it("includes CLI command reference and request mapping", async () => {
@@ -178,24 +165,6 @@ describe("createWorkspace", () => {
     });
   });
 
-  describe("UBIQUITOUS_LANGUAGE.md generation", () => {
-    it("creates UBIQUITOUS_LANGUAGE.md", async () => {
-      const result = await createWorkspace(opts());
-      expect(
-        fs.existsSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"))
-      ).toBe(true);
-    });
-
-    it("contains starter vocabulary structure", async () => {
-      const result = await createWorkspace(opts());
-      const content = fs.readFileSync(
-        path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"),
-        "utf-8"
-      );
-
-      expect(content).toContain("# Ubiquitous Language");
-    });
-  });
 
   describe("Obsidian vault compatibility", () => {
     it("creates .obsidian directory for vault recognition", async () => {
@@ -204,135 +173,49 @@ describe("createWorkspace", () => {
         fs.existsSync(path.join(result.workspacePath, ".obsidian"))
       ).toBe(true);
     });
+
+    it("pre-enables Dataview in community-plugins.json", async () => {
+      const result = await createWorkspace(opts());
+      const cpPath = path.join(result.workspacePath, ".obsidian", "community-plugins.json");
+      expect(fs.existsSync(cpPath)).toBe(true);
+      const enabled = JSON.parse(fs.readFileSync(cpPath, "utf-8"));
+      expect(enabled).toContain("dataview");
+    });
+
+    it("seeds conservative Dataview settings (inline on, JS off)", async () => {
+      const result = await createWorkspace(opts());
+      const settingsPath = path.join(
+        result.workspacePath, ".obsidian", "plugins", "dataview", "data.json",
+      );
+      expect(fs.existsSync(settingsPath)).toBe(true);
+      const settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
+      expect(settings.enableInlineDataview).toBe(true);
+      // JS execution stays opt-in for security.
+      expect(settings.enableInlineDataviewJs).toBe(false);
+      expect(settings.enableDataviewJs).toBe(false);
+    });
+
+    it("includes Obsidian config files in filesCreated", async () => {
+      const result = await createWorkspace(opts());
+      expect(result.filesCreated).toContain(".obsidian/community-plugins.json");
+      expect(result.filesCreated).toContain(".obsidian/plugins/dataview/data.json");
+    });
   });
 
   describe("backend configuration", () => {
-    it("writes backend configs into workspace.md frontmatter", async () => {
-      const backends: BackendConfig[] = [
-        { type: "github" },
-        { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
-      ];
-      const result = await createWorkspace(opts({ backends }));
-      const content = fs.readFileSync(path.join(result.workspacePath, "workspace.md"), "utf-8");
-      const match = content.match(/^---\n([\s\S]*?)\n---/);
-      const frontmatter = parseYaml(match![1]);
 
-      expect(frontmatter.backends).toHaveLength(2);
-      expect(frontmatter.backends[0].type).toBe("github");
-      expect(frontmatter.backends[1].type).toBe("jira");
-      expect(frontmatter.backends[1].server_url).toBe("https://myorg.atlassian.net");
-    });
-
-    it("produces empty backends array when none provided", async () => {
+    it("omits the backends key entirely when none provided (silent init)", async () => {
       const result = await createWorkspace(opts());
       const content = fs.readFileSync(path.join(result.workspacePath, "workspace.md"), "utf-8");
       const match = content.match(/^---\n([\s\S]*?)\n---/);
       const frontmatter = parseYaml(match![1]);
 
-      expect(frontmatter.backends).toEqual([]);
+      expect(frontmatter).not.toHaveProperty("backends");
     });
 
-    it("creates valid workspace when backends are skipped", async () => {
-      const result = await createWorkspace(opts({ backends: [] }));
-
-      expect(fs.existsSync(path.join(result.workspacePath, "workspace.md"))).toBe(true);
-      expect(fs.existsSync(path.join(result.workspacePath, "CLAUDE.md"))).toBe(true);
-      expect(fs.existsSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"))).toBe(true);
-      expect(result.filesCreated).toContain("workspace.md");
-    });
   });
 
-  describe("vocabulary in UBIQUITOUS_LANGUAGE.md", () => {
-    it("includes custom brands in UBIQUITOUS_LANGUAGE.md", async () => {
-      const vocabulary: VocabularyOptions = {
-        brands: ["Acme Corp", "Widget Co"],
-      };
-      const result = await createWorkspace(opts({ vocabulary }));
-      const content = fs.readFileSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
 
-      expect(content).toContain("## Brands");
-      expect(content).toContain("Acme Corp");
-      expect(content).toContain("Widget Co");
-    });
-
-    it("includes custom teams in UBIQUITOUS_LANGUAGE.md", async () => {
-      const vocabulary: VocabularyOptions = {
-        teams: ["Frontend", "Backend"],
-      };
-      const result = await createWorkspace(opts({ vocabulary }));
-      const content = fs.readFileSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
-
-      expect(content).toContain("## Teams");
-      expect(content).toContain("Frontend");
-      expect(content).toContain("Backend");
-    });
-
-    it("includes custom labels in UBIQUITOUS_LANGUAGE.md", async () => {
-      const vocabulary: VocabularyOptions = {
-        labels: ["urgent", "bug"],
-      };
-      const result = await createWorkspace(opts({ vocabulary }));
-      const content = fs.readFileSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
-
-      expect(content).toContain("## Labels");
-      expect(content).toContain("urgent");
-      expect(content).toContain("bug");
-    });
-
-    it("always includes status vocabulary regardless of custom vocabulary", async () => {
-      const vocabulary: VocabularyOptions = { brands: ["Test"] };
-      const result = await createWorkspace(opts({ vocabulary }));
-      const content = fs.readFileSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
-
-      expect(content).toContain("backlog");
-      expect(content).toContain("to-do");
-      expect(content).toContain("in-progress");
-      expect(content).toContain("done");
-      expect(content).toContain("deferred");
-    });
-
-    it("produces default UBIQUITOUS_LANGUAGE.md when no vocabulary is provided", async () => {
-      const result = await createWorkspace(opts());
-      const content = fs.readFileSync(path.join(result.workspacePath, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
-
-      expect(content).toContain("# Ubiquitous Language");
-      expect(content).toContain("## Statuses");
-      expect(content).toContain("## Custom terms");
-    });
-  });
-
-  describe("skill generation", () => {
-    it("generates ingest-asana skill when asana backend is configured", async () => {
-      const backends: BackendConfig[] = [
-        { type: "asana", workspace_id: "12345" },
-      ];
-      const result = await createWorkspace(opts({ backends }));
-
-      const skillPath = path.join(result.workspacePath, ".claude", "commands", "ingest-asana.md");
-      expect(fs.existsSync(skillPath)).toBe(true);
-
-      const content = fs.readFileSync(skillPath, "utf-8");
-      expect(content).toContain("Ingest Asana Task");
-      expect(content).toContain("12345");
-    });
-
-    it("includes skill in filesCreated result", async () => {
-      const backends: BackendConfig[] = [
-        { type: "asana" },
-      ];
-      const result = await createWorkspace(opts({ backends }));
-
-      expect(result.filesCreated).toContain(".claude/commands/ingest-asana.md");
-    });
-
-    it("does not generate skills when no backends configured", async () => {
-      const result = await createWorkspace(opts());
-
-      const skillPath = path.join(result.workspacePath, ".claude", "commands", "ingest-asana.md");
-      expect(fs.existsSync(skillPath)).toBe(false);
-      expect(result.filesCreated).not.toContain(".claude/commands/ingest-asana.md");
-    });
-  });
 
   describe("reference file generation", () => {
     it("creates references directory", async () => {
@@ -359,18 +242,21 @@ describe("createWorkspace", () => {
       expect(result.filesCreated).toContain("references/when-to-use-cli.md");
     });
 
-    it("creates backend-specific reference files when backends configured", async () => {
-      const backends: BackendConfig[] = [
-        { type: "github" },
-      ];
-      const result = await createWorkspace(opts({ backends }));
+    it("backend-specific reference files surface via getBundledReferenceFiles when backends are in workspace.md", async () => {
+      // createWorkspace itself no longer scaffolds per-backend reference files
+      // (no caller passes backends). The flow now is: user runs /connect, the
+      // workspace.md gets a backend entry, then `rubber-ducky update` (which
+      // calls getBundledReferenceFiles) installs the backend-specific refs.
+      const { getBundledReferenceFiles } = await import("../lib/update.js");
+      const target = path.join(tmpDir, "ws-refs");
+      await setupWorkspaceWithBackends(target, [{ type: "github" }]);
 
-      const ghPath = path.join(result.workspacePath, "references", "github-ticket-template.md");
-      expect(fs.existsSync(ghPath)).toBe(true);
-      expect(result.filesCreated).toContain("references/github-ticket-template.md");
-
-      const content = fs.readFileSync(ghPath, "utf-8");
-      expect(content).toContain("GitHub Ticket Template");
+      const refs = getBundledReferenceFiles(target);
+      const gh = refs.find(
+        (r) => r.relativePath === "references/github-ticket-template.md",
+      );
+      expect(gh).toBeDefined();
+      expect(gh!.content).toContain("GitHub Ticket Template");
     });
 
     it("does not create backend-specific files for unconfigured backends", async () => {
@@ -401,7 +287,8 @@ describe("createWorkspace", () => {
       expect(result.filesCreated.length).toBeGreaterThan(0);
       expect(result.filesCreated).toContain("workspace.md");
       expect(result.filesCreated).toContain("CLAUDE.md");
-      expect(result.filesCreated).toContain("UBIQUITOUS_LANGUAGE.md");
+      // UBIQUITOUS_LANGUAGE.md no longer ships with silent init
+      expect(result.filesCreated).not.toContain("UBIQUITOUS_LANGUAGE.md");
     });
 
     it("returns list of created directories", async () => {
@@ -434,169 +321,6 @@ describe("createWorkspace", () => {
     });
   });
 
-  describe("detectExistingContent", () => {
-    it("returns null for non-existent directory", () => {
-      const result = detectExistingContent(path.join(tmpDir, "nope"));
-      expect(result).toBeNull();
-    });
-
-    it("returns null for empty directory", () => {
-      const target = path.join(tmpDir, "empty");
-      fs.mkdirSync(target, { recursive: true });
-
-      const result = detectExistingContent(target);
-      expect(result).toBeNull();
-    });
-
-    it("returns scan result and migration plan for non-empty directory", () => {
-      const target = path.join(tmpDir, "existing");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "notes.md"), "# Notes");
-
-      const result = detectExistingContent(target);
-
-      expect(result).not.toBeNull();
-      expect(result!.scanResult.totalMdFiles).toBe(1);
-      expect(result!.migrationPlan.filesToAddFrontmatter).toContain("notes.md");
-    });
-  });
-
-  describe("migrateWorkspace", () => {
-    it("completes successfully on a non-empty directory", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "my-notes.md"), "# My Notes\nContent");
-
-      const result = await migrateWorkspace({
-        name: "Migrated Vault",
-        purpose: "Testing migration",
-        targetDir: target,
-      });
-
-      expect(result.workspacePath).toBe(target);
-      expect(result.migrated).toBe(true);
-      expect(result.filesAdopted).toContain("my-notes.md");
-    });
-
-    it("creates workspace structure alongside existing content", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "readme.md"), "# README");
-
-      await migrateWorkspace({
-        name: "Test",
-        purpose: "Testing",
-        targetDir: target,
-      });
-
-      expect(fs.existsSync(path.join(target, "wiki", "daily"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "wiki", "tasks"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "workspace.md"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "CLAUDE.md"))).toBe(true);
-    });
-
-    it("preserves existing file content", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      const originalContent = "# Important\n\nDo not lose this content.";
-      fs.writeFileSync(path.join(target, "important.md"), originalContent);
-
-      await migrateWorkspace({
-        name: "Test",
-        purpose: "Testing",
-        targetDir: target,
-      });
-
-      const content = fs.readFileSync(path.join(target, "important.md"), "utf-8");
-      expect(content).toContain("# Important");
-      expect(content).toContain("Do not lose this content.");
-    });
-
-    it("creates CLAUDE.md.backup when CLAUDE.md already exists", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      const originalClaudeMd = "# My Custom CLAUDE.md\n\nCustom instructions here.";
-      fs.writeFileSync(path.join(target, "CLAUDE.md"), originalClaudeMd);
-
-      const result = await migrateWorkspace({
-        name: "Test",
-        purpose: "Testing",
-        targetDir: target,
-      });
-
-      // Backup should exist with original content
-      expect(fs.existsSync(path.join(target, "CLAUDE.md.backup"))).toBe(true);
-      const backupContent = fs.readFileSync(path.join(target, "CLAUDE.md.backup"), "utf-8");
-      expect(backupContent).toBe(originalClaudeMd);
-
-      // New CLAUDE.md should be the bundled version (not the original)
-      const newContent = fs.readFileSync(path.join(target, "CLAUDE.md"), "utf-8");
-      expect(newContent).not.toBe(originalClaudeMd);
-    });
-
-    it("does NOT create CLAUDE.md.backup when no CLAUDE.md exists", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "notes.md"), "# Notes");
-
-      await migrateWorkspace({
-        name: "Test",
-        purpose: "Testing",
-        targetDir: target,
-      });
-
-      // No backup should exist
-      expect(fs.existsSync(path.join(target, "CLAUDE.md.backup"))).toBe(false);
-      // But CLAUDE.md should be created
-      expect(fs.existsSync(path.join(target, "CLAUDE.md"))).toBe(true);
-    });
-
-    it("includes claudeMdBackedUp in result when backup was created", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "CLAUDE.md"), "# Existing CLAUDE.md");
-
-      const result = await migrateWorkspace({
-        name: "Test",
-        purpose: "Testing",
-        targetDir: target,
-      });
-
-      expect(result.claudeMdBackedUp).toBe(true);
-    });
-
-    it("does NOT overwrite existing backup on re-run", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      const originalContent = "# My custom CLAUDE.md";
-      fs.writeFileSync(path.join(target, "CLAUDE.md"), originalContent);
-
-      // First migration — creates backup
-      await migrateWorkspace({ name: "Test", purpose: "Testing", targetDir: target });
-      const backupAfterFirst = fs.readFileSync(path.join(target, "CLAUDE.md.backup"), "utf-8");
-      expect(backupAfterFirst).toBe(originalContent);
-
-      // Second migration — backup should be preserved, not overwritten
-      const result = await migrateWorkspace({ name: "Test", purpose: "Testing", targetDir: target });
-      const backupAfterSecond = fs.readFileSync(path.join(target, "CLAUDE.md.backup"), "utf-8");
-      expect(backupAfterSecond).toBe(originalContent);
-      expect(result.claudeMdBackedUp).toBeUndefined();
-    });
-
-    it("does not set claudeMdBackedUp when no backup was needed", async () => {
-      const target = path.join(tmpDir, "vault");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "notes.md"), "# Notes");
-
-      const result = await migrateWorkspace({
-        name: "Test",
-        purpose: "Testing",
-        targetDir: target,
-      });
-
-      expect(result.claudeMdBackedUp).toBeUndefined();
-    });
-  });
 });
 
 describe("updateWorkspaceBackend", () => {
@@ -618,14 +342,9 @@ describe("updateWorkspaceBackend", () => {
 
   it("writes naming_source and naming_case to an existing Asana backend", async () => {
     const targetDir = path.join(tmpDir, "ws-update");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [
+    await setupWorkspaceWithBackends(targetDir, [
         { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
-      ],
-    });
+      ]);
 
     updateWorkspaceBackend(targetDir, "asana", {
       naming_source: "identifier",
@@ -645,30 +364,21 @@ describe("updateWorkspaceBackend", () => {
 
   it("preserves markdown body after frontmatter update", async () => {
     const targetDir = path.join(tmpDir, "ws-body");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [{ type: "asana", workspace_id: "ws-123" }],
-    });
+    await setupWorkspaceWithBackends(targetDir, [{ type: "asana", workspace_id: "ws-123" }]);
 
     updateWorkspaceBackend(targetDir, "asana", {
       naming_source: "title",
     });
 
     const content = fs.readFileSync(path.join(targetDir, "workspace.md"), "utf-8");
-    expect(content).toContain("# test");
+    // Helper derives the workspace name from the basename of `targetDir`
+    expect(content).toContain("# ws-body");
     expect(content).toContain("wiki/daily/");
   });
 
   it("writes naming_source gid without naming_case", async () => {
     const targetDir = path.join(tmpDir, "ws-gid");
-    await createWorkspace({
-      name: "test",
-      purpose: "testing",
-      targetDir,
-      backends: [{ type: "asana", workspace_id: "ws-123" }],
-    });
+    await setupWorkspaceWithBackends(targetDir, [{ type: "asana", workspace_id: "ws-123" }]);
 
     updateWorkspaceBackend(targetDir, "asana", {
       naming_source: "gid",
@@ -696,7 +406,6 @@ describe("createWorkspace + new config abstractions", () => {
     const target = path.join(tmpDir, "ws");
     const result = await createWorkspace({
       name: "Test",
-      purpose: "Testing",
       targetDir: target,
     });
 
@@ -706,37 +415,42 @@ describe("createWorkspace + new config abstractions", () => {
     expect(fs.existsSync(path.join(result.workspacePath, "wiki", "spikes", ".gitkeep"))).toBe(true);
   });
 
-  it("scaffolds .claude/voice.md template", async () => {
+  it("does NOT scaffold .claude/voice.md (no longer generated at init)", async () => {
     const target = path.join(tmpDir, "ws");
     const result = await createWorkspace({
       name: "Test",
-      purpose: "Testing",
       targetDir: target,
     });
 
     const voicePath = path.join(result.workspacePath, ".claude", "voice.md");
-    expect(fs.existsSync(voicePath)).toBe(true);
-    const content = fs.readFileSync(voicePath, "utf-8");
-    expect(content).toContain("# Voice Profile");
-    expect(content).toContain("## Tone");
+    expect(fs.existsSync(voicePath)).toBe(false);
   });
 
   it("persists intake and repo_labels via loadWorkspaceConfig", async () => {
+    // createWorkspace no longer takes intake/repo_labels — they're set by
+    // /connect or by the user editing workspace.md directly. Test the read
+    // path by writing workspace.md frontmatter manually.
     const target = path.join(tmpDir, "ws");
-    await createWorkspace({
-      name: "Test",
-      purpose: "Testing",
-      targetDir: target,
-      intake: {
-        primary_backend: "asana",
-        primary_project: "RINGO",
-        mirror_to: "jira",
-        mirror_project: "GEORGE",
-      },
-      repo_labels: [
-        { repo: "myorg/storefront", label: "repo:storefront" },
-      ],
-    });
+    await createWorkspace({ name: "Test", targetDir: target });
+
+    const wsPath = path.join(target, "workspace.md");
+    const original = fs.readFileSync(wsPath, "utf-8");
+    const fm = original.match(/^---\n([\s\S]*?)\n---/)![1];
+    const augmented =
+      `${fm}\n` +
+      `intake:\n` +
+      `  primary_backend: asana\n` +
+      `  primary_project: RINGO\n` +
+      `  mirror_to: jira\n` +
+      `  mirror_project: GEORGE\n` +
+      `repo_labels:\n` +
+      `  - repo: myorg/storefront\n` +
+      `    label: repo:storefront\n`;
+    fs.writeFileSync(
+      wsPath,
+      original.replace(/^---\n[\s\S]*?\n---/, `---\n${augmented}\n---`),
+      "utf-8",
+    );
 
     const cfg = loadWorkspaceConfig(target);
     expect(cfg.intake?.primary_backend).toBe("asana");
@@ -750,11 +464,7 @@ describe("createWorkspace + new config abstractions", () => {
 
   it("loadWorkspaceConfig returns undefined intake/repo_labels when absent", async () => {
     const target = path.join(tmpDir, "ws");
-    await createWorkspace({
-      name: "Test",
-      purpose: "Testing",
-      targetDir: target,
-    });
+    await createWorkspace({ name: "Test", targetDir: target });
 
     const cfg = loadWorkspaceConfig(target);
     expect(cfg.intake).toBeUndefined();
@@ -763,14 +473,9 @@ describe("createWorkspace + new config abstractions", () => {
 
   it("loadWorkspaceConfig surfaces backend ref_pattern", async () => {
     const target = path.join(tmpDir, "ws");
-    await createWorkspace({
-      name: "Test",
-      purpose: "Testing",
-      targetDir: target,
-      backends: [
+    await setupWorkspaceWithBackends(target, [
         { type: "jira", project_key: "GEORGE", ref_pattern: "GEORGE-\\d+" },
-      ],
-    });
+      ]);
 
     const cfg = loadWorkspaceConfig(target);
     expect(cfg.backends[0].ref_pattern).toBe("GEORGE-\\d+");

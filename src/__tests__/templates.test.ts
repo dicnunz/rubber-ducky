@@ -3,14 +3,10 @@ import { parse as parseYaml } from "yaml";
 import {
   generateWorkspaceMd,
   generateClaudeMd,
-  generateUbiquitousLanguageMd,
-  generateStatusMappingMd,
   generateBackendSkills,
   generateReferenceFiles,
   type BackendConfig,
-  type VocabularyOptions,
 } from "../lib/templates.js";
-import { parseStatusMapping } from "../lib/status-mapping.js";
 
 describe("generateWorkspaceMd", () => {
   it("produces valid YAML frontmatter", () => {
@@ -55,12 +51,12 @@ describe("generateWorkspaceMd", () => {
     expect(body).toContain("# Test");
   });
 
-  it("includes empty backends array when no backends provided", () => {
+  it("omits backends key entirely when no backends provided", () => {
     const content = generateWorkspaceMd({ name: "Test", purpose: "Testing" });
     const match = content.match(/^---\n([\s\S]*?)\n---/);
     const frontmatter = parseYaml(match![1]);
 
-    expect(frontmatter.backends).toEqual([]);
+    expect(frontmatter).not.toHaveProperty("backends");
   });
 
   it("includes backend configs in frontmatter when provided", () => {
@@ -253,21 +249,6 @@ describe("generateWorkspaceMd", () => {
   });
 });
 
-describe("generateVoiceMd", () => {
-  it("produces a non-empty markdown template", async () => {
-    const { generateVoiceMd } = await import("../lib/templates.js");
-    const content = generateVoiceMd();
-
-    expect(content).toContain("# Voice Profile");
-    expect(content).toContain("## Tone");
-    expect(content).toContain("## Audience assumptions");
-    expect(content).toContain("## Formatting preferences");
-    expect(content).toContain("## Word choices to prefer");
-    expect(content).toContain("## Word choices to avoid");
-    expect(content).toContain("## Examples");
-  });
-});
-
 describe("generateClaudeMd", () => {
   it("includes workspace identity", () => {
     const content = generateClaudeMd({ name: "Dev Log", purpose: "Daily tracking" });
@@ -276,10 +257,27 @@ describe("generateClaudeMd", () => {
     expect(content).toContain("Daily tracking");
   });
 
-  it("references UBIQUITOUS_LANGUAGE.md", () => {
-    const content = generateClaudeMd({ name: "Test", purpose: "Testing" });
+  it("references UBIQUITOUS_LANGUAGE.md when backends are configured", () => {
+    const content = generateClaudeMd({
+      name: "Test",
+      purpose: "Testing",
+      backends: [{ type: "github" }],
+    });
 
     expect(content).toContain("@UBIQUITOUS_LANGUAGE.md");
+  });
+
+  it("does NOT reference UBIQUITOUS_LANGUAGE.md when no backends are configured", () => {
+    const content = generateClaudeMd({ name: "Test", purpose: "Testing" });
+
+    expect(content).not.toContain("Import and follow @UBIQUITOUS_LANGUAGE.md");
+  });
+
+  it("includes a Connected integrations placeholder when no backends", () => {
+    const content = generateClaudeMd({ name: "Test", purpose: "Testing" });
+
+    expect(content).toContain("## Connected integrations");
+    expect(content).toContain("/connect");
   });
 
   it("includes key file pointers", () => {
@@ -367,138 +365,10 @@ describe("generateClaudeMd", () => {
   });
 });
 
-describe("generateUbiquitousLanguageMd", () => {
-  it("has a title", () => {
-    const content = generateUbiquitousLanguageMd();
-
-    expect(content).toContain("# Ubiquitous Language");
-  });
-
-  it("includes placeholder sections for terms", () => {
-    const content = generateUbiquitousLanguageMd();
-
-    // Should have some structure for adding terms
-    expect(content).toContain("##");
-  });
-
-  it("always includes status vocabulary", () => {
-    const content = generateUbiquitousLanguageMd();
-
-    expect(content).toContain("backlog");
-    expect(content).toContain("to-do");
-    expect(content).toContain("in-progress");
-    expect(content).toContain("in-review");
-    expect(content).toContain("pending");
-    expect(content).toContain("blocked");
-    expect(content).toContain("done");
-    expect(content).toContain("deferred");
-  });
-
-  it("includes status vocabulary even when custom vocabulary is provided", () => {
-    const vocabulary: VocabularyOptions = {
-      brands: ["Acme"],
-      teams: ["Frontend"],
-      labels: ["urgent"],
-    };
-    const content = generateUbiquitousLanguageMd(vocabulary);
-
-    expect(content).toContain("backlog");
-    expect(content).toContain("done");
-    expect(content).toContain("deferred");
-  });
-
-  it("includes brands section when brands are provided", () => {
-    const vocabulary: VocabularyOptions = {
-      brands: ["Acme Corp", "Widget Co"],
-    };
-    const content = generateUbiquitousLanguageMd(vocabulary);
-
-    expect(content).toContain("## Brands");
-    expect(content).toContain("Acme Corp");
-    expect(content).toContain("Widget Co");
-  });
-
-  it("includes teams section when teams are provided", () => {
-    const vocabulary: VocabularyOptions = {
-      teams: ["Frontend", "Backend", "DevOps"],
-    };
-    const content = generateUbiquitousLanguageMd(vocabulary);
-
-    expect(content).toContain("## Teams");
-    expect(content).toContain("Frontend");
-    expect(content).toContain("Backend");
-    expect(content).toContain("DevOps");
-  });
-
-  it("includes labels section when labels are provided", () => {
-    const vocabulary: VocabularyOptions = {
-      labels: ["urgent", "bug", "feature"],
-    };
-    const content = generateUbiquitousLanguageMd(vocabulary);
-
-    expect(content).toContain("## Labels");
-    expect(content).toContain("urgent");
-    expect(content).toContain("bug");
-    expect(content).toContain("feature");
-  });
-
-  it("retains the 9-section structure even when sections are empty", () => {
-    const vocabulary: VocabularyOptions = {
-      brands: ["Acme"],
-      teams: [],
-      labels: [],
-    };
-    const content = generateUbiquitousLanguageMd(vocabulary);
-
-    expect(content).toContain("## Brands");
-    // Teams is optional and only appears when explicitly populated
-    expect(content).not.toContain("## Teams");
-    // Labels stays in the template even when empty so users see where to add tags
-    expect(content).toContain("## Labels");
-  });
-
-  it("renders vocabulary terms as table rows", () => {
-    const vocabulary: VocabularyOptions = {
-      brands: ["Acme Corp"],
-    };
-    const content = generateUbiquitousLanguageMd(vocabulary);
-
-    // Brands should be in a markdown table
-    expect(content).toMatch(/\|\s*Acme Corp\s*\|/);
-  });
-
-  it("produces valid output with no vocabulary provided", () => {
-    const content = generateUbiquitousLanguageMd();
-
-    expect(content).toContain("# Ubiquitous Language");
-    expect(content).toContain("## Statuses");
-    expect(content).toContain("## Custom terms");
-  });
-});
-
 describe("generateBackendSkills", () => {
   it("returns empty array when no backends provided", () => {
     expect(generateBackendSkills()).toEqual([]);
     expect(generateBackendSkills([])).toEqual([]);
-  });
-
-  it("generates ingest-asana and get-setup skills when asana backend is configured", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const paths = skills.map((s) => s.path);
-
-    expect(skills).toHaveLength(2);
-    expect(paths).toContain(".claude/commands/ingest-asana.md");
-    expect(paths).toContain(".claude/commands/get-setup.md");
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-asana.md")!;
-    expect(ingest.content).toContain("Ingest Asana Task");
-    expect(ingest.content).toContain("/ingest-asana");
-    expect(ingest.content).toContain("rubber-ducky backend check asana");
-    expect(ingest.content).toContain("rubber-ducky ingest asana");
-    expect(ingest.content).toContain("--json");
-    expect(ingest.content).not.toContain("Asana MCP server");
   });
 
   it("asana ingest skill includes vocabulary-aware tagging post-ingest", () => {
@@ -534,43 +404,6 @@ describe("generateBackendSkills", () => {
     expect(skills[0].content).toContain("12345");
   });
 
-  it("generates ingest-github and get-setup skills when github backend is configured", () => {
-    const backends: BackendConfig[] = [
-      { type: "github" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const paths = skills.map((s) => s.path);
-
-    expect(skills).toHaveLength(2);
-    expect(paths).toContain(".claude/commands/ingest-github.md");
-    expect(paths).toContain(".claude/commands/get-setup.md");
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-github.md")!;
-    expect(ingest.content).toContain("Ingest GitHub");
-    expect(ingest.content).toContain("/ingest-github");
-    expect(ingest.content).toContain("rubber-ducky backend check github");
-    expect(ingest.content).toContain("issue");
-    expect(ingest.content).toContain("PR");
-  });
-
-  it("generates ingest-jira and get-setup skills when jira backend is configured", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const paths = skills.map((s) => s.path);
-
-    expect(skills).toHaveLength(2);
-    expect(paths).toContain(".claude/commands/ingest-jira.md");
-    expect(paths).toContain(".claude/commands/get-setup.md");
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-jira.md")!;
-    expect(ingest.content).toContain("Ingest Jira");
-    expect(ingest.content).toContain("/ingest-jira");
-    expect(ingest.content).toContain("rubber-ducky backend check jira");
-    expect(ingest.content).toContain("rubber-ducky ingest jira");
-    expect(ingest.content).toContain("--json");
-    expect(ingest.content).not.toContain("Atlassian Remote MCP server");
-  });
-
   it("jira ingest skill includes vocabulary-aware tagging post-ingest", () => {
     const backends: BackendConfig[] = [
       { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
@@ -602,22 +435,6 @@ describe("generateBackendSkills", () => {
 
     expect(skills[0].content).toContain("https://myorg.atlassian.net");
     expect(skills[0].content).toContain("GEORGE");
-  });
-
-  it("generates ingest skills and get-setup for all three backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "github" },
-      { type: "asana" },
-      { type: "jira" },
-    ];
-    const skills = generateBackendSkills(backends);
-
-    expect(skills).toHaveLength(4);
-    const paths = skills.map((s) => s.path);
-    expect(paths).toContain(".claude/commands/ingest-github.md");
-    expect(paths).toContain(".claude/commands/ingest-asana.md");
-    expect(paths).toContain(".claude/commands/ingest-jira.md");
-    expect(paths).toContain(".claude/commands/get-setup.md");
   });
 
   it("all ingest skills include vocabulary scanning instructions", () => {
@@ -681,177 +498,6 @@ describe("generateBackendSkills", () => {
     }
   });
 
-  it("get-setup skill uses PAT/API token instructions instead of MCP for Asana/Jira", () => {
-    const backends: BackendConfig[] = [
-      { type: "github" },
-      { type: "asana" },
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("# Get Setup");
-    expect(setup.content).toContain("rubber-ducky backend check github");
-    expect(setup.content).toContain("rubber-ducky backend check asana");
-    expect(setup.content).toContain("rubber-ducky backend check jira");
-    expect(setup.content).toContain("gh auth login");
-    // Asana uses PAT, not MCP OAuth
-    expect(setup.content).toContain("ASANA_ACCESS_TOKEN");
-    expect(setup.content).toContain("Personal Access Token");
-    expect(setup.content).not.toContain("mcp.asana.com");
-    expect(setup.content).not.toContain("/mcp");
-    expect(setup.content).not.toContain("claude mcp add --transport sse asana");
-    // Jira uses API token, not MCP OAuth
-    expect(setup.content).toContain("JIRA_EMAIL");
-    expect(setup.content).toContain("JIRA_API_TOKEN");
-    expect(setup.content).not.toContain("mcp.atlassian.com");
-    expect(setup.content).not.toContain("claude mcp add --transport sse atlassian-remote");
-    expect(setup.content).toContain("Never ask the user to paste API tokens");
-  });
-
-  it("get-setup skill includes jira server URL when configured", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("https://myorg.atlassian.net");
-  });
-
-  it("get-setup skill for asana-only workspace guides PAT creation", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("Personal Access Token");
-    expect(setup.content).toContain("ASANA_ACCESS_TOKEN");
-    expect(setup.content).toContain("rubber-ducky backend check asana");
-    expect(setup.content).toContain("environment variable");
-    expect(setup.content).not.toContain("OAuth");
-    expect(setup.content).not.toContain("MCP server");
-  });
-
-  it("get-setup skill for jira-only workspace guides API token creation", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://example.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("API token");
-    expect(setup.content).toContain("JIRA_EMAIL");
-    expect(setup.content).toContain("JIRA_API_TOKEN");
-    expect(setup.content).toContain("rubber-ducky backend check jira");
-    expect(setup.content).toContain("environment variable");
-    expect(setup.content).not.toContain("OAuth");
-    expect(setup.content).not.toContain("MCP server");
-  });
-
-  it("get-setup skill instructs Claude to run configure-naming after Asana credential verification", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345", project_gid: "67890" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("rubber-ducky asana configure-naming");
-  });
-
-  it("get-setup skill does not mention configure-naming for non-Asana backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).not.toContain("configure-naming");
-  });
-
-  it("get-setup skill mentions re-running init for discovery when config incomplete", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana" },
-      { type: "jira", server_url: "https://example.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("rubber-ducky init");
-    expect(setup.content).toContain("auto-discover");
-  });
-
-  it("get-setup skill runs backend configure non-interactively before ingest", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345", project_gid: "67890" },
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("Step 4 — Ensure each backend has a default project");
-    // Non-interactive flow — Bash tool can't render clack prompts.
-    expect(setup.content).toContain("rubber-ducky backend configure <type> --list --json");
-    expect(setup.content).toContain("--project-key <KEY>");
-    expect(setup.content).toContain("--project-gid <GID>");
-    // Explanation blurbs for URL patterns still present as a fallback.
-    expect(setup.content).toContain("/browse/");
-    expect(setup.content).toContain("app.asana.com/0/");
-  });
-
-  it("get-setup skill handles multiple backends one at a time in both configure and ingest", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana" },
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    // Step 4 must instruct the agent to do configure one backend at a time,
-    // not fetch all lists up front and ask a combined question.
-    expect(setup.content).toMatch(/one at a time/i);
-    expect(setup.content).toMatch(/do \*\*not\*\* fetch both lists up front/i);
-
-    // Step 5 must instruct the agent to ask per-backend for ingest, too.
-    expect(setup.content).toMatch(/ask per backend — not one grouped question/i);
-  });
-
-  it("get-setup skill offers initial ingest for asana and jira backends", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345", project_gid: "67890" },
-      { type: "jira", server_url: "https://myorg.atlassian.net" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("Step 5 — Offer initial ingest");
-    expect(setup.content).toContain("rubber-ducky ingest asana --mine --json");
-    expect(setup.content).toContain("rubber-ducky ingest jira --mine --json");
-    // --mine is the safe default; --all is only mentioned in a do-not warning
-    expect(setup.content).toMatch(/do \*\*not\*\* pass `--all`/i);
-  });
-
-  it("get-setup skill offers github ingest via /ingest-github when github backend present", () => {
-    const backends: BackendConfig[] = [{ type: "github" }];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).toContain("Step 5 — Offer initial ingest");
-    expect(setup.content).toContain("/ingest-github");
-  });
-
-  it("get-setup skill omits the Step 4 default-project flow for github-only setups but still surfaces the github repo configure command", () => {
-    // GitHub doesn't have a single "default project" — but it does have a
-    // tracked-repos list managed via `backend configure github --add-repo`.
-    const backends: BackendConfig[] = [{ type: "github" }];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    expect(setup.content).not.toContain("Step 4 — Ensure each backend has a default project");
-    expect(setup.content).toContain("rubber-ducky backend configure github --add-repo");
-  });
-
   it("ingest-jira skill recovers inline via list+set on missing project_key", () => {
     const backends: BackendConfig[] = [
       { type: "jira", server_url: "https://myorg.atlassian.net" },
@@ -878,42 +524,6 @@ describe("generateBackendSkills", () => {
     expect(ingest.content).toMatch(/do not ask the user to look it up/i);
   });
 
-  it("get-setup skill instructs Claude to check for custom ID fields before setting naming defaults", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345", project_gid: "67890" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    // The template should reference id_fields so Claude checks the configure response
-    expect(setup.content).toContain("id_fields");
-    // Should instruct to ask the user about custom ID fields when detected
-    expect(setup.content).toMatch(/custom.*ID.*field/i);
-    // Should instruct to use --naming-source identifier when user picks an ID field
-    expect(setup.content).toContain("--naming-source identifier");
-    expect(setup.content).toContain("--identifier-field");
-  });
-
-  it("get-setup skill defaults to title naming silently when no custom ID fields found", () => {
-    const backends: BackendConfig[] = [
-      { type: "asana", workspace_id: "12345", project_gid: "67890" },
-    ];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md")!;
-
-    // Should still mention title + lower as the default when no ID fields
-    expect(setup.content).toContain("--naming-source title");
-    expect(setup.content).toContain("--naming-case lower");
-  });
-
-  it("get-setup skill skips ingest step when no ingestable backends are configured", () => {
-    const backends: BackendConfig[] = [];
-    const skills = generateBackendSkills(backends);
-    const setup = skills.find((s) => s.path === ".claude/commands/get-setup.md");
-
-    // No backends at all means no get-setup skill is generated.
-    expect(setup).toBeUndefined();
-  });
 });
 
 describe("generateClaudeMd natural-language triggers", () => {
@@ -1112,66 +722,5 @@ describe("generateReferenceFiles", () => {
     const paths = refs.map((r) => r.path);
 
     expect(paths).not.toContain("references/backend-setup.md");
-  });
-});
-
-describe("generateStatusMappingMd", () => {
-  it("includes type: config frontmatter", () => {
-    const content = generateStatusMappingMd();
-    const match = content.match(/^---\n([\s\S]*?)\n---/);
-    expect(match).not.toBeNull();
-    const frontmatter = parseYaml(match![1]);
-    expect(frontmatter.type).toBe("config");
-  });
-
-  it("includes Jira section when Jira backend is configured", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://x.atlassian.net" },
-    ];
-    const content = generateStatusMappingMd(backends);
-    expect(content).toContain("## Jira → wiki");
-    expect(content).toContain("`In Progress` → `in-progress`");
-    expect(content).not.toContain("## Asana → wiki");
-  });
-
-  it("includes Asana section when Asana backend is configured", () => {
-    const backends: BackendConfig[] = [{ type: "asana" }];
-    const content = generateStatusMappingMd(backends);
-    expect(content).toContain("## Asana → wiki");
-    expect(content).toContain("`In Progress` → `in-progress`");
-    expect(content).not.toContain("## Jira → wiki");
-  });
-
-  it("includes both sections when both backends are configured", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://x.atlassian.net" },
-      { type: "asana" },
-    ];
-    const content = generateStatusMappingMd(backends);
-    expect(content).toContain("## Jira → wiki");
-    expect(content).toContain("## Asana → wiki");
-  });
-
-  it("includes no backend sections when no backends are configured", () => {
-    const content = generateStatusMappingMd();
-    expect(content).not.toContain("## Jira → wiki");
-    expect(content).not.toContain("## Asana → wiki");
-  });
-
-  it("always includes Wiki vocabulary section", () => {
-    const content = generateStatusMappingMd();
-    expect(content).toContain("## Wiki vocabulary");
-    expect(content).toContain("UBIQUITOUS_LANGUAGE");
-  });
-
-  it("is parseable by the status-mapping parser", () => {
-    const backends: BackendConfig[] = [
-      { type: "jira", server_url: "https://x.atlassian.net" },
-      { type: "asana" },
-    ];
-    const content = generateStatusMappingMd(backends);
-    const mapping = parseStatusMapping(content);
-    expect(mapping.jira["in progress"]).toBe("in-progress");
-    expect(mapping.asana["done"]).toBe("done");
   });
 });

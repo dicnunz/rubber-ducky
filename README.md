@@ -29,7 +29,7 @@ npm install
 npm run build
 npm link                          # makes `rubber-ducky` available globally
 
-rubber-ducky init my-work-log     # interactive wizard: name, purpose, backends
+rubber-ducky init my-work-log     # silent — creates a minimal workspace in seconds
 ```
 
 Open `my-work-log/` in Obsidian as a vault, then:
@@ -42,18 +42,19 @@ claude                            # start Claude Code in your workspace
 Inside Claude Code:
 
 ```
-/get-setup      # if you configured backends — finishes tokens, naming, connectivity
-good morning    # creates today's daily page and gives you a prioritized brief
+good morning            # creates today's daily page and gives you a prioritized brief
+/connect asana          # (optional, later) wire up an integration — Asana, Jira, GitHub,
+                        # or any Printing Press *-pp-cli (Linear, Slack, Discord, …)
 ```
 
-Talk to Claude about your work throughout the day; it handles the bookkeeping.
+Talk to Claude about your work throughout the day; it handles the bookkeeping. Integrations are added on demand — a workspace with no integrations is a perfectly valid daily log.
 
-For the full walkthrough (including migrating an existing Obsidian vault) see [Getting started](./docs/getting-started.md).
+For the full walkthrough see [Getting started](./docs/getting-started.md).
 
 ## Documentation
 
-- **[Getting started](./docs/getting-started.md)** — fresh installs, existing-vault migrations, first-day walkthrough.
-- **Integrations** — [Asana](./docs/integrations/asana.md) · [Jira](./docs/integrations/jira.md) · [GitHub](./docs/integrations/github.md).
+- **[Getting started](./docs/getting-started.md)** — install, create a workspace, first-day walkthrough.
+- **Integrations** — [Asana](./docs/integrations/asana.md) · [Jira](./docs/integrations/jira.md) · [GitHub](./docs/integrations/github.md) · [Printing Press CLIs](./docs/integrations/pp-cli.md) (Linear, Slack, Discord, …).
 - **[CLI reference](./docs/cli-reference.md)** — every `rubber-ducky` command with examples.
 - **[Skills reference](./docs/skills-reference.md)** — every Claude Code skill grouped by workflow.
 - **[Architecture](./docs/architecture.md)** — the three-layer model, why REST over MCP, the CLI-vs-Claude split.

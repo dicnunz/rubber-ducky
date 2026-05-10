@@ -2,8 +2,9 @@ import { Command } from "commander";
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot } from "../lib/workspace.js";
-import { rebuildIndex, appendLog, searchWiki } from "../lib/wiki.js";
-import { formatOutput } from "../lib/output.js";
+import { rebuildIndex, appendLog, searchWiki, searchResultToJson } from "../lib/wiki.js";
+import { ExitCode, formatOutput, resolveOutputOptions, type OutputOptions } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerIndexCommand(program: Command): void {
   const index = program
@@ -15,17 +16,17 @@ export function registerIndexCommand(program: Command): void {
     .description("Regenerate wiki/index.md with grouped tables")
     .action(async (_opts: unknown, cmd: Command) => {
       const globalOpts = cmd.parent?.parent?.opts() ?? {};
-      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+      const out = resolveOutputOptions(globalOpts);
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        return handleNoWorkspace(jsonMode);
+        return handleNoWorkspace(out);
       }
 
       try {
         const result = rebuildIndex(workspaceRoot);
 
-        if (jsonMode) {
+        if (out.json) {
           const output = formatOutput(
             {
               success: true,
@@ -34,7 +35,7 @@ export function registerIndexCommand(program: Command): void {
               totalPages: result.totalPages,
               pages: result.pages,
             },
-            { json: jsonMode }
+            out,
           );
           console.log(output);
         } else {
@@ -45,7 +46,7 @@ export function registerIndexCommand(program: Command): void {
           );
         }
       } catch (error) {
-        handleError(error, jsonMode);
+        handleError(error, out);
       }
     });
 }
@@ -61,17 +62,17 @@ export function registerLogCommand(program: Command): void {
     .argument("<message>", "Log message to append")
     .action(async (message: string, _opts: unknown, cmd: Command) => {
       const globalOpts = cmd.parent?.parent?.opts() ?? {};
-      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+      const out = resolveOutputOptions(globalOpts);
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        return handleNoWorkspace(jsonMode);
+        return handleNoWorkspace(out);
       }
 
       try {
         const result = appendLog(workspaceRoot, message);
 
-        if (jsonMode) {
+        if (out.json) {
           const output = formatOutput(
             {
               success: true,
@@ -79,7 +80,7 @@ export function registerLogCommand(program: Command): void {
               relativePath: result.relativePath,
               entry: result.entry,
             },
-            { json: jsonMode }
+            out,
           );
           console.log(output);
         } else {
@@ -89,10 +90,12 @@ export function registerLogCommand(program: Command): void {
           );
         }
       } catch (error) {
-        handleError(error, jsonMode);
+        handleError(error, out);
       }
     });
 }
+
+const DEFAULT_SEARCH_LIMIT = 10;
 
 export function registerWikiCommand(program: Command): void {
   const wiki = program
@@ -106,13 +109,30 @@ export function registerWikiCommand(program: Command): void {
     .option("--type <type>", "Filter by page type (daily, task, project)")
     .option("--from <date>", "Filter daily pages from this date (YYYY-MM-DD)")
     .option("--to <date>", "Filter daily pages to this date (YYYY-MM-DD)")
-    .action(async (query: string, opts: { type?: string; from?: string; to?: string }, cmd: Command) => {
+    // Default limit caps the response so an agent doesn't see hundreds of
+    // matches when a few are enough. Override with `--limit <n>` for an
+    // explicit cap, or pass `--verbose` (global) to return every match.
+    .option(
+      "--limit <n>",
+      `Maximum matches to return (default ${DEFAULT_SEARCH_LIMIT}; ignored under --verbose)`,
+      String(DEFAULT_SEARCH_LIMIT),
+    )
+    .action(async (query: string, opts: { type?: string; from?: string; to?: string; limit: string }, cmd: Command) => {
       const globalOpts = cmd.parent?.parent?.opts() ?? {};
-      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+      const out = resolveOutputOptions(globalOpts);
 
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
-        return handleNoWorkspace(jsonMode);
+        return handleNoWorkspace(out);
+      }
+
+      const parsedLimit = Number.parseInt(opts.limit, 10);
+      if (!Number.isFinite(parsedLimit) || parsedLimit < 0) {
+        exitWithError(
+          `Invalid --limit value: ${opts.limit}. Must be a non-negative integer.`,
+          out,
+          ExitCode.InvalidInput,
+        );
       }
 
       try {
@@ -122,25 +142,19 @@ export function registerWikiCommand(program: Command): void {
           to: opts.to,
         });
 
-        if (jsonMode) {
-          const output = formatOutput(
-            {
-              success: true,
-              query: result.query,
-              totalMatches: result.totalMatches,
-              matches: result.matches,
-            },
-            { json: jsonMode }
-          );
-          console.log(output);
+        const json = searchResultToJson(result, { verbose: out.verbose, limit: parsedLimit });
+
+        if (out.json) {
+          console.log(formatOutput(json, out));
         } else {
-          if (result.totalMatches === 0) {
+          if (json.totalMatches === 0) {
             clack.log.info(`No matches found for "${query}"`);
           } else {
-            clack.log.success(
-              `Found ${chalk.bold(String(result.totalMatches))} match(es) for "${query}"`
-            );
-            for (const match of result.matches) {
+            const headline = json.truncated
+              ? `Found ${chalk.bold(String(json.totalMatches))} match(es) for "${query}" (showing first ${json.returnedMatches} — pass --verbose or --limit for more)`
+              : `Found ${chalk.bold(String(json.totalMatches))} match(es) for "${query}"`;
+            clack.log.success(headline);
+            for (const match of json.matches) {
               const title = match.frontmatter.title
                 ? String(match.frontmatter.title)
                 : match.relativePath;
@@ -156,46 +170,24 @@ export function registerWikiCommand(program: Command): void {
           }
         }
       } catch (error) {
-        handleError(error, jsonMode);
+        handleError(error, out);
       }
     });
 }
 
-function handleNoWorkspace(jsonMode: boolean): void {
-  if (jsonMode) {
-    const output = formatOutput(
-      {
-        success: false,
-        error: "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-      },
-      {
-        json: jsonMode,
-        humanReadable: "Error: Not inside a Rubber-Ducky workspace.",
-      }
-    );
-    console.log(output);
-    process.exit(1);
-  }
-
-  clack.log.error(
-    `Not inside a Rubber-Ducky workspace.\n` +
-    `Run ${chalk.bold("rubber-ducky init")} to create one.`
+function handleNoWorkspace(out: OutputOptions): never {
+  exitWithError(
+    "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+    {
+      ...out,
+      humanReadable:
+        `Not inside a Rubber-Ducky workspace.\n` +
+        `Run ${chalk.bold("rubber-ducky init")} to create one.`,
+    },
+    ExitCode.NotFound,
   );
-  process.exit(1);
 }
 
-function handleError(error: unknown, jsonMode: boolean): void {
-  const message = error instanceof Error ? error.message : "Unknown error";
-
-  if (jsonMode) {
-    const output = formatOutput(
-      { success: false, error: message },
-      { json: jsonMode, humanReadable: `Error: ${message}` }
-    );
-    console.log(output);
-    process.exit(1);
-  }
-
-  clack.log.error(message);
-  process.exit(1);
+function handleError(error: unknown, out: OutputOptions): never {
+  exitWithError(error, out, ExitCode.Unclassified);
 }

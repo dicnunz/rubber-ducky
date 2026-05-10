@@ -346,8 +346,6 @@ export function findOrphanSentinels(
   return orphans;
 }
 
-export const EXIT_CODE_ORPHAN_TRANSACTION = 2;
-
 export class OrphanSentinelError extends Error {
   constructor(
     public readonly orphan: OrphanTransaction,

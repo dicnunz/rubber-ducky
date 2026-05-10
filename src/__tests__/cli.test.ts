@@ -37,7 +37,7 @@ describe("CLI", () => {
     expect(output.trim()).toBe(PKG_VERSION);
   });
 
-  describe("init --json", () => {
+  describe("init --json (silent)", () => {
     let tmpDir: string;
 
     beforeEach(() => {
@@ -48,170 +48,90 @@ describe("CLI", () => {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     });
 
-    it("creates workspace and returns JSON", () => {
+    it("creates a minimal workspace and returns JSON (default {count, sample} envelopes)", () => {
       const target = path.join(tmpDir, "test-ws");
       const output = runCli(["--json", "init", target]);
       const result = JSON.parse(output);
 
       expect(result.success).toBe(true);
       expect(result.workspacePath).toBe(target);
+      // Default response is the {count, sample} envelope, not a full array.
+      expect(typeof result.filesCreated.count).toBe("number");
+      expect(Array.isArray(result.filesCreated.sample)).toBe(true);
+      expect(result.filesCreated.sample.length).toBeLessThanOrEqual(result.filesCreated.count);
+      expect(typeof result.dirsCreated.count).toBe("number");
+      expect(Array.isArray(result.dirsCreated.sample)).toBe(true);
+    });
+
+    it("--verbose returns full filesCreated/dirsCreated arrays", () => {
+      const target = path.join(tmpDir, "test-ws-verbose");
+      const output = runCli(["--json", "--verbose", "init", target]);
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(Array.isArray(result.filesCreated)).toBe(true);
       expect(result.filesCreated).toContain("workspace.md");
       expect(result.filesCreated).toContain("CLAUDE.md");
-      expect(result.filesCreated).toContain("UBIQUITOUS_LANGUAGE.md");
+      // No UBIQUITOUS_LANGUAGE.md, no .env.example, no status-mapping.md, no voice.md
+      expect(result.filesCreated).not.toContain("UBIQUITOUS_LANGUAGE.md");
+      expect(result.filesCreated).not.toContain(".env.example");
+      expect(result.filesCreated).not.toContain(".claude/voice.md");
+      expect(Array.isArray(result.dirsCreated)).toBe(true);
       expect(result.dirsCreated).toContain("wiki/daily");
       expect(result.dirsCreated).toContain("wiki/tasks");
       expect(result.dirsCreated).toContain("wiki/projects");
       expect(result.dirsCreated).toContain("raw");
     });
 
-    it("creates valid workspace.md with YAML frontmatter", () => {
+    it("creates valid workspace.md with minimal YAML frontmatter (no purpose, no backends)", () => {
       const target = path.join(tmpDir, "yaml-test");
       runCli(["--json", "init", target]);
 
       const content = fs.readFileSync(path.join(target, "workspace.md"), "utf-8");
       expect(content).toMatch(/^---\n/);
       expect(content).toContain("name:");
-      expect(content).toContain("purpose:");
       expect(content).toContain("version:");
-    });
+      expect(content).not.toContain("purpose:");
+      expect(content).not.toContain("backends:");
 
-    it("migrates existing vault with .md files and returns JSON", () => {
-      const target = path.join(tmpDir, "existing-vault");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "my-notes.md"), "# My Notes\nSome content");
-      fs.writeFileSync(
-        path.join(target, "task.md"),
-        "---\ntitle: A Task\nstatus: to-do\n---\n\n# A Task"
-      );
-
-      const output = runCli(["--json", "init", target]);
-      const result = JSON.parse(output);
-
-      expect(result.success).toBe(true);
-      expect(result.migrated).toBe(true);
-      expect(result.filesAdopted).toContain("my-notes.md");
-      expect(result.filesAdopted).toContain("task.md");
-    });
-
-    it("preserves existing content during migration", () => {
-      const target = path.join(tmpDir, "preserve-test");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "important.md"), "# Important\n\nDo not lose this.");
-
-      runCli(["--json", "init", target]);
-
-      const content = fs.readFileSync(path.join(target, "important.md"), "utf-8");
-      expect(content).toContain("# Important");
-      expect(content).toContain("Do not lose this.");
-      // Should also have frontmatter added
-      expect(content).toMatch(/^---\n/);
-    });
-
-    it("creates workspace structure during migration", () => {
-      const target = path.join(tmpDir, "struct-test");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "note.md"), "# Note");
-
-      runCli(["--json", "init", target]);
-
-      expect(fs.existsSync(path.join(target, "wiki", "daily"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "wiki", "tasks"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "wiki", "projects"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "workspace.md"))).toBe(true);
-      expect(fs.existsSync(path.join(target, "CLAUDE.md"))).toBe(true);
-    });
-
-    it("generates index of migrated content", () => {
-      const target = path.join(tmpDir, "index-test");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "alpha.md"), "# Alpha");
-      fs.writeFileSync(path.join(target, "beta.md"), "# Beta");
-
-      runCli(["--json", "init", target]);
-
-      const indexPath = path.join(target, "wiki", "index.md");
-      expect(fs.existsSync(indexPath)).toBe(true);
-      const index = fs.readFileSync(indexPath, "utf-8");
-      expect(index).toContain("alpha.md");
-      expect(index).toContain("beta.md");
-    });
-
-    it("handles directory with only non-.md files as empty workspace creation", () => {
-      const target = path.join(tmpDir, "non-md");
-      fs.mkdirSync(target, { recursive: true });
-      fs.writeFileSync(path.join(target, "file.txt"), "text content");
-
-      // Non-md files trigger migration path but with no .md files to adopt
-      const output = runCli(["--json", "init", target]);
-      const result = JSON.parse(output);
-
-      expect(result.success).toBe(true);
-      expect(result.migrated).toBe(true);
-    });
-
-    it("writes backend configs to workspace.md when --backends-json is provided", () => {
-      const target = path.join(tmpDir, "backend-test");
-      const backends = JSON.stringify([
-        { type: "github" },
-        { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "PROJ" },
-      ]);
-      runCli(["--json", "init", target, "--backends-json", backends]);
-
-      const content = fs.readFileSync(path.join(target, "workspace.md"), "utf-8");
       const match = content.match(/^---\n([\s\S]*?)\n---/);
       const frontmatter = parseYaml(match![1]);
-
-      expect(frontmatter.backends).toHaveLength(2);
-      expect(frontmatter.backends[0].type).toBe("github");
-      expect(frontmatter.backends[1].type).toBe("jira");
-      expect(frontmatter.backends[1].server_url).toBe("https://myorg.atlassian.net");
+      expect(frontmatter.name).toBe("yaml-test");
+      expect(frontmatter).not.toHaveProperty("purpose");
+      expect(frontmatter).not.toHaveProperty("backends");
     });
 
-    it("writes vocabulary to UBIQUITOUS_LANGUAGE.md when --vocabulary-json is provided", () => {
-      const target = path.join(tmpDir, "vocab-test");
-      const vocabulary = JSON.stringify({
-        brands: ["Acme Corp"],
-        teams: ["Frontend", "Backend"],
-        labels: ["urgent"],
-      });
-      runCli(["--json", "init", target, "--vocabulary-json", vocabulary]);
+    it("refuses to operate on a non-empty existing directory", () => {
+      const target = path.join(tmpDir, "occupied");
+      fs.mkdirSync(target, { recursive: true });
+      fs.writeFileSync(path.join(target, "stuff.md"), "# Pre-existing");
 
-      const content = fs.readFileSync(path.join(target, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
-
-      expect(content).toContain("## Brands");
-      expect(content).toContain("Acme Corp");
-      expect(content).toContain("## Teams");
-      expect(content).toContain("Frontend");
-      expect(content).toContain("## Labels");
-      expect(content).toContain("urgent");
+      try {
+        runCli(["--json", "init", target]);
+        expect.fail("Should have thrown");
+      } catch (error: unknown) {
+        const err = error as { stdout?: string };
+        const result = JSON.parse(err.stdout ?? "{}");
+        expect(result.success).toBe(false);
+        expect(result.error).toMatch(/already exists and is not empty/);
+      }
     });
 
-    it("creates valid workspace when backends are skipped (no --backends-json)", () => {
-      const target = path.join(tmpDir, "no-backend-test");
-      const output = runCli(["--json", "init", target]);
-      const result = JSON.parse(output);
+    it("installs the /connect skill but no /get-setup or /ingest-* skills", () => {
+      const target = path.join(tmpDir, "skills-test");
+      runCli(["--json", "init", target]);
 
-      expect(result.success).toBe(true);
-
-      const content = fs.readFileSync(path.join(target, "workspace.md"), "utf-8");
-      const match = content.match(/^---\n([\s\S]*?)\n---/);
-      const frontmatter = parseYaml(match![1]);
-
-      expect(frontmatter.backends).toEqual([]);
-    });
-
-    it("always includes status vocabulary even with custom vocabulary", () => {
-      const target = path.join(tmpDir, "status-vocab-test");
-      const vocabulary = JSON.stringify({ brands: ["Test"] });
-      runCli(["--json", "init", target, "--vocabulary-json", vocabulary]);
-
-      const content = fs.readFileSync(path.join(target, "UBIQUITOUS_LANGUAGE.md"), "utf-8");
-
-      expect(content).toContain("backlog");
-      expect(content).toContain("to-do");
-      expect(content).toContain("in-progress");
-      expect(content).toContain("done");
-      expect(content).toContain("deferred");
+      const cmds = path.join(target, ".claude", "commands");
+      expect(fs.existsSync(path.join(cmds, "connect.md"))).toBe(true);
+      expect(fs.existsSync(path.join(cmds, "good-morning.md"))).toBe(true);
+      expect(fs.existsSync(path.join(cmds, "wrap-up.md"))).toBe(true);
+      // /get-setup is a generated backend skill, never installed at silent init.
+      expect(fs.existsSync(path.join(cmds, "get-setup.md"))).toBe(false);
+      expect(fs.existsSync(path.join(cmds, "ingest-asana.md"))).toBe(false);
+      expect(fs.existsSync(path.join(cmds, "ingest-jira.md"))).toBe(false);
+      expect(fs.existsSync(path.join(cmds, "ingest-github.md"))).toBe(false);
+      // Note: /configure-status-mapping is still bundled for now; will be
+      // removed in Pillar F when the bundle is updated to deprecate it.
     });
   });
 

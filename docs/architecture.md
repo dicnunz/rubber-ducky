@@ -22,7 +22,7 @@ Rubber-Ducky is a direct implementation of [Andrej Karpathy's LLM Wiki pattern](
 
 - **Raw sources** live in `raw/` and never change. Ingested tickets, screenshots, attachments — anything we pulled from somewhere else. This is the immutable bottom of the stack.
 - **Wiki** lives in `wiki/` and is LLM-maintained markdown. Daily pages, task pages, project pages — the active surface Claude reads and writes all day. This is what you interact with in Obsidian.
-- **Schema** lives in `workspace.md`, `CLAUDE.md`, `UBIQUITOUS_LANGUAGE.md`, and `references/`. These are the contracts that tell both humans and Claude how the wiki is supposed to look — frontmatter shapes, valid statuses, controlled vocabulary, ticket formats.
+- **Schema** lives in `workspace.md`, `CLAUDE.md`, `references/`, and (once a backend is connected) `UBIQUITOUS_LANGUAGE.md`. These are the contracts that tell both humans and Claude how the wiki is supposed to look — frontmatter shapes, valid statuses, controlled vocabulary, ticket formats. A fresh `init` ships only the bare schema; backend-specific schema files (controlled vocabulary, ticket templates, status mappings) land lazily when you run `/connect <integration>`, so a brand-new workspace stays minimal.
 
 Three operations move data through the layers:
 
@@ -52,7 +52,7 @@ Rubber-Ducky doesn't invent a new interface. It uses Obsidian's native primitive
 
 - **Wikilinks (`[[target]]`)** for cross-page references. Obsidian resolves these into clickable navigation, backlinks, and graph edges.
 - **Daily pages** as the temporal spine. Every interaction that has a "when" lands on today's page.
-- **Controlled vocabulary** in `UBIQUITOUS_LANGUAGE.md`. Brands, teams, and labels defined here become the canonical tags across the wiki. The linter flags drift.
+- **Controlled vocabulary** in `UBIQUITOUS_LANGUAGE.md` (created by `/connect <integration>` when a backend is wired up — absent in a brand-new workspace). Brands, teams, and labels defined here become the canonical tags across the wiki. The linter flags drift; until the file exists, the vocabulary check is a no-op.
 - **Local files on disk.** No sync service, no vendor lock-in, no API rate limits. Git handles versioning.
 
 The payoff: users don't learn Rubber-Ducky — they use Obsidian and Rubber-Ducky keeps their vault coherent. A new user who already knows Obsidian is productive on day one.
@@ -165,6 +165,47 @@ The boundary is clear: **framework code is generic; values live in the
 workspace's config files.** When an audit-driven feature feels domain-specific,
 the right move is usually to introduce a config schema that makes it
 parametrizable, not to hardcode the instance's values.
+
+## Integrations beyond the three builtins: bridge docs
+
+The three builtin integrations (Asana, Jira, GitHub) are hand-rolled inside
+rubber-ducky — they have dedicated CLI subcommands, hand-written ingest skills,
+and a `Backend` interface implementation each. They cover the common case but
+they're not the whole story: a workspace might want to pull from Linear,
+Slack, Discord, Stripe, or any number of other services that the rubber-ducky
+core doesn't know about.
+
+The escape hatch for those is the **bridge doc** model:
+
+- The user installs an external CLI for the service — typically a
+  [Printing Press](https://github.com/mvanhorn/cli-printing-press)-generated
+  `<name>-pp-cli` binary (Go, agent-native conventions, ships with its own
+  Claude Code skill), but any CLI on `$PATH` works.
+- They run `/connect <name>` in Claude Code. The skill inspects the binary
+  and writes a small markdown doc at `.rubber-ducky/integrations/<name>.md`
+  describing how the service's resources map to wiki conventions: filename,
+  frontmatter fields, status mapping, fetch verbs, pointer to the per-CLI
+  skill.
+- `CLAUDE.md` gets a one-line entry under `## Connected integrations`
+  pointing at the bridge doc.
+
+Three things this design deliberately avoids:
+
+1. **No YAML manifest schema.** The bridge doc is markdown guidance Claude
+   reads, not parsed config. Same shape as `references/*.md`.
+2. **No generic ingest skill template.** Builtins use their hand-written
+   skills (`/ingest-asana`, etc.); pp-CLI integrations use the press's own
+   per-CLI skill. Rubber-ducky doesn't synthesize a third category.
+3. **No bundling of the press.** The press is a separate tool with a
+   separate release cadence. `/connect` lazily installs it the first time
+   someone wants a pp-CLI integration; it never enters the install path for
+   a user who only uses builtins.
+
+The result: rubber-ducky core stays focused on the wiki / frontmatter / CLI
+contract layer, and the world of integrations grows without core changes.
+Adding "Linear support" doesn't require a PR to rubber-ducky — it requires a
+press-printed CLI (or a hand-written one) plus a bridge doc that lives in the
+user's workspace.
 
 ## How a contribution lands
 

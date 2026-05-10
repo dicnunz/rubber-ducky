@@ -3,7 +3,8 @@ import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import { findWorkspaceRoot, loadWorkspaceConfig } from "../lib/workspace.js";
 import { checkStatusFlag } from "../lib/wiki.js";
-import { formatOutput } from "../lib/output.js";
+import { formatOutput, ExitCode } from "../lib/output.js";
+import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerStatusCommand(program: Command): void {
   const status = program
@@ -33,37 +34,20 @@ export function registerStatusCommand(program: Command): void {
           console.log(output);
         } else {
           clack.intro(chalk.bold("rubber-ducky status"));
-          clack.note(
-            [
-              `${chalk.bold("Name:")} ${config.name}`,
-              `${chalk.bold("Purpose:")} ${config.purpose}`,
-              `${chalk.bold("Version:")} ${config.version}`,
-              `${chalk.bold("Created:")} ${config.created}`,
-              `${chalk.bold("Backends:")} ${config.backends.length === 0 ? "none" : config.backends.map((b: { type: string }) => b.type).join(", ")}`,
-            ].join("\n"),
-            config.workspaceRoot
+          const lines = [`${chalk.bold("Name:")} ${config.name}`];
+          if (config.purpose) {
+            lines.push(`${chalk.bold("Purpose:")} ${config.purpose}`);
+          }
+          lines.push(
+            `${chalk.bold("Version:")} ${config.version}`,
+            `${chalk.bold("Created:")} ${config.created}`,
+            `${chalk.bold("Backends:")} ${config.backends.length === 0 ? "none" : config.backends.map((b: { type: string }) => b.type).join(", ")}`,
           );
+          clack.note(lines.join("\n"), config.workspaceRoot);
           clack.outro(chalk.green("Workspace detected."));
         }
       } catch (error) {
-        if (jsonMode) {
-          const output = formatOutput(
-            {
-              success: false,
-              error: error instanceof Error ? error.message : "Unknown error",
-            },
-            {
-              json: jsonMode,
-              humanReadable: `Error: ${error instanceof Error ? error.message : "Unknown error"}`,
-            }
-          );
-          console.log(output);
-          process.exit(1);
-        }
-        clack.log.error(
-          error instanceof Error ? error.message : "Unknown error"
-        );
-        process.exit(1);
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
 
@@ -114,41 +98,19 @@ export function registerStatusCommand(program: Command): void {
     });
 }
 
-function handleNoWorkspace(jsonMode: boolean): void {
-  if (jsonMode) {
-    const output = formatOutput(
-      {
-        success: false,
-        error: "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-      },
-      {
-        json: jsonMode,
-        humanReadable: "Error: Not inside a Rubber-Ducky workspace.",
-      }
-    );
-    console.log(output);
-    process.exit(1);
-  }
-
-  clack.log.error(
-    `Not inside a Rubber-Ducky workspace.\n` +
-    `Run ${chalk.bold("rubber-ducky init")} to create one.`
+function handleNoWorkspace(jsonMode: boolean): never {
+  exitWithError(
+    "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+    {
+      json: jsonMode,
+      humanReadable:
+        `Not inside a Rubber-Ducky workspace.\n` +
+        `Run ${chalk.bold("rubber-ducky init")} to create one.`,
+    },
+    ExitCode.NotFound,
   );
-  process.exit(1);
 }
 
-function handleError(error: unknown, jsonMode: boolean): void {
-  const message = error instanceof Error ? error.message : "Unknown error";
-
-  if (jsonMode) {
-    const output = formatOutput(
-      { success: false, error: message },
-      { json: jsonMode, humanReadable: `Error: ${message}` }
-    );
-    console.log(output);
-    process.exit(1);
-  }
-
-  clack.log.error(message);
-  process.exit(1);
+function handleError(error: unknown, jsonMode: boolean): never {
+  exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
 }
