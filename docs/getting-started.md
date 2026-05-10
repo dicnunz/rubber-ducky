@@ -37,34 +37,14 @@ Three pieces of software need to be installed before you begin:
 
 ## Install Rubber-Ducky
 
-Clone the repo and build:
+Clone, build, and link:
 
 ```bash
 git clone https://github.com/brandtam/rubber-ducky.git
 cd rubber-ducky
 npm install
 npm run build
-```
-
-pnpm works too:
-
-```bash
-git clone https://github.com/brandtam/rubber-ducky.git
-cd rubber-ducky
-pnpm install
-pnpm build
-```
-
-Make the `rubber-ducky` command available globally:
-
-```bash
-# npm — works out of the box
-npm link
-
-# pnpm — requires pnpm's global bin in your PATH
-pnpm setup            # adds pnpm bin to your shell profile (one-time)
-source ~/.zshrc       # reload your shell
-pnpm link --global
+npm link                          # makes `rubber-ducky` available globally
 ```
 
 Verify:
@@ -73,7 +53,32 @@ Verify:
 rubber-ducky --version
 ```
 
-If you see a version number, you're set. If you get "command not found," re-check the link step.
+If you see a version number, you're set. If you get "command not found," re-check `npm link`.
+
+### Using pnpm instead
+
+pnpm works, but needs one extra step the first time you install a global pnpm package on a machine: pnpm's global bin directory has to be on your `PATH`.
+
+```bash
+pnpm install
+pnpm build
+
+# one-time, only if you've never used pnpm's global bin before:
+pnpm setup
+source ~/.zshrc                   # or open a new terminal
+
+pnpm link --global
+```
+
+If `pnpm setup` errors with `ERR_PNPM_BAD_SHELL_SECTION`, you already have a pnpm block in your shell rc — pnpm's global bin is likely on your `PATH` already, and you can skip straight to `pnpm link --global`. If linking still fails with "bin directory ... is not in PATH," reconcile the existing block manually or re-run `pnpm setup --force`.
+
+## Uninstall
+
+Remove the global command:
+
+```bash
+npm unlink -g rubber-ducky        # or: pnpm unlink --global   (from the repo dir)
+```
 
 ## Create your workspace
 
