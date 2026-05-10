@@ -34,8 +34,6 @@ rubber-ducky init my-work-log     # silent — creates a minimal workspace in se
 
 To uninstall the global command later: `npm unlink -g rubber-ducky`.
 
-Prefer pnpm? See [Getting started](./docs/getting-started.md#install-rubber-ducky) — it works, but requires a one-time `pnpm setup` step.
-
 Open `my-work-log/` in Obsidian as a vault, then:
 
 ```bash

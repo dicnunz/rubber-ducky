@@ -11,28 +11,28 @@ For the bigger picture of how the pieces fit together, see [architecture](./arch
 ```bash
 git clone https://github.com/brandtam/rubber-ducky.git
 cd rubber-ducky
-pnpm install           # or npm install
-pnpm build             # or npm run build
-pnpm link --global     # or npm link
+npm install
+npm run build
+npm link
 ```
 
-`pnpm`, `npm`, and `yarn` all work. The project uses TypeScript and ships compiled `.js` to `dist/`.
+The project uses TypeScript and ships compiled `.js` to `dist/`.
 
 ### Day-to-day commands
 
 ```bash
-pnpm dev -- <command>       # run the CLI via tsx (no build step)
-pnpm test                   # full test suite
-pnpm test:watch             # vitest watch mode
-pnpm typecheck              # tsc --noEmit
-pnpm build                  # compile to dist/
+npm run dev -- <command>    # run the CLI via tsx (no build step)
+npm test                    # full test suite
+npm run test:watch          # vitest watch mode
+npm run typecheck           # tsc --noEmit
+npm run build               # compile to dist/
 ```
 
-`pnpm dev` lets you iterate on CLI changes without rebuilding:
+`npm run dev` lets you iterate on CLI changes without rebuilding:
 
 ```bash
-pnpm dev -- status
-pnpm dev -- ingest asana TIK-4647
+npm run dev -- status
+npm run dev -- ingest asana TIK-4647
 ```
 
 ## Adding a new backend
@@ -145,10 +145,10 @@ This pattern means tests never hit a real Asana/Jira server or shell out to `gh`
 ### Running tests
 
 ```bash
-pnpm test                   # run everything
-pnpm test asana             # filter by name
-pnpm test:watch             # watch mode for TDD
-pnpm typecheck              # TS only, no runtime
+npm test                    # run everything
+npm test -- asana           # filter by name
+npm run test:watch          # watch mode for TDD
+npm run typecheck           # TS only, no runtime
 ```
 
 The RGR loop (Red → Green → Refactor) works well here: write a failing test, make it pass with the simplest implementation, then refactor without changing behavior.
@@ -166,7 +166,7 @@ The RGR loop (Red → Green → Refactor) works well here: write a failing test,
 3. **Make sure tests and typecheck pass** before opening the PR:
 
    ```bash
-   pnpm typecheck && pnpm test
+   npm run typecheck && npm test
    ```
 
 4. **Open the PR.** The `/write-pr` skill drafts a description from your branch diff — use it or write one manually with a Summary and Test plan section.
