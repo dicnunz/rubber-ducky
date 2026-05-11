@@ -3,14 +3,10 @@
 > An end-to-end guide to wiring up a Telegram bot whose messages land in `telegram-pp-cli`'s local SQLite store, where Claude can search across receipts, photos, voice notes, and plain text.
 >
 > Starts from "I've never used Telegram." Everything inside Claude Code is run by *talking to Claude* — the underlying CLI invocations are handled by skills. The only steps you do by hand are the ones that genuinely can't be done from inside Claude Code: account creation in the Telegram app, BotFather chat, writing the token to `.env.local`, and scheduling the periodic sync.
->
-> **Status:** draft. References the PP `telegram` catalog entry — at the time of writing it's in the catalog but not yet published in the library, so `/printing-press telegram` triggers a fresh print.
 
 ---
 
 ## Why Telegram
-
-You'll find a longer comparison in the (forthcoming) `ingestion-paths.md`. The short version:
 
 - **Free.** Bot API has no usage cost. No Twilio bill, no SaaS subscription.
 - **Pollable.** PP's generated CLI polls Telegram on a schedule. No public webhook endpoint required, so this works on a laptop that sleeps or behind a NAT.
@@ -129,7 +125,7 @@ Then, in Claude Code:
 
 > **You:** `/printing-press telegram`
 
-This is a fresh print (the `telegram` catalog entry isn't yet published in PP's library), so the print runs the full research → generation → scoring → dogfood pipeline. When it finishes you'll have `telegram-pp-cli` and `telegram-pp-mcp` on your `$PATH`, both under `~/printing-press/library/telegram/`.
+If `telegram` is already published in PP's library, this resolves to a quick fetch; otherwise PP runs the full research → generation → scoring → dogfood pipeline. When it finishes you'll have `telegram-pp-cli` and `telegram-pp-mcp` on your `$PATH`, both under `~/printing-press/library/telegram/`.
 
 Verify with Claude:
 
@@ -291,7 +287,7 @@ Ask Claude to run through this once your setup is in place:
 
 ## Common pitfalls
 
-- **Messages aren't appearing.** Usually one of: you never sent `/start` to your bot; another `sync` process is running; or your laptop has been closed for over 24 hours (Telegram drops un-ACK'd updates older than that). Ask Claude to inspect the sync log if you're unsure.
+- **Messages aren't appearing.** Usually one of: you never sent `/start` to your bot; another `sync` process is running; or your laptop has been closed for over 24 hours (Telegram only holds messages for 24 hours waiting for your bot to fetch them — anything older gets dropped). Ask Claude to inspect the sync log if you're unsure.
 
 - **"Conflict: terminated by other getUpdates request."** Two pollers running against the same bot. Telegram allows exactly one consumer. Kill the duplicate (ask Claude to look at running processes if you can't tell which).
 
@@ -302,9 +298,3 @@ Ask Claude to run through this once your setup is in place:
 - **You forgot which bot is which after creating three of them.** BotFather's `/mybots` command (inside Telegram) lists everything you own.
 
 - **The print failed midway.** PP's pipeline is restartable. Re-run `/printing-press telegram` and it should pick up where it left off.
-
----
-
-## When this graduates from `docs/drafts/`
-
-This walkthrough lives in `docs/drafts/` until someone (probably you) has run through `/printing-press telegram` end-to-end and confirmed the exact `telegram-pp-cli` command surface. Once verified, promote to `docs/walkthroughs/telegram-ingest.md` and replace the *"ask Claude to check the printed CLI's help output"* hedges with the actual command names.

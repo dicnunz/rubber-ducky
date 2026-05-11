@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { generateReferenceFiles } from "./templates.js";
 import { loadWorkspaceConfig } from "./workspace.js";
 
@@ -2088,6 +2089,42 @@ export function getBundledReferenceFiles(
 }
 
 /**
+ * Resolve the on-disk directory holding bundled example walkthroughs.
+ *
+ * Examples ship as real markdown files (not string literals) because they're
+ * long, code-block-heavy, and would be hostile to maintain inside a TS
+ * template literal. The build copies `src/examples/` to `dist/examples/`
+ * (see package.json `build` script), so `../examples` relative to *this*
+ * loader file resolves correctly under both `tsc`-compiled output and
+ * `tsx`-driven dev/test runs.
+ */
+function bundledExamplesDir(): string {
+  const here = fileURLToPath(import.meta.url);
+  return path.join(path.dirname(here), "..", "examples");
+}
+
+/**
+ * Walkthrough markdown shipped into every workspace's `examples/` directory.
+ * Acts like a third class of bundled content — read-only, contributor-authored,
+ * never edited by Claude or the linter (architecturally adjacent to
+ * `references/`, not part of the LLM-maintained `wiki/`).
+ *
+ * Returns an empty list if the directory is absent — so a stripped install
+ * (e.g., a hypothetical future package that omits the examples) degrades to a
+ * no-op rather than crashing init/update.
+ */
+export function getBundledExamples(): BundledTemplate[] {
+  const dir = bundledExamplesDir();
+  if (!fs.existsSync(dir)) return [];
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+  return files.map((file) => ({
+    relativePath: path.posix.join("examples", file),
+    content: fs.readFileSync(path.join(dir, file), "utf-8"),
+    description: `Example walkthrough — ${file.replace(/\.md$/, "")}`,
+  }));
+}
+
+/**
  * Scan a workspace and compare local files against bundled templates.
  * Reads workspace.md to discover configured backends so backend-specific
  * reference files are included in the scan. Also flags any DEPRECATED_FILES
@@ -2098,6 +2135,7 @@ export function scanWorkspace(workspacePath: string): UpdateScanResult {
     ...getBundledTemplates(),
     ...getBundledReferenceFiles(workspacePath),
     ...getBundledObsidianConfig(),
+    ...getBundledExamples(),
   ];
   const comparisons: FileComparison[] = [];
 

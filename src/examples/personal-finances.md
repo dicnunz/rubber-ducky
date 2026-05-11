@@ -2,9 +2,9 @@
 
 > A concrete end-to-end example of using Claude Code to wire up a personal-finances project. Everything below is run by *talking to Claude* — the underlying CLI invocations are handled by the bundled skills. You never have to remember command names.
 >
-> Prereqs: a working workspace (created via `/init` in Claude Code), Claude Code itself, and one prior run of `/update` to populate the local PP catalog cache. If the `printing-press` binary isn't installed yet, that's fine — Claude will tell you when you need it.
+> Prereqs: a workspace (created via `rubber-ducky init`), Claude Code authenticated, and one prior run of `rubber-ducky pp update` to populate the local PP catalog cache. If the `printing-press` binary isn't installed yet, that's fine — Claude will tell you when you need it.
 >
-> Companions: [`telegram-ingest.md`](./telegram-ingest.md) for the bot-token setup used in the optional ingestion path; [`pp-integration.md`](./pp-integration.md) for the design of the `pp:` convention and the `rubber-ducky pp` CLI surface that skills call into.
+> Companion: [`telegram-ingest.md`](./telegram-ingest.md) for the bot-token setup used in the optional ingestion path.
 
 ---
 
@@ -45,7 +45,7 @@ Claude will report the install state, list any printed CLIs you already have, an
 go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest
 ```
 
-Run that in a terminal, then come back. If the catalog cache is stale or missing, ask Claude to run `/update` to refresh it.
+Run that in a terminal, then come back. If the catalog cache is stale or missing, ask Claude to run `rubber-ducky pp update` to refresh it.
 
 <details>
 <summary>What Claude does behind the scenes</summary>
@@ -262,9 +262,3 @@ Neither is a failure. The wishlist entry is a known gap; the install-gaps check 
 - **Asking Claude to log every transaction in `## Notes`.** Weekly summaries are the right cadence. Daily transaction lists become noise. Let `plaid-pp-cli`'s SQLite hold the transactions; let the project page hold the *summary*.
 - **Forgetting `wishlist:` entries.** That's why the health check exists. If something's not yet wirable, ask Claude to record the gap rather than half-implementing.
 - **Naming `pp:<name>` without printing.** Easy to do — `/add-data-source` records the intent immediately, but the corresponding `/printing-press <name>` is a separate step. The health check's `install-gaps` line catches this.
-
----
-
-## When this graduates from `docs/drafts/`
-
-This walkthrough lives in `docs/drafts/` while `/start-project`, `/add-data-source`, the catalog refresh, and the `pp` skill surface are still bedding in. Once they're stable and a user has actually run through this end-to-end (and reported back), promote to `docs/walkthroughs/personal-finances.md`. Until then, treat the specific slash commands above as illustrative — they reflect intent more than verified shape.

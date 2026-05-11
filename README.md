@@ -63,6 +63,8 @@ For the full walkthrough see [Getting started](./docs/getting-started.md).
 - **[Architecture](./docs/architecture.md)** — the three-layer model, why REST over MCP, the CLI-vs-Claude split.
 - **[Contributing](./docs/contributing.md)** — add a backend, write a skill, testing conventions.
 
+Once a workspace exists, end-to-end **walkthroughs** ship into it under `examples/` — `personal-finances.md` (wiring up bank/credit/income data via PP) and `telegram-ingest.md` (ad-hoc capture via a Telegram bot). Open them in Obsidian, or ask Claude to walk you through one.
+
 ## Background
 
 The name comes from [rubber duck debugging](https://en.wikipedia.org/wiki/Rubber_duck_debugging). The project started after a shoulder surgery forced me off the keyboard — I was coding entirely through speech-to-text with Claude Code, narrating my work like talking to a rubber duck that actually talked back. It worked, but the context evaporated at the end of every session. That's when I discovered what Andrej Karpathy calls the [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern — using Obsidian as a persistent workspace that the AI maintains across sessions.
