@@ -2,9 +2,9 @@
 
 # Skills reference
 
-Skills are Claude Code commands you invoke with `/name`. They live in `.claude/commands/` inside each workspace as plain markdown files — you can read them, edit them, or write new ones. Bundled skills are installed during `init` and refreshed by `rubber-ducky update`.
+Skills are Claude Code commands you invoke with `/name`. They live under `.claude/skills/<name>/` inside each workspace as directories — each one holds a `SKILL.md` entry file and any sibling files the skill needs (templates, examples, workspace-local convention overrides). You can read them, edit them, or write new ones. Bundled skills are installed during `init` and refreshed by `rubber-ducky update`.
 
-Agents are specialized sub-agents that skills can invoke for focused work. They live in `.claude/agents/`.
+Agents are specialized sub-agents that skills can invoke for focused work. They live as flat markdown files under `.claude/agents/<name>.md`.
 
 > **Skills are shorthand, not required.** You don't need to type `/good-morning` — saying *"start my morning brief"* works just as well, and Claude Code will route to the right skill. This reference exists so you can see what's available, understand what Claude Code is doing under the hood, and edit skill behavior when you want to.
 
@@ -104,7 +104,7 @@ Re-run on an already-connected integration to update settings or refresh the bri
 
 ## Development and planning
 
-These skills live in the main repo's `.claude/commands/` and are intended for rubber-ducky contributors. They aren't bundled into user workspaces.
+These skills live in the main repo's `.claude/commands/` and are intended for rubber-ducky contributors. They aren't bundled into user workspaces. (Developer skills haven't been migrated to the directory layout yet — only the bundled user-workspace skills have.)
 
 ### `/commit`
 

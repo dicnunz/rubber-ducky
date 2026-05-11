@@ -362,19 +362,19 @@ export function generateBackendSkills(
   for (const backend of backends) {
     if (backend.type === "github") {
       skills.push({
-        path: ".claude/commands/ingest-github.md",
+        path: ".claude/skills/ingest-github/SKILL.md",
         content: generateIngestGitHubSkill(),
       });
     }
     if (backend.type === "asana") {
       skills.push({
-        path: ".claude/commands/ingest-asana.md",
+        path: ".claude/skills/ingest-asana/SKILL.md",
         content: generateIngestAsanaSkill(backend),
       });
     }
     if (backend.type === "jira") {
       skills.push({
-        path: ".claude/commands/ingest-jira.md",
+        path: ".claude/skills/ingest-jira/SKILL.md",
         content: generateIngestJiraSkill(backend),
       });
     }
@@ -388,7 +388,12 @@ export function generateBackendSkills(
 }
 
 function generateIngestGitHubSkill(): string {
-  return `# Ingest GitHub Issue or PR
+  return `---
+name: ingest-github
+description: "Ingest a GitHub issue or PR into the wiki as a task page"
+---
+
+# Ingest GitHub Issue or PR
 
 Ingest a GitHub issue or pull request into the wiki as a task page with full field coverage, comment history, attachments, and vocabulary-aware tagging.
 
@@ -460,7 +465,12 @@ function generateIngestAsanaSkill(config: BackendConfig): string {
     ? `Default workspace ID: \`${config.workspace_id}\`\n\n`
     : "";
 
-  return `# Ingest Asana Task
+  return `---
+name: ingest-asana
+description: "Ingest Asana tasks into the wiki via the CLI"
+---
+
+# Ingest Asana Task
 
 Ingest Asana tasks into the wiki via the CLI. The CLI handles all data fetching, page creation, dedup, attachments, and index rebuilding deterministically. Your job is to run the command, interpret the result, and apply vocabulary-aware tagging.
 
@@ -529,7 +539,12 @@ function generateIngestJiraSkill(config: BackendConfig): string {
     ? `${serverNote}${projectNote}\n`
     : "";
 
-  return `# Ingest Jira Issue
+  return `---
+name: ingest-jira
+description: "Ingest Jira issues into the wiki via the CLI"
+---
+
+# Ingest Jira Issue
 
 Ingest Jira issues into the wiki via the CLI. The CLI handles all data fetching, page creation, dedup, comments, and index rebuilding deterministically. Your job is to run the command, interpret the result, and apply vocabulary-aware tagging.
 
@@ -1134,7 +1149,7 @@ Ask these questions:
 2. **Does it need to read content and make decisions?** If yes, it's a Claude Code skill (that may call CLI commands for the mechanical parts).
 3. **Is it a new operation on an existing page type?** Probably CLI — add a subcommand.
 4. **Is it a new workflow that combines multiple operations?** Probably a skill — it orchestrates CLI commands + AI synthesis.
-5. **Is it something the user will want to customize or override?** Skill — the user can edit the \`.claude/commands/\` file.
+5. **Is it something the user will want to customize or override?** Skill — the user can edit \`.claude/skills/<name>/SKILL.md\` (and add sibling files for templates or workspace-local convention overrides).
 `;
 }
 

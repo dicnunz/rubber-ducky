@@ -35,12 +35,12 @@ describe("getBundledTemplates", () => {
     }
   });
 
-  it("all template paths are under .claude/commands/ or .claude/agents/", () => {
+  it("all template paths are under .claude/skills/ or .claude/agents/", () => {
     const templates = getBundledTemplates();
 
     for (const t of templates) {
       const valid =
-        t.relativePath.startsWith(".claude/commands/") ||
+        t.relativePath.startsWith(".claude/skills/") ||
         t.relativePath.startsWith(".claude/agents/");
       expect(valid, `unexpected path: ${t.relativePath}`).toBe(true);
     }
@@ -49,7 +49,7 @@ describe("getBundledTemplates", () => {
   it("includes good-morning skill template", () => {
     const templates = getBundledTemplates();
     const gm = templates.find(
-      (t) => t.relativePath === ".claude/commands/good-morning.md"
+      (t) => t.relativePath === ".claude/skills/good-morning/SKILL.md"
     );
 
     expect(gm).toBeDefined();
@@ -59,7 +59,7 @@ describe("getBundledTemplates", () => {
   it("includes wrap-up skill template", () => {
     const templates = getBundledTemplates();
     const wu = templates.find(
-      (t) => t.relativePath === ".claude/commands/wrap-up.md"
+      (t) => t.relativePath === ".claude/skills/wrap-up/SKILL.md"
     );
 
     expect(wu).toBeDefined();
@@ -105,7 +105,7 @@ describe("getBundledTemplates", () => {
   it("includes query skill template", () => {
     const templates = getBundledTemplates();
     const skill = templates.find(
-      (t) => t.relativePath === ".claude/commands/query.md"
+      (t) => t.relativePath === ".claude/skills/query/SKILL.md"
     );
 
     expect(skill).toBeDefined();
@@ -116,7 +116,7 @@ describe("getBundledTemplates", () => {
   it("query skill routes to work-historian agent", () => {
     const templates = getBundledTemplates();
     const skill = templates.find(
-      (t) => t.relativePath === ".claude/commands/query.md"
+      (t) => t.relativePath === ".claude/skills/query/SKILL.md"
     );
 
     expect(skill).toBeDefined();
@@ -187,7 +187,7 @@ describe("getBundledExamples", () => {
 describe("good-morning skill template", () => {
   function getGoodMorningTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/good-morning.md"
+      (t) => t.relativePath === ".claude/skills/good-morning/SKILL.md"
     )!;
   }
 
@@ -232,7 +232,7 @@ describe("good-morning skill template", () => {
 describe("wrap-up skill template", () => {
   function getWrapUpTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/wrap-up.md"
+      (t) => t.relativePath === ".claude/skills/wrap-up/SKILL.md"
     )!;
   }
 
@@ -465,7 +465,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("overwrites local file with bundled content when action is 'overwrite'", () => {
-    const relPath = ".claude/commands/test.md";
+    const relPath = ".claude/skills/test/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, "old content", "utf-8");
@@ -478,7 +478,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("creates new file when action is 'overwrite' and file does not exist", () => {
-    const relPath = ".claude/commands/new-skill.md";
+    const relPath = ".claude/skills/new-skill/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
 
     const result = applyFileUpdate(workspacePath, relPath, "skill content", "overwrite");
@@ -489,7 +489,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("does not modify file when action is 'keep'", () => {
-    const relPath = ".claude/commands/test.md";
+    const relPath = ".claude/skills/test/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, "user content", "utf-8");
@@ -502,7 +502,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("does not create file when action is 'skip'", () => {
-    const relPath = ".claude/commands/skipped.md";
+    const relPath = ".claude/skills/skipped/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
 
     const result = applyFileUpdate(workspacePath, relPath, "content", "skip");
@@ -516,7 +516,7 @@ describe("applyFileUpdate", () => {
 describe("push skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/push.md"
+      (t) => t.relativePath === ".claude/skills/push/SKILL.md"
     )!;
   }
 
@@ -558,7 +558,7 @@ describe("push skill template", () => {
 describe("comment skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/comment.md"
+      (t) => t.relativePath === ".claude/skills/comment/SKILL.md"
     )!;
   }
 
@@ -587,7 +587,7 @@ describe("comment skill template", () => {
 describe("transition skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/transition.md"
+      (t) => t.relativePath === ".claude/skills/transition/SKILL.md"
     )!;
   }
 
@@ -617,7 +617,7 @@ describe("transition skill template", () => {
 describe("pull-active skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/pull-active.md"
+      (t) => t.relativePath === ".claude/skills/pull-active/SKILL.md"
     )!;
   }
 
@@ -641,7 +641,7 @@ describe("pull-active skill template", () => {
 describe("reconcile skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/reconcile.md"
+      (t) => t.relativePath === ".claude/skills/reconcile/SKILL.md"
     )!;
   }
 
@@ -665,7 +665,7 @@ describe("reconcile skill template", () => {
 describe("start skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/start.md"
+      (t) => t.relativePath === ".claude/skills/start/SKILL.md"
     )!;
   }
 
@@ -695,7 +695,7 @@ describe("start skill template", () => {
 describe("close skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/close.md"
+      (t) => t.relativePath === ".claude/skills/close/SKILL.md"
     )!;
   }
 
@@ -756,7 +756,7 @@ describe("ticket-writer agent template", () => {
 describe("asap-process skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/asap-process.md"
+      (t) => t.relativePath === ".claude/skills/asap-process/SKILL.md"
     )!;
   }
 
@@ -798,7 +798,7 @@ describe("asap-process skill template", () => {
 describe("ubiquitous-language skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/ubiquitous-language.md"
+      (t) => t.relativePath === ".claude/skills/ubiquitous-language/SKILL.md"
     )!;
   }
 
@@ -829,7 +829,7 @@ describe("ubiquitous-language skill template", () => {
 describe("grill-me skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/grill-me.md"
+      (t) => t.relativePath === ".claude/skills/grill-me/SKILL.md"
     )!;
   }
 
@@ -887,7 +887,7 @@ describe("research-partner agent template", () => {
 describe("wrap-up vocabulary check", () => {
   function getWrapUpTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/wrap-up.md"
+      (t) => t.relativePath === ".claude/skills/wrap-up/SKILL.md"
     )!;
   }
 
@@ -906,7 +906,7 @@ describe("wrap-up vocabulary check", () => {
 describe("link skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/link.md"
+      (t) => t.relativePath === ".claude/skills/link/SKILL.md"
     )!;
   }
 
@@ -969,7 +969,7 @@ describe("configure-status-mapping skill template — REMOVED", () => {
 describe("triage skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/triage.md"
+      (t) => t.relativePath === ".claude/skills/triage/SKILL.md"
     )!;
   }
 
@@ -1079,8 +1079,12 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
     const { createWorkspace } = await import("../lib/workspace.js");
 
     await createWorkspace({ name: "x", targetDir: tmpDir });
-    // Simulate a legacy workspace with get-setup.md still present
-    fs.writeFileSync(path.join(tmpDir, ".claude/commands/get-setup.md"), "# legacy", "utf-8");
+    // Simulate a legacy workspace with get-setup.md still present at its old
+    // flat path. `init` no longer creates .claude/commands/, so the parent
+    // directory must be created here.
+    const legacy = path.join(tmpDir, ".claude/commands/get-setup.md");
+    fs.mkdirSync(path.dirname(legacy), { recursive: true });
+    fs.writeFileSync(legacy, "# legacy", "utf-8");
 
     const scan = scanWorkspace(tmpDir);
     const dep = scan.deprecated.find(
@@ -1110,6 +1114,7 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
 
     await createWorkspace({ name: "x", targetDir: tmpDir });
     const target = path.join(tmpDir, ".claude/commands/get-setup.md");
+    fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, "# legacy", "utf-8");
     expect(fs.existsSync(target)).toBe(true);
 

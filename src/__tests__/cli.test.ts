@@ -121,17 +121,19 @@ describe("CLI", () => {
       const target = path.join(tmpDir, "skills-test");
       runCli(["--json", "init", target]);
 
-      const cmds = path.join(target, ".claude", "commands");
-      expect(fs.existsSync(path.join(cmds, "connect.md"))).toBe(true);
-      expect(fs.existsSync(path.join(cmds, "good-morning.md"))).toBe(true);
-      expect(fs.existsSync(path.join(cmds, "wrap-up.md"))).toBe(true);
-      // /get-setup is a generated backend skill, never installed at silent init.
-      expect(fs.existsSync(path.join(cmds, "get-setup.md"))).toBe(false);
-      expect(fs.existsSync(path.join(cmds, "ingest-asana.md"))).toBe(false);
-      expect(fs.existsSync(path.join(cmds, "ingest-jira.md"))).toBe(false);
-      expect(fs.existsSync(path.join(cmds, "ingest-github.md"))).toBe(false);
-      // Note: /configure-status-mapping is still bundled for now; will be
-      // removed in Pillar F when the bundle is updated to deprecate it.
+      const skills = path.join(target, ".claude", "skills");
+      for (const name of ["connect", "good-morning", "wrap-up"]) {
+        expect(fs.existsSync(path.join(skills, name, "SKILL.md"))).toBe(true);
+      }
+      // /get-setup is a fully retired legacy skill — it must not appear at
+      // either the old flat path or the new directory path.
+      expect(fs.existsSync(path.join(target, ".claude/commands/get-setup.md"))).toBe(false);
+      expect(fs.existsSync(path.join(skills, "get-setup"))).toBe(false);
+      // /ingest-* are backend-generated and only ship when a backend is
+      // configured. Silent init configures none.
+      for (const name of ["ingest-asana", "ingest-jira", "ingest-github"]) {
+        expect(fs.existsSync(path.join(skills, name, "SKILL.md"))).toBe(false);
+      }
     });
   });
 

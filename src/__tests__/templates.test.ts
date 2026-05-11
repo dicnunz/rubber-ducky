@@ -376,7 +376,7 @@ describe("generateBackendSkills", () => {
       { type: "asana", workspace_id: "12345" },
     ];
     const skills = generateBackendSkills(backends);
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-asana.md")!;
+    const ingest = skills.find((s) => s.path === ".claude/skills/ingest-asana/SKILL.md")!;
 
     expect(ingest.content).toContain("UBIQUITOUS_LANGUAGE.md");
     expect(ingest.content).toContain("tags");
@@ -387,7 +387,7 @@ describe("generateBackendSkills", () => {
       { type: "asana", workspace_id: "12345" },
     ];
     const skills = generateBackendSkills(backends);
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-asana.md")!;
+    const ingest = skills.find((s) => s.path === ".claude/skills/ingest-asana/SKILL.md")!;
 
     expect(ingest.content).toContain("project:");
     expect(ingest.content).toContain("section:");
@@ -409,7 +409,7 @@ describe("generateBackendSkills", () => {
       { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
     ];
     const skills = generateBackendSkills(backends);
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-jira.md")!;
+    const ingest = skills.find((s) => s.path === ".claude/skills/ingest-jira/SKILL.md")!;
 
     expect(ingest.content).toContain("UBIQUITOUS_LANGUAGE.md");
     expect(ingest.content).toContain("tags");
@@ -420,7 +420,7 @@ describe("generateBackendSkills", () => {
       { type: "jira", server_url: "https://myorg.atlassian.net", project_key: "GEORGE" },
     ];
     const skills = generateBackendSkills(backends);
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-jira.md")!;
+    const ingest = skills.find((s) => s.path === ".claude/skills/ingest-jira/SKILL.md")!;
 
     expect(ingest.content).toContain("project:");
     expect(ingest.content).toContain("--mine");
@@ -503,7 +503,7 @@ describe("generateBackendSkills", () => {
       { type: "jira", server_url: "https://myorg.atlassian.net" },
     ];
     const skills = generateBackendSkills(backends);
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-jira.md")!;
+    const ingest = skills.find((s) => s.path === ".claude/skills/ingest-jira/SKILL.md")!;
 
     expect(ingest.content).toMatch(/No project specified and no project_key/i);
     expect(ingest.content).toContain("rubber-ducky backend configure jira --list --json");
@@ -516,7 +516,7 @@ describe("generateBackendSkills", () => {
       { type: "asana", workspace_id: "123" },
     ];
     const skills = generateBackendSkills(backends);
-    const ingest = skills.find((s) => s.path === ".claude/commands/ingest-asana.md")!;
+    const ingest = skills.find((s) => s.path === ".claude/skills/ingest-asana/SKILL.md")!;
 
     expect(ingest.content).toMatch(/No ref provided and no default project configured/i);
     expect(ingest.content).toContain("rubber-ducky backend configure asana --list --json");
