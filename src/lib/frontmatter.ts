@@ -68,6 +68,13 @@ const SCHEMAS: Record<string, Schema> = {
           : `status must be one of: ${VALID_PROJECT_STATUSES.join(", ")}`,
     },
     created: { required: true },
+    data_sources: {
+      required: false,
+      validate: (v) =>
+        Array.isArray(v) && v.every((entry) => typeof entry === "string")
+          ? null
+          : "data_sources must be an array of strings",
+    },
   },
   meeting: {
     title: { required: true },
@@ -142,6 +149,124 @@ export function setFrontmatterField(
     return `---\n${yamlStr}\n---\n${body}`;
   }
   return `---\n${yamlStr}\n---\n`;
+}
+
+function readArrayField(
+  parsed: ParsedFrontmatter,
+  field: string
+): unknown[] {
+  const current = parsed.data[field];
+  if (current === undefined || current === null) {
+    return [];
+  }
+  if (!Array.isArray(current)) {
+    throw new FrontmatterArrayTypeError(field, current);
+  }
+  return current;
+}
+
+function writeArrayBack(parsed: ParsedFrontmatter, field: string, values: unknown[]): string {
+  const updatedData = { ...parsed.data, [field]: values };
+  const yamlStr = yamlStringify(updatedData).trimEnd();
+  if (parsed.body) {
+    return `---\n${yamlStr}\n---\n${parsed.body}`;
+  }
+  return `---\n${yamlStr}\n---\n`;
+}
+
+/**
+ * Append a value to a frontmatter array field.
+ *
+ * - Creates the field as `[value]` when it doesn't exist.
+ * - Unique by default (no-op when value already present).
+ *   Pass `allowDuplicates: true` to append unconditionally.
+ *
+ * Throws `FrontmatterArrayTypeError` if the field exists but isn't an array.
+ */
+export function addToFrontmatterArray(
+  content: string,
+  field: string,
+  value: string,
+  options?: { allowDuplicates?: boolean }
+): string {
+  const parsed = parseFrontmatter(content);
+  if (!parsed) {
+    throw new Error("Cannot modify frontmatter array: no frontmatter found in content");
+  }
+
+  const current = readArrayField(parsed, field);
+
+  if (!options?.allowDuplicates && current.includes(value)) {
+    return content;
+  }
+
+  return writeArrayBack(parsed, field, [...current, value]);
+}
+
+/**
+ * Remove a value from a frontmatter array field. Idempotent — no-op when
+ * the value isn't present. Field is preserved as an empty array even when
+ * the last element is removed, so downstream consumers can rely on its
+ * presence.
+ *
+ * Throws `FrontmatterArrayTypeError` if the field exists but isn't an array.
+ */
+export function removeFromFrontmatterArray(
+  content: string,
+  field: string,
+  value: string
+): string {
+  const parsed = parseFrontmatter(content);
+  if (!parsed) {
+    throw new Error("Cannot modify frontmatter array: no frontmatter found in content");
+  }
+
+  const current = readArrayField(parsed, field);
+  const next = current.filter((entry) => entry !== value);
+
+  if (next.length === current.length) {
+    return content;
+  }
+
+  return writeArrayBack(parsed, field, next);
+}
+
+/**
+ * Replace a frontmatter array field with the given values. An empty array
+ * is a valid state — the field is set to `[]`, not removed.
+ *
+ * Unlike add/remove, this does not require the field to already be an
+ * array (overwrite is the explicit semantic).
+ */
+export function setFrontmatterArray(
+  content: string,
+  field: string,
+  values: string[]
+): string {
+  const parsed = parseFrontmatter(content);
+  if (!parsed) {
+    throw new Error("Cannot modify frontmatter array: no frontmatter found in content");
+  }
+
+  return writeArrayBack(parsed, field, [...values]);
+}
+
+/**
+ * Thrown when the caller asks `addToFrontmatterArray` or
+ * `removeFromFrontmatterArray` to operate on a field that already exists
+ * with a non-array value. Carries the field name and observed value so the
+ * CLI layer can format a helpful message.
+ */
+export class FrontmatterArrayTypeError extends Error {
+  readonly field: string;
+  readonly actualValue: unknown;
+
+  constructor(field: string, actualValue: unknown) {
+    super(`Field "${field}" exists but is not an array (got ${typeof actualValue}). Use 'frontmatter set' for scalar values.`);
+    this.name = "FrontmatterArrayTypeError";
+    this.field = field;
+    this.actualValue = actualValue;
+  }
 }
 
 /**

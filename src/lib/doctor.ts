@@ -4,6 +4,9 @@ import { loadWorkspaceConfig } from "./workspace.js";
 import { checkConnectivity } from "./backend.js";
 import { getBundledTemplates } from "./update.js";
 import { findOrphanSentinels, isStale } from "./merge-sentinel.js";
+import { parseFrontmatter } from "./frontmatter.js";
+
+const WISHLIST_PREFIX = "wishlist:";
 
 export interface DoctorCheck {
   name: string;
@@ -44,6 +47,7 @@ export async function runDoctor(
   checks.push(checkSkillFiles(workspaceRoot));
   checks.push(checkAgentFiles(workspaceRoot));
   checks.push(checkStaleSentinels(workspaceRoot));
+  checks.push(checkWishlist(workspaceRoot));
   checks.push(await checkBackendConnectivity(workspaceRoot, options));
 
   const passed = checks.filter((c) => c.pass).length;
@@ -222,6 +226,61 @@ function formatDoctorAge(ms: number): string {
   if (hours < 24) return `${hours}h`;
   const days = Math.floor(hours / 24);
   return `${days}d ${hours % 24}h`;
+}
+
+function checkWishlist(workspaceRoot: string): DoctorCheck {
+  const projectsDir = path.join(workspaceRoot, "wiki/projects");
+  if (!fs.existsSync(projectsDir)) {
+    return {
+      name: "wishlist",
+      pass: true,
+      message: "No projects directory — nothing to scan for data-source wishlists",
+    };
+  }
+
+  const items: Array<{ project: string; wish: string }> = [];
+  for (const entry of fs.readdirSync(projectsDir)) {
+    if (!entry.endsWith(".md")) continue;
+    const filePath = path.join(projectsDir, entry);
+
+    let content: string;
+    try {
+      content = fs.readFileSync(filePath, "utf-8");
+    } catch {
+      continue;
+    }
+
+    const parsed = parseFrontmatter(content);
+    if (!parsed) continue;
+
+    const dataSources = parsed.data.data_sources;
+    if (!Array.isArray(dataSources)) continue;
+
+    for (const source of dataSources) {
+      if (typeof source !== "string") continue;
+      if (!source.startsWith(WISHLIST_PREFIX)) continue;
+      const suffix = source.slice(WISHLIST_PREFIX.length);
+      items.push({
+        project: entry.replace(/\.md$/, ""),
+        wish: suffix.length > 0 ? suffix : "unspecified",
+      });
+    }
+  }
+
+  if (items.length === 0) {
+    return {
+      name: "wishlist",
+      pass: true,
+      message: "No open data-source wishlists",
+    };
+  }
+
+  const lines = items.map((i) => `  ${i.project} → ${i.wish}`).join("\n");
+  return {
+    name: "wishlist",
+    pass: true,
+    message: `${items.length} open data-source wishlist${items.length === 1 ? "" : "s"}:\n${lines}`,
+  };
 }
 
 function checkStaleSentinels(workspaceRoot: string): DoctorCheck {

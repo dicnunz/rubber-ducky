@@ -9,14 +9,16 @@ import {
   applyFileUpdate,
   type UpdateAction,
 } from "../lib/update.js";
+import { refreshCatalog, type RefreshResult } from "../lib/catalog.js";
 import { ExitCode, formatOutput, resolveOutputOptions, type OutputOptions } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
 
 export function registerUpdateCommand(program: Command): void {
   program
     .command("update")
-    .description("Update workspace skills and agents to latest bundled versions")
-    .action(async (_opts: unknown, cmd: Command) => {
+    .description("Update workspace skills, agents, and Printing Press catalog cache")
+    .option("--no-catalog", "Skip refreshing the Printing Press catalog from GitHub")
+    .action(async (opts: { catalog: boolean }, cmd: Command) => {
       const globalOpts = cmd.parent?.opts() ?? {};
       const out = resolveOutputOptions(globalOpts);
       const workspacePath = process.cwd();
@@ -32,27 +34,41 @@ export function registerUpdateCommand(program: Command): void {
 
       const scan = scanWorkspace(workspacePath);
 
+      let catalog: RefreshResult | null = null;
+      if (opts.catalog !== false) {
+        catalog = await refreshCatalog(workspacePath);
+      }
+
       if (out.json) {
-        await runNonInteractive(scan, out);
+        await runNonInteractive(scan, catalog, out);
         return;
       }
 
-      await runInteractive(workspacePath, scan);
+      await runInteractive(workspacePath, scan, catalog);
     });
 }
 
 async function runNonInteractive(
   scan: ReturnType<typeof scanWorkspace>,
+  catalog: RefreshResult | null,
   out: OutputOptions,
 ): Promise<void> {
   const output = formatOutput(
     {
       success: true,
       scan: scanResultToJson(scan, out),
+      catalog: catalog
+        ? {
+            status: catalog.status,
+            fetched: catalog.fetched,
+            removed: catalog.removed,
+            warnings: catalog.warnings,
+          }
+        : { status: "skipped", fetched: 0, removed: 0, warnings: [] },
     },
     {
       ...out,
-      humanReadable: buildHumanSummary(scan),
+      humanReadable: buildHumanSummary(scan) + buildCatalogSummary(catalog),
     }
   );
   console.log(output);
@@ -60,7 +76,8 @@ async function runNonInteractive(
 
 async function runInteractive(
   workspacePath: string,
-  scan: ReturnType<typeof scanWorkspace>
+  scan: ReturnType<typeof scanWorkspace>,
+  catalog: RefreshResult | null,
 ): Promise<void> {
   clack.intro(chalk.bold("rubber-ducky update"));
 
@@ -74,6 +91,8 @@ async function runInteractive(
   clack.log.info(
     `Scanned ${total} bundled template(s): ${unchanged} unchanged, ${modified} modified, ${newCount} new, ${deprecatedCount} deprecated`
   );
+
+  reportCatalogResult(catalog);
 
   if (modified === 0 && newCount === 0 && deprecatedCount === 0) {
     clack.outro(chalk.green("Everything is up to date!"));
@@ -217,4 +236,34 @@ function buildHumanSummary(scan: ReturnType<typeof scanWorkspace>): string {
   }
 
   return lines.join("\n");
+}
+
+function buildCatalogSummary(catalog: RefreshResult | null): string {
+  if (!catalog) return "\n\nPP catalog: skipped";
+  if (catalog.status === "skipped") return "\n\nPP catalog: skipped";
+  if (catalog.status === "failed") {
+    const warn = catalog.warnings[0] ?? "unknown failure";
+    return `\n\nPP catalog: failed (${warn})`;
+  }
+  const removedSuffix = catalog.removed > 0 ? `, ${catalog.removed} stale removed` : "";
+  return `\n\nPP catalog: ${catalog.fetched} entries cached${removedSuffix}`;
+}
+
+function reportCatalogResult(catalog: RefreshResult | null): void {
+  if (!catalog) {
+    clack.log.info("PP catalog: skipped (--no-catalog)");
+    return;
+  }
+  if (catalog.status === "ok") {
+    const removedSuffix = catalog.removed > 0 ? `, ${catalog.removed} stale removed` : "";
+    clack.log.success(`PP catalog: ${catalog.fetched} entries cached${removedSuffix}`);
+    for (const warning of catalog.warnings) {
+      clack.log.warn(`  ${warning}`);
+    }
+    return;
+  }
+  // status === "failed"
+  clack.log.warn(
+    `PP catalog: refresh failed. ${catalog.warnings.length > 0 ? catalog.warnings[0] : "Existing cache (if any) preserved."}`
+  );
 }

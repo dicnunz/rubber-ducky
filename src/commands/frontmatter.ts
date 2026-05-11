@@ -4,6 +4,10 @@ import {
   parseFrontmatter,
   setFrontmatterField,
   validateFrontmatter,
+  addToFrontmatterArray,
+  removeFromFrontmatterArray,
+  setFrontmatterArray,
+  FrontmatterArrayTypeError,
 } from "../lib/frontmatter.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
@@ -82,6 +86,131 @@ export function registerFrontmatterCommand(program: Command): void {
         const output = formatOutput(
           { success: true, field, value: parsedValue },
           { json: jsonMode, humanReadable: `Set ${field} = ${formatValue(parsedValue)}` }
+        );
+        console.log(output);
+      } catch (error) {
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
+      }
+    });
+
+  const array = fm
+    .command("array")
+    .description("Manage list-valued frontmatter fields (append, remove, replace)");
+
+  array
+    .command("add")
+    .description("Append a value to an array-valued frontmatter field")
+    .argument("<file>", "Path to the markdown file")
+    .argument("<field>", "Field name")
+    .argument("<value>", "Value to append")
+    .option("--allow-duplicates", "Append even when the value is already present", false)
+    .action((file: string, field: string, value: string, opts: { allowDuplicates: boolean }, cmd: Command) => {
+      const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+      try {
+        if (!fs.existsSync(file)) {
+          exitWithError(`File not found: ${file}`, { json: jsonMode }, ExitCode.NotFound);
+        }
+
+        const content = fs.readFileSync(file, "utf-8");
+        const updated = addToFrontmatterArray(content, field, value, {
+          allowDuplicates: opts.allowDuplicates,
+        });
+
+        if (updated !== content) {
+          fs.writeFileSync(file, updated, "utf-8");
+        }
+
+        const parsed = parseFrontmatter(updated);
+        const finalValues = (parsed?.data[field] ?? []) as unknown[];
+        const noop = updated === content;
+        const output = formatOutput(
+          { success: true, field, value, values: finalValues, noop },
+          {
+            json: jsonMode,
+            humanReadable: noop
+              ? `${field} unchanged (value already present)`
+              : `Appended to ${field}: ${formatValue(finalValues)}`,
+          }
+        );
+        console.log(output);
+      } catch (error) {
+        if (error instanceof FrontmatterArrayTypeError) {
+          exitWithError(error.message, { json: jsonMode }, ExitCode.InvalidInput);
+        }
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
+      }
+    });
+
+  array
+    .command("remove")
+    .description("Remove a value from an array-valued frontmatter field")
+    .argument("<file>", "Path to the markdown file")
+    .argument("<field>", "Field name")
+    .argument("<value>", "Value to remove")
+    .action((file: string, field: string, value: string, _opts: unknown, cmd: Command) => {
+      const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+      try {
+        if (!fs.existsSync(file)) {
+          exitWithError(`File not found: ${file}`, { json: jsonMode }, ExitCode.NotFound);
+        }
+
+        const content = fs.readFileSync(file, "utf-8");
+        const updated = removeFromFrontmatterArray(content, field, value);
+
+        if (updated !== content) {
+          fs.writeFileSync(file, updated, "utf-8");
+        }
+
+        const parsed = parseFrontmatter(updated);
+        const finalValues = (parsed?.data[field] ?? []) as unknown[];
+        const noop = updated === content;
+        const output = formatOutput(
+          { success: true, field, value, values: finalValues, noop },
+          {
+            json: jsonMode,
+            humanReadable: noop
+              ? `${field} unchanged (value not present)`
+              : `Removed from ${field}: ${formatValue(finalValues)}`,
+          }
+        );
+        console.log(output);
+      } catch (error) {
+        if (error instanceof FrontmatterArrayTypeError) {
+          exitWithError(error.message, { json: jsonMode }, ExitCode.InvalidInput);
+        }
+        exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
+      }
+    });
+
+  array
+    .command("set")
+    .description("Replace an array-valued frontmatter field with the given values (zero or more)")
+    .argument("<file>", "Path to the markdown file")
+    .argument("<field>", "Field name")
+    .argument("[values...]", "Values to set (omit for empty array)")
+    .action((file: string, field: string, values: string[], _opts: unknown, cmd: Command) => {
+      const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+      const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+      try {
+        if (!fs.existsSync(file)) {
+          exitWithError(`File not found: ${file}`, { json: jsonMode }, ExitCode.NotFound);
+        }
+
+        const content = fs.readFileSync(file, "utf-8");
+        const updated = setFrontmatterArray(content, field, values ?? []);
+        fs.writeFileSync(file, updated, "utf-8");
+
+        const output = formatOutput(
+          { success: true, field, values: values ?? [] },
+          {
+            json: jsonMode,
+            humanReadable: `Set ${field} = [${(values ?? []).join(", ")}]`,
+          }
         );
         console.log(output);
       } catch (error) {

@@ -74,6 +74,8 @@ function createWorkspace(tmpDir: string, opts?: {
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/triage.md"), "# Triage\n", "utf-8");
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/meeting-note.md"), "# Meeting Note\n", "utf-8");
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/connect.md"), "# Connect\n", "utf-8");
+    fs.writeFileSync(path.join(tmpDir, ".claude/commands/start-project.md"), "# Start Project\n", "utf-8");
+    fs.writeFileSync(path.join(tmpDir, ".claude/commands/add-data-source.md"), "# Add Data Source\n", "utf-8");
   }
 
   if (!skipFiles.includes("agents")) {
@@ -307,6 +309,140 @@ describe("Doctor module", () => {
       expect(check!.message).toContain("--abort");
       expect(check!.message).toContain("RINGO-100");
       expect(result.healthy).toBe(false);
+    });
+  });
+
+  describe("wishlist check", () => {
+    it("passes with a 'no projects' message when projects directory is missing", async () => {
+      createWorkspace(tmpDir, { skipDirs: ["wiki/projects"] });
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check).toBeDefined();
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no projects directory/i);
+    });
+
+    it("passes when no projects have data_sources", async () => {
+      createWorkspace(tmpDir);
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no open data-source wishlists/i);
+    });
+
+    it("reports wishlist entries from project pages", async () => {
+      createWorkspace(tmpDir);
+      const projectsDir = path.join(tmpDir, "wiki/projects");
+      fs.writeFileSync(
+        path.join(projectsDir, "housing-search.md"),
+        `---
+title: Housing Search
+type: project
+created: "2026-05-09"
+data_sources:
+  - sniff:https://www.redfin.com
+  - wishlist:mls
+---
+
+## Description
+`,
+        "utf-8",
+      );
+      fs.writeFileSync(
+        path.join(projectsDir, "personal-finances.md"),
+        `---
+title: Personal Finances
+type: project
+created: "2026-05-09"
+data_sources:
+  - mercury
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toContain("housing-search");
+      expect(check!.message).toContain("mls");
+      expect(check!.message).not.toContain("personal-finances →");
+    });
+
+    it("treats bare 'wishlist:' (no suffix) as unspecified", async () => {
+      createWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/x.md"),
+        `---
+title: X
+type: project
+created: "2026-05-09"
+data_sources:
+  - "wishlist:"
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.message).toContain("unspecified");
+    });
+
+    it("ignores malformed data_sources (scalar instead of array)", async () => {
+      createWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/x.md"),
+        `---
+title: X
+type: project
+created: "2026-05-09"
+data_sources: not-an-array
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no open data-source wishlists/i);
+    });
+
+    it("lists multiple wishlists across multiple projects", async () => {
+      createWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/a.md"),
+        `---
+title: A
+type: project
+created: "2026-05-09"
+data_sources:
+  - wishlist:mls
+  - wishlist:vanguard-api
+---
+`,
+        "utf-8",
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/b.md"),
+        `---
+title: B
+type: project
+created: "2026-05-09"
+data_sources:
+  - wishlist:patreon
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.message).toContain("3 open");
+      expect(check!.message).toContain("mls");
+      expect(check!.message).toContain("vanguard-api");
+      expect(check!.message).toContain("patreon");
     });
   });
 });
