@@ -503,24 +503,25 @@ Suggest, elicit, and record external data sources for a project. Recommends Prin
    rubber-ducky --json pp installed
    \`\`\`
 
-   \`pp status\` tells you whether the \`printing-press\` binary is installed, catalog cache freshness, and the local library size. \`pp installed\` lists the CLIs already printed. If the binary isn't installed, share the install line but don't block — catalog-based suggestions are still useful as a "here's what to install when you're ready" plan:
+   \`pp status\` tells you whether any printed CLIs are installed locally; \`pp installed\` lists them. If nothing is installed yet, share the install line for a curated starter set but don't block — catalog suggestions are still useful as a "here's what to install when you're ready" plan:
 
    \`\`\`
-   go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest
+   npx -y @mvanhorn/printing-press install starter-pack
    \`\`\`
 
-5. **Load the catalog.** Use:
+5. **Browse the published catalog.** Use PP's own consumer-side commands (the Go \`printing-press\` binary is an author tool — generate/verify/publish — and doesn't expose browse subcommands):
 
    \`\`\`
-   rubber-ducky --json pp list
+   npx -y @mvanhorn/printing-press list
+   npx -y @mvanhorn/printing-press search <keyword>
    \`\`\`
 
-   Returns the full catalog as cached locally. If \`count\` is 0, tell the user: *"PP catalog isn't cached yet — run \`rubber-ducky pp update\` to fetch it."* Continue with non-PP-only suggestions in that case.
+   Both read the live registry at https://github.com/mvanhorn/printing-press-library. If \`npx\` is unavailable or offline, point the user at the same page in a browser; continue with non-PP options in that case.
 
 6. **Reason across four paths.** PP is the strongest general option but not the only one. Evaluate each:
 
-   - **Catalog match** (e.g., \`mercury\`, \`plaid\`, \`stripe\`, \`asana\`) → install command is \`/printing-press <name>\`. Record in frontmatter as \`pp:<name>\`.
-   - **Sniff target** for public sites with no catalog entry (e.g., Redfin, Realtor.com) → install command is \`/printing-press <url>\`. PP launches a browser, captures traffic, generates the spec.
+   - **Catalog match** (entry already published, e.g. \`mercury\`, \`stripe\`, \`notion\`) → install with \`npx -y @mvanhorn/printing-press install <name>\`. Record in frontmatter as \`pp:<name>\`.
+   - **Generate from a spec/URL** (no published entry, but the API or site is reachable — e.g., Redfin, Realtor.com, a private API) → use the Claude Code slash command \`/printing-press <name-or-url>\`, which runs PP's full generation pipeline (research → spec → CLI → MCP). Record as \`pp:<name>\` once printed.
    - **Non-PP path** when a better option exists — native CLIs (\`gh\`, \`stripe-cli\`, \`mercury-cli\`), CSV import, an MCP server, or honest manual entry.
    - **Wishlist** when no path exists today (gated API requiring sponsorship, no public surface).
 
@@ -555,7 +556,12 @@ Suggest, elicit, and record external data sources for a project. Recommends Prin
      - 2026-05-09: Wired up Mercury via PP. Tracks checking balance and outgoing wires.
      \`\`\`
 
-9. **Hand off to PP.** If the user wants to install something now, tell them the exact next command — \`/printing-press <name>\` or \`/printing-press <url>\` — and let them run it in their next message. Don't invoke it inline; it's a separate skill with its own multi-step flow.
+9. **Hand off to PP.** If the user wants to install something now, give them the exact next command and let them run it in their next message:
+
+   - Already published in the library → \`npx -y @mvanhorn/printing-press install <name>\` (quick fetch, no generation).
+   - Not yet published (sniff target, custom API, URL) → \`/printing-press <name-or-url>\` (runs the full generation pipeline as a separate Claude Code skill).
+
+   Don't invoke either inline.
 
 10. **Confirm the gap closes.** After the user reports back that PP finished printing, run:
 

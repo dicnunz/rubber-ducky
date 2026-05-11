@@ -90,7 +90,7 @@ describe("rubber-ducky pp", () => {
   });
 
   describe("pp status", () => {
-    it("returns binary, library, and catalog blocks as JSON", () => {
+    it("returns binary and library blocks as JSON", () => {
       seedLibrary(libDir, ["mercury", "stripe"]);
       const output = runCli(["--json", "pp", "status"], tmpDir, libDir);
       const result = JSON.parse(output);
@@ -100,14 +100,14 @@ describe("rubber-ducky pp", () => {
       expect(typeof result.binary.installed).toBe("boolean");
       expect(result.library.path).toBe(libDir);
       expect(result.library.count).toBe(2);
-      expect(result.catalog.entries).toBe(0); // no manifest seeded
     });
 
-    it("fails with NotFound outside a workspace", () => {
+    it("works outside a workspace (no workspace dependency)", () => {
       const outside = fs.mkdtempSync(path.join(os.tmpdir(), "pp-no-ws-"));
       try {
-        const { status } = runCliExpectFail(["--json", "pp", "status"], outside, libDir);
-        expect(status).toBe(3); // ExitCode.NotFound
+        const output = runCli(["--json", "pp", "status"], outside, libDir);
+        const result = JSON.parse(output);
+        expect(result.success).toBe(true);
       } finally {
         fs.rmSync(outside, { recursive: true, force: true });
       }
@@ -135,69 +135,6 @@ describe("rubber-ducky pp", () => {
       const result = JSON.parse(output);
       expect(result.count).toBe(0);
       expect(result.entries).toEqual([]);
-    });
-  });
-
-  describe("pp list", () => {
-    beforeEach(() => {
-      // Seed a minimal catalog cache for the workspace.
-      const catalogDir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
-      fs.mkdirSync(catalogDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(catalogDir, "mercury.yaml"),
-        `name: mercury\ndisplay_name: Mercury\ncategory: payments\ntier: official\nverified_date: "2026-05-06"\n`,
-        "utf-8"
-      );
-      fs.writeFileSync(
-        path.join(catalogDir, "telegram.yaml"),
-        `name: telegram\ndisplay_name: Telegram Bot\ncategory: social-and-messaging\ntier: community\nverified_date: "2026-03-24"\n`,
-        "utf-8"
-      );
-    });
-
-    it("returns the cached catalog with installed flags", () => {
-      seedLibrary(libDir, ["mercury"]);
-      const output = runCli(["--json", "pp", "list"], tmpDir, libDir);
-      const result = JSON.parse(output);
-
-      expect(result.success).toBe(true);
-      expect(result.count).toBe(2);
-      const byName = Object.fromEntries(
-        result.entries.map((e: { name: string; installed: boolean }) => [e.name, e.installed])
-      );
-      expect(byName).toEqual({ mercury: true, telegram: false });
-    });
-
-    it("filters by --category", () => {
-      const output = runCli(["--json", "pp", "list", "--category", "payments"], tmpDir, libDir);
-      const result = JSON.parse(output);
-      expect(result.entries.map((e: { name: string }) => e.name)).toEqual(["mercury"]);
-    });
-
-    it("filters by --installed", () => {
-      seedLibrary(libDir, ["mercury"]);
-      const output = runCli(["--json", "pp", "list", "--installed"], tmpDir, libDir);
-      const result = JSON.parse(output);
-      expect(result.entries.map((e: { name: string }) => e.name)).toEqual(["mercury"]);
-    });
-
-    it("filters by --missing", () => {
-      seedLibrary(libDir, ["mercury"]);
-      const output = runCli(["--json", "pp", "list", "--missing"], tmpDir, libDir);
-      const result = JSON.parse(output);
-      expect(result.entries.map((e: { name: string }) => e.name)).toEqual(["telegram"]);
-    });
-
-    it("rejects --installed and --missing together with InvalidInput", () => {
-      const { stdout, status } = runCliExpectFail(
-        ["--json", "pp", "list", "--installed", "--missing"],
-        tmpDir,
-        libDir
-      );
-      expect(status).toBe(2); // ExitCode.InvalidInput
-      const result = JSON.parse(stdout);
-      expect(result.success).toBe(false);
-      expect(result.error).toMatch(/mutually exclusive/);
     });
   });
 
@@ -276,24 +213,6 @@ describe("rubber-ducky pp", () => {
     });
   });
 
-  describe("pp update", () => {
-    it("fails NotFound outside a workspace", () => {
-      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "pp-no-ws-"));
-      try {
-        const { status } = runCliExpectFail(["--json", "pp", "update"], outside, libDir);
-        expect(status).toBe(3); // ExitCode.NotFound
-      } finally {
-        fs.rmSync(outside, { recursive: true, force: true });
-      }
-    });
-
-    it("appears in `pp --help` so it's discoverable", () => {
-      const output = runCli(["pp", "--help"], tmpDir, libDir);
-      expect(output).toContain("update");
-      expect(output).toContain("Refresh the Printing Press catalog");
-    });
-  });
-
   describe("human-readable output", () => {
     it("pp installed prints a table-ish layout without --json", () => {
       seedLibrary(libDir, ["mercury", "stripe"]);
@@ -307,7 +226,6 @@ describe("rubber-ducky pp", () => {
       const output = runCli(["pp", "status"], tmpDir, libDir);
       expect(output).toContain("binary:");
       expect(output).toContain("library:");
-      expect(output).toContain("catalog:");
     });
   });
 });

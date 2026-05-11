@@ -2,7 +2,7 @@
 
 > A concrete end-to-end example of using Claude Code to wire up a personal-finances project. Everything below is run by *talking to Claude* — the underlying CLI invocations are handled by the bundled skills. You never have to remember command names.
 >
-> Prereqs: a workspace (created via `rubber-ducky init`), Claude Code authenticated, and one prior run of `rubber-ducky pp update` to populate the local PP catalog cache. If the `printing-press` binary isn't installed yet, that's fine — Claude will tell you when you need it.
+> Prereqs: a workspace (created via `rubber-ducky init`) and Claude Code authenticated. If the `printing-press` binary isn't installed yet, that's fine — Claude will tell you when you need it.
 >
 > Companion: [`telegram-ingest.md`](./telegram-ingest.md) for the bot-token setup used in the optional ingestion path.
 
@@ -37,20 +37,20 @@ The order matters: weekly is highest signal, hardest to fake. Get that working f
 
 In Claude Code:
 
-> **You:** *Is Printing Press set up in this workspace? Show me what's already printed and what the catalog has.*
+> **You:** *Is Printing Press set up in this workspace? Show me what's already printed and what's available upstream.*
 
-Claude will report the install state, list any printed CLIs you already have, and tell you the catalog freshness. If `printing-press` isn't on your machine yet, Claude will surface the install line — that's the one piece of setup that has to happen outside Claude Code:
+Claude will report the install state and list any printed CLIs you already have. If `printing-press` isn't on your machine yet, Claude will surface the install line — that's the one piece of setup that has to happen outside Claude Code:
 
 ```
-go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest
+npx -y @mvanhorn/printing-press install starter-pack
 ```
 
-Run that in a terminal, then come back. If the catalog cache is stale or missing, ask Claude to run `rubber-ducky pp update` to refresh it.
+Run that in a terminal, then come back. To browse what else is available, ask Claude to run `npx -y @mvanhorn/printing-press list` or `... search <keyword>` — those query PP's published catalog directly.
 
 <details>
 <summary>What Claude does behind the scenes</summary>
 
-`rubber-ducky pp status` (binary + library + catalog freshness) and `rubber-ducky pp installed` (the printed-CLI list). Both return JSON; Claude reads it and tells you what matters.
+`rubber-ducky pp status` (binary + library state) and `rubber-ducky pp installed` (the printed-CLI list). Both return JSON; Claude reads it and tells you what matters. Catalog browsing is upstream — Claude shells out to `npx -y @mvanhorn/printing-press list` rather than mirroring it.
 
 </details>
 

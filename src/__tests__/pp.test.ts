@@ -6,10 +6,9 @@ import {
   classifyDataSource,
   findGaps,
   getBinaryInfo,
-  getCatalogInfo,
   getPpStatus,
-  listCatalog,
   listLibrary,
+  ppInstallCommand,
   whereIs,
 } from "../lib/pp.js";
 
@@ -247,69 +246,27 @@ describe("whereIs", () => {
   });
 });
 
-describe("getCatalogInfo", () => {
-  let tmpDir: string;
-
-  beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pp-catalog-info-test-"));
-  });
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it("reports zero entries when no manifest exists", () => {
-    expect(getCatalogInfo(tmpDir)).toEqual({ entries: 0 });
-  });
-
-  it("reflects the manifest when present", () => {
-    const manifestDir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
-    fs.mkdirSync(manifestDir, { recursive: true });
-    const manifest = {
-      fetchedAt: "2026-05-10T00:00:00Z",
-      commitSha: "abc1234",
-      entries: [
-        { name: "mercury", sha: "m" },
-        { name: "stripe", sha: "s" },
-      ],
-    };
-    fs.writeFileSync(
-      path.join(manifestDir, "_manifest.json"),
-      JSON.stringify(manifest, null, 2),
-      "utf-8"
-    );
-    expect(getCatalogInfo(tmpDir)).toEqual({
-      entries: 2,
-      fetchedAt: "2026-05-10T00:00:00Z",
-      commitSha: "abc1234",
-    });
-  });
-});
-
 describe("getPpStatus", () => {
-  let tmpDir: string;
   let libDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pp-status-test-"));
-    libDir = path.join(tmpDir, "library");
+    libDir = fs.mkdtempSync(path.join(os.tmpdir(), "pp-status-test-"));
   });
 
   afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(libDir, { recursive: true, force: true });
   });
 
-  it("aggregates binary + library + catalog state", () => {
+  it("aggregates binary + library state", () => {
     seedLibrary(libDir, ["mercury"]);
     const exec = makeExecStub({
       "printing-press": () => "printing-press 4.12.0",
       which: () => "/usr/local/bin/printing-press",
     });
-    const status = getPpStatus(tmpDir, { execImpl: exec, libraryRoot: libDir });
+    const status = getPpStatus({ execImpl: exec, libraryRoot: libDir });
     expect(status.binary.installed).toBe(true);
     expect(status.library.count).toBe(1);
     expect(status.library.path).toBe(libDir);
-    expect(status.catalog.entries).toBe(0);
   });
 });
 
@@ -342,7 +299,7 @@ describe("findGaps", () => {
     expect(report.gaps[0]).toMatchObject({
       project: "personal-finances",
       name: "plaid",
-      action: "Run /printing-press plaid",
+      action: `Run \`${ppInstallCommand("plaid")}\``,
     });
     expect(report.ignored.map((i) => i.source).sort()).toEqual([
       "external:monarch",
@@ -383,35 +340,3 @@ describe("findGaps", () => {
   });
 });
 
-describe("listCatalog", () => {
-  let tmpDir: string;
-  let libDir: string;
-
-  beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "pp-listcatalog-test-"));
-    libDir = path.join(tmpDir, "library");
-    const catalogDir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
-    fs.mkdirSync(catalogDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(catalogDir, "mercury.yaml"),
-      `name: mercury\ndisplay_name: Mercury\ncategory: payments\ntier: official\n`,
-      "utf-8"
-    );
-    fs.writeFileSync(
-      path.join(catalogDir, "plaid.yaml"),
-      `name: plaid\ndisplay_name: Plaid\ncategory: payments\ntier: community\n`,
-      "utf-8"
-    );
-  });
-
-  afterEach(() => {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
-  });
-
-  it("annotates each catalog entry with installed status", () => {
-    seedLibrary(libDir, ["mercury"]);
-    const listing = listCatalog(tmpDir, { libraryRoot: libDir });
-    const byName = Object.fromEntries(listing.map((e) => [e.name, e.installed]));
-    expect(byName).toEqual({ mercury: true, plaid: false });
-  });
-});

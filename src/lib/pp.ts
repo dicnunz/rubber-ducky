@@ -3,7 +3,6 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import { parseFrontmatter } from "./frontmatter.js";
-import { getCatalogManifest, loadCachedCatalog, type CatalogEntry } from "./catalog.js";
 
 /**
  * The `pp:` prefix in a project's `data_sources` frontmatter denotes a CLI
@@ -13,6 +12,18 @@ import { getCatalogManifest, loadCachedCatalog, type CatalogEntry } from "./cata
  * backwards compatibility with the earlier convention.
  */
 export const PP_PREFIX = "pp:";
+
+/**
+ * PP's upstream npm orchestrator. Used as `${PP_NPM} install <name>`,
+ * `${PP_NPM} list`, `${PP_NPM} search <keyword>`. Constantized because PP's
+ * package identity has moved before (cli-printing-press → printing-press-library
+ * → @mvanhorn/printing-press); changes should propagate from one place.
+ */
+export const PP_NPM = "npx -y @mvanhorn/printing-press";
+
+export function ppInstallCommand(name: string): string {
+  return `${PP_NPM} install ${name}`;
+}
 
 /**
  * Resolve the Printing Press library root. PP writes printed CLIs under
@@ -44,16 +55,9 @@ export interface PpLibraryInfo {
   count: number;
 }
 
-export interface PpCatalogInfo {
-  entries: number;
-  fetchedAt?: string;
-  commitSha?: string | null;
-}
-
 export interface PpStatus {
   binary: PpBinaryInfo;
   library: PpLibraryInfo;
-  catalog: PpCatalogInfo;
 }
 
 export interface InstalledCli {
@@ -148,21 +152,6 @@ function parseVersion(output: string): string | undefined {
 }
 
 /**
- * Read the catalog manifest summary from the vault cache. Returns a normalized
- * shape suitable for `pp status` even when the manifest doesn't exist yet
- * (zeroes and missing fields are valid first-run states).
- */
-export function getCatalogInfo(vaultRoot: string): PpCatalogInfo {
-  const manifest = getCatalogManifest(vaultRoot);
-  if (!manifest) return { entries: 0 };
-  return {
-    entries: manifest.entries.length,
-    fetchedAt: manifest.fetchedAt,
-    commitSha: manifest.commitSha,
-  };
-}
-
-/**
  * Scan `~/printing-press/library/` for printed CLIs. Each entry is a
  * directory named after the API; PP writes `<api>-pp-cli` and
  * `<api>-pp-mcp` binaries inside.
@@ -213,13 +202,12 @@ export function whereIs(name: string, options?: PpOptions): string | null {
 }
 
 /** Aggregate status for `rubber-ducky pp status`. */
-export function getPpStatus(vaultRoot: string, options?: PpOptions): PpStatus {
+export function getPpStatus(options?: PpOptions): PpStatus {
   const library = options?.libraryRoot ?? defaultLibraryRoot();
   const installed = listLibrary(options);
   return {
     binary: getBinaryInfo(options),
     library: { path: library, count: installed.length },
-    catalog: getCatalogInfo(vaultRoot),
   };
 }
 
@@ -299,7 +287,7 @@ export function findGaps(
         gaps.push({
           project,
           name: classified.name,
-          action: `Run /printing-press ${classified.name}`,
+          action: `Run \`${ppInstallCommand(classified.name)}\``,
         });
       }
     }
@@ -308,16 +296,3 @@ export function findGaps(
   return { gaps, ignored };
 }
 
-/**
- * Annotate a catalog entry with installation status. Convenience for
- * `pp list --installed/--missing` filtering at the command layer.
- */
-export interface CatalogListing extends CatalogEntry {
-  installed: boolean;
-}
-
-export function listCatalog(vaultRoot: string, options?: PpOptions): CatalogListing[] {
-  const installed = new Set(listLibrary(options).map((c) => c.name));
-  const entries = loadCachedCatalog(vaultRoot);
-  return entries.map((e) => ({ ...e, installed: installed.has(e.name) }));
-}
