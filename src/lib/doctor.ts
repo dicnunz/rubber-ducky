@@ -5,7 +5,7 @@ import { checkConnectivity } from "./backend.js";
 import { getBundledTemplates } from "./update.js";
 import { findOrphanSentinels, isStale } from "./merge-sentinel.js";
 import { parseFrontmatter } from "./frontmatter.js";
-import { classifyDataSource, listLibrary, type PpOptions } from "./pp.js";
+import { findGaps, type PpOptions } from "./pp.js";
 
 const WISHLIST_PREFIX = "wishlist:";
 
@@ -291,10 +291,10 @@ function checkWishlist(workspaceRoot: string): DoctorCheck {
  * Scan project pages for `pp:<name>` data-source entries whose corresponding
  * CLI isn't installed in `~/printing-press/library/`. Reports gaps as
  * informational (pass: true) — these are reminders to run /printing-press,
- * not health failures. Mirrors the shape of checkWishlist.
+ * not health failures.
  *
- * Legacy bare names (no prefix) are treated as implicit `pp:` to match the
- * spec's backwards-compatibility story.
+ * Delegates the scan to `findGaps` so `rubber-ducky doctor` and
+ * `rubber-ducky pp gap` always agree on what counts as a missing CLI.
  */
 function checkInstallGaps(workspaceRoot: string, ppOptions?: PpOptions): DoctorCheck {
   const projectsDir = path.join(workspaceRoot, "wiki/projects");
@@ -306,38 +306,9 @@ function checkInstallGaps(workspaceRoot: string, ppOptions?: PpOptions): DoctorC
     };
   }
 
-  const installed = new Set(listLibrary(ppOptions).map((c) => c.name));
-  const items: Array<{ project: string; name: string }> = [];
+  const { gaps } = findGaps(workspaceRoot, undefined, ppOptions);
 
-  for (const entry of fs.readdirSync(projectsDir)) {
-    if (!entry.endsWith(".md")) continue;
-    const filePath = path.join(projectsDir, entry);
-
-    let content: string;
-    try {
-      content = fs.readFileSync(filePath, "utf-8");
-    } catch {
-      continue;
-    }
-
-    const parsed = parseFrontmatter(content);
-    if (!parsed) continue;
-
-    const dataSources = parsed.data.data_sources;
-    if (!Array.isArray(dataSources)) continue;
-
-    const project = entry.replace(/\.md$/, "");
-    for (const source of dataSources) {
-      if (typeof source !== "string") continue;
-      const classified = classifyDataSource(source);
-      if (classified.kind !== "pp") continue;
-      if (!installed.has(classified.name)) {
-        items.push({ project, name: classified.name });
-      }
-    }
-  }
-
-  if (items.length === 0) {
+  if (gaps.length === 0) {
     return {
       name: "install-gaps",
       pass: true,
@@ -345,11 +316,11 @@ function checkInstallGaps(workspaceRoot: string, ppOptions?: PpOptions): DoctorC
     };
   }
 
-  const lines = items.map((i) => `  ${i.project} → pp:${i.name}`).join("\n");
+  const lines = gaps.map((g) => `  ${g.project} → pp:${g.name}`).join("\n");
   return {
     name: "install-gaps",
     pass: true,
-    message: `${items.length} PP CLI${items.length === 1 ? "" : "s"} named but not yet printed:\n${lines}`,
+    message: `${gaps.length} PP CLI${gaps.length === 1 ? "" : "s"} named but not yet printed:\n${lines}`,
   };
 }
 

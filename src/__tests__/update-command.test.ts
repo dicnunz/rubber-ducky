@@ -41,7 +41,7 @@ describe("update --json", () => {
   });
 
   it("returns JSON scan result with all files as new (counts + action arrays only)", () => {
-    const output = runCli(["--json", "update", "--no-catalog"], workspacePath);
+    const output = runCli(["--json", "update"], workspacePath);
     const result = JSON.parse(output);
 
     expect(result.success).toBe(true);
@@ -67,7 +67,7 @@ describe("update --json", () => {
       fs.writeFileSync(fullPath, t.content, "utf-8");
     }
 
-    const output = runCli(["--json", "update", "--no-catalog"], workspacePath);
+    const output = runCli(["--json", "update"], workspacePath);
     const result = JSON.parse(output);
 
     expect(result.success).toBe(true);
@@ -90,7 +90,7 @@ describe("update --json", () => {
       fs.writeFileSync(fullPath, t.content, "utf-8");
     }
 
-    const output = runCli(["--json", "--verbose", "update", "--no-catalog"], workspacePath);
+    const output = runCli(["--json", "--verbose", "update"], workspacePath);
     const result = JSON.parse(output);
 
     expect(result.scan.unchanged).toBeDefined();
@@ -106,7 +106,7 @@ describe("update --json", () => {
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, first.content + "\n<!-- custom -->", "utf-8");
 
-    const output = runCli(["--json", "update", "--no-catalog"], workspacePath);
+    const output = runCli(["--json", "update"], workspacePath);
     const result = JSON.parse(output);
 
     expect(result.scan.counts.modified).toBeGreaterThanOrEqual(1);
@@ -119,7 +119,7 @@ describe("update --json", () => {
   });
 
   it("each comparison has relativePath, status, and description (under --verbose)", () => {
-    const output = runCli(["--json", "--verbose", "update", "--no-catalog"], workspacePath);
+    const output = runCli(["--json", "--verbose", "update"], workspacePath);
     const result = JSON.parse(output);
 
     for (const comp of result.scan.comparisons) {
@@ -134,7 +134,7 @@ describe("update --json", () => {
     fs.mkdirSync(nonWorkspace, { recursive: true });
 
     try {
-      runCli(["--json", "update", "--no-catalog"], nonWorkspace);
+      runCli(["--json", "update"], nonWorkspace);
       expect.fail("Should have thrown");
     } catch (error: unknown) {
       const err = error as { stdout?: string };

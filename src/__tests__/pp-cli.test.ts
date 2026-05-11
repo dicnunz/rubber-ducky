@@ -262,6 +262,36 @@ describe("rubber-ducky pp", () => {
       expect(result.success).toBe(false);
       expect(result.error).toMatch(/mercury.*not installed/);
     });
+
+    it("fails InvalidInput on a name that tries to escape the library", () => {
+      const { stdout, status } = runCliExpectFail(
+        ["--json", "pp", "where", "../escape"],
+        tmpDir,
+        libDir
+      );
+      expect(status).toBe(2); // ExitCode.InvalidInput
+      const result = JSON.parse(stdout);
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/Invalid CLI name/);
+    });
+  });
+
+  describe("pp update", () => {
+    it("fails NotFound outside a workspace", () => {
+      const outside = fs.mkdtempSync(path.join(os.tmpdir(), "pp-no-ws-"));
+      try {
+        const { status } = runCliExpectFail(["--json", "pp", "update"], outside, libDir);
+        expect(status).toBe(3); // ExitCode.NotFound
+      } finally {
+        fs.rmSync(outside, { recursive: true, force: true });
+      }
+    });
+
+    it("appears in `pp --help` so it's discoverable", () => {
+      const output = runCli(["pp", "--help"], tmpDir, libDir);
+      expect(output).toContain("update");
+      expect(output).toContain("Refresh the Printing Press catalog");
+    });
   });
 
   describe("human-readable output", () => {

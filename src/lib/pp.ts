@@ -30,6 +30,13 @@ export interface PpBinaryInfo {
   installed: boolean;
   version?: string;
   path?: string;
+  /**
+   * Present when the binary is on PATH but the version probe failed —
+   * permissions, ABI mismatch, segfault, missing shared library, etc.
+   * Absent in the clean "not installed" case so the common response shape
+   * stays minimal. When set, `installed` is false.
+   */
+  error?: string;
 }
 
 export interface PpLibraryInfo {
@@ -86,31 +93,48 @@ export interface PpOptions {
  * user may be browsing the catalog before installing), not an error — so
  * this function returns `{installed: false}` rather than throwing.
  *
+ * Failure modes are split: ENOENT (binary not on PATH) returns the clean
+ * `{installed: false}` shape; any other failure (permissions, ABI mismatch,
+ * segfault, license prompt that exits non-zero) returns
+ * `{installed: false, error}` carrying captured stderr so the diagnostic
+ * surface (`pp status`, doctor) can tell the user what actually broke
+ * instead of suggesting a reinstall that won't help.
+ *
  * `which printing-press` runs separately to surface a path even when the
  * version probe succeeds. Both probes go through the same `execImpl` so a
  * single stub in tests covers both calls.
  */
 export function getBinaryInfo(options?: PpOptions): PpBinaryInfo {
   const exec = options?.execImpl ?? defaultExec;
-  let version: string | undefined;
   try {
     const output = exec("printing-press", ["--version"]);
-    version = parseVersion(output);
-  } catch {
-    return { installed: false };
+    const version = parseVersion(output);
+    let resolvedPath: string | undefined;
+    try {
+      resolvedPath = exec("which", ["printing-press"]).trim() || undefined;
+    } catch {
+      /* `which` may exit non-zero even when the binary ran above (PATH races,
+       * /usr/bin/env quirks) — treat as best-effort. */
+    }
+    return { installed: true, version, path: resolvedPath };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") return { installed: false };
+    const stderr = (error as { stderr?: Buffer | string }).stderr;
+    const message = stderr
+      ? String(stderr).trim()
+      : error instanceof Error
+        ? error.message
+        : String(error);
+    return {
+      installed: false,
+      error: message || "binary present but version probe failed",
+    };
   }
-  let resolvedPath: string | undefined;
-  try {
-    resolvedPath = exec("which", ["printing-press"]).trim() || undefined;
-  } catch {
-    /* `which` may exit non-zero even when the binary ran above (PATH races,
-     * /usr/bin/env quirks) — treat as best-effort. */
-  }
-  return { installed: true, version, path: resolvedPath };
 }
 
 function defaultExec(cmd: string, args: string[]): string {
-  return execFileSync(cmd, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] });
+  return execFileSync(cmd, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
 function parseVersion(output: string): string | undefined {
@@ -165,8 +189,21 @@ export function listLibrary(options?: PpOptions): InstalledCli[] {
   return entries;
 }
 
+/**
+ * Catalog-name shape: lowercase letters, digits, and internal hyphens —
+ * matches PP's own naming conventions (`mercury`, `plaid`, `cli-printing-press`).
+ * Doubles as a path-traversal guard for `whereIs` so a CLI argument can't
+ * walk out of the library root via `..`.
+ */
+const VALID_PP_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
+export function isValidPpName(name: string): boolean {
+  return VALID_PP_NAME.test(name);
+}
+
 /** Resolve the on-disk path for a named printed CLI, or null when absent. */
 export function whereIs(name: string, options?: PpOptions): string | null {
+  if (!isValidPpName(name)) return null;
   const root = options?.libraryRoot ?? defaultLibraryRoot();
   const candidate = path.join(root, name);
   if (!fs.existsSync(candidate)) return null;

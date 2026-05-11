@@ -104,16 +104,44 @@ describe("getBinaryInfo", () => {
     expect(info.path).toBe("/usr/local/bin/printing-press");
   });
 
-  it("reports installed=false when the binary is missing", () => {
+  it("reports a clean installed=false when the binary isn't on PATH (ENOENT)", () => {
     const exec = makeExecStub({
       "printing-press": () => {
-        throw new Error("ENOENT");
+        const err = new Error("spawn printing-press ENOENT") as NodeJS.ErrnoException;
+        err.code = "ENOENT";
+        throw err;
       },
     });
     const info = getBinaryInfo({ execImpl: exec });
     expect(info.installed).toBe(false);
     expect(info.version).toBeUndefined();
     expect(info.path).toBeUndefined();
+    expect(info.error).toBeUndefined();
+  });
+
+  it("surfaces stderr when the binary is on PATH but the version probe fails", () => {
+    const exec = makeExecStub({
+      "printing-press": () => {
+        const err = new Error("Command failed") as Error & { stderr?: string };
+        err.stderr = "dyld: Library not loaded: @rpath/libssl.3.dylib\n";
+        throw err;
+      },
+    });
+    const info = getBinaryInfo({ execImpl: exec });
+    expect(info.installed).toBe(false);
+    expect(info.error).toBe("dyld: Library not loaded: @rpath/libssl.3.dylib");
+    expect(info.version).toBeUndefined();
+  });
+
+  it("falls back to the error message when no stderr is attached", () => {
+    const exec = makeExecStub({
+      "printing-press": () => {
+        throw new Error("printing-press exited with status 137");
+      },
+    });
+    const info = getBinaryInfo({ execImpl: exec });
+    expect(info.installed).toBe(false);
+    expect(info.error).toBe("printing-press exited with status 137");
   });
 
   it("tolerates `which` failing after a successful --version probe", () => {
@@ -198,6 +226,24 @@ describe("whereIs", () => {
     fs.mkdirSync(tmpDir, { recursive: true });
     fs.writeFileSync(path.join(tmpDir, "mercury"), "x", "utf-8");
     expect(whereIs("mercury", { libraryRoot: tmpDir })).toBeNull();
+  });
+
+  it("rejects names that try to escape the library root", () => {
+    // Without the validation guard, `path.join(tmpDir, "../foo")` would
+    // resolve to the parent dir — and if that exists, whereIs would happily
+    // return it. The guard makes "I can only point inside the library" a
+    // precondition, not an accident of input shape.
+    fs.mkdirSync(path.join(tmpDir, "..", "escape-target"), { recursive: true });
+    expect(whereIs("../escape-target", { libraryRoot: tmpDir })).toBeNull();
+    expect(whereIs("../../tmp", { libraryRoot: tmpDir })).toBeNull();
+  });
+
+  it("rejects names with disallowed characters", () => {
+    seedLibrary(tmpDir, ["mercury"]);
+    expect(whereIs("Mercury", { libraryRoot: tmpDir })).toBeNull();
+    expect(whereIs("mercury/inner", { libraryRoot: tmpDir })).toBeNull();
+    expect(whereIs("merc ury", { libraryRoot: tmpDir })).toBeNull();
+    expect(whereIs("", { libraryRoot: tmpDir })).toBeNull();
   });
 });
 

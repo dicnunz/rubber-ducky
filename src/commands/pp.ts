@@ -9,7 +9,9 @@ import {
   whereIs,
   findGaps,
   listCatalog,
+  isValidPpName,
 } from "../lib/pp.js";
+import { refreshCatalog, type RefreshResult } from "../lib/catalog.js";
 
 export function registerPpCommand(program: Command): void {
   const pp = program
@@ -46,7 +48,7 @@ export function registerPpCommand(program: Command): void {
     });
 
   pp.command("list")
-    .description("List catalog entries from the local cache (refresh with `rubber-ducky update`)")
+    .description("List catalog entries from the local cache (refresh with `rubber-ducky pp update`)")
     .option("--category <name>", "Filter to a single catalog category")
     .option("--installed", "Show only entries that are printed locally")
     .option("--missing", "Show only entries not yet printed locally")
@@ -156,12 +158,57 @@ export function registerPpCommand(program: Command): void {
       }
     });
 
+  pp.command("update")
+    .description("Refresh the Printing Press catalog cache from GitHub")
+    .action(async (_opts: unknown, cmd: Command) => {
+      const globalOpts = cmd.parent?.parent?.opts() ?? {};
+      const out = resolveOutputOptions(globalOpts);
+
+      const workspaceRoot = findWorkspaceRoot();
+      if (!workspaceRoot) {
+        exitWithError(
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+          out,
+          ExitCode.NotFound,
+        );
+      }
+
+      try {
+        const result = await refreshCatalog(workspaceRoot);
+        console.log(
+          formatOutput(
+            {
+              success: true,
+              status: result.status,
+              fetched: result.fetched,
+              removed: result.removed,
+              warnings: result.warnings,
+            },
+            { ...out, humanReadable: renderRefreshHuman(result) },
+          ),
+        );
+        if (result.status === "failed") {
+          process.exit(ExitCode.ExternalError);
+        }
+      } catch (error) {
+        exitWithError(error, out, ExitCode.Unclassified);
+      }
+    });
+
   pp.command("where")
     .description("Print the local path for an installed Printing Press CLI")
     .argument("<name>", "Catalog entry name (e.g., mercury, plaid, telegram)")
     .action((name: string, _opts: unknown, cmd: Command) => {
       const globalOpts = cmd.parent?.parent?.opts() ?? {};
       const out = resolveOutputOptions(globalOpts);
+
+      if (!isValidPpName(name)) {
+        exitWithError(
+          `Invalid CLI name "${name}". Names must start with a lowercase letter or digit and may contain only lowercase letters, digits, and hyphens.`,
+          out,
+          ExitCode.InvalidInput,
+        );
+      }
 
       try {
         const resolved = whereIs(name);
@@ -191,6 +238,8 @@ function renderStatusHuman(status: ReturnType<typeof getPpStatus>): string {
     const versionPart = bin.version ? ` ${bin.version}` : "";
     const pathPart = bin.path ? ` (${bin.path})` : "";
     lines.push(`${chalk.bold("binary:")}   printing-press${versionPart}${pathPart}`);
+  } else if (bin.error) {
+    lines.push(`${chalk.bold("binary:")}   present but version probe failed — ${bin.error}`);
   } else {
     lines.push(
       `${chalk.bold("binary:")}   not installed — ` +
@@ -200,7 +249,7 @@ function renderStatusHuman(status: ReturnType<typeof getPpStatus>): string {
   lines.push(`${chalk.bold("library:")}  ${status.library.path} — ${status.library.count} CLI(s) printed`);
   const cat = status.catalog;
   if (cat.entries === 0) {
-    lines.push(`${chalk.bold("catalog:")}  no cache — run \`rubber-ducky update\` to fetch`);
+    lines.push(`${chalk.bold("catalog:")}  no cache — run \`rubber-ducky pp update\` to fetch`);
   } else {
     const fetched = cat.fetchedAt ? `, fetched ${cat.fetchedAt}` : "";
     const sha = cat.commitSha ? `, commit ${cat.commitSha.slice(0, 7)}` : "";
@@ -265,6 +314,18 @@ function renderGapReport(
     }
   }
   return lines.join("\n");
+}
+
+function renderRefreshHuman(result: RefreshResult): string {
+  if (result.status === "failed") {
+    const reason = result.warnings[0] ?? "unknown failure";
+    return `PP catalog refresh failed: ${reason}. Existing cache (if any) preserved.`;
+  }
+  const removedSuffix = result.removed > 0 ? `, ${result.removed} stale removed` : "";
+  const warnLines = result.warnings.length > 0
+    ? "\n" + result.warnings.map((w) => `  warning: ${w}`).join("\n")
+    : "";
+  return `PP catalog: ${result.fetched} entries cached${removedSuffix}${warnLines}`;
 }
 
 function pad(s: string, width: number): string {

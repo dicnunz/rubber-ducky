@@ -514,7 +514,7 @@ Suggest, elicit, and record external data sources for a project. Recommends Prin
    rubber-ducky --json pp list
    \`\`\`
 
-   Returns the full catalog as cached locally. If \`count\` is 0, tell the user: *"PP catalog isn't cached yet — run \`rubber-ducky update\` to fetch it."* Continue with non-PP-only suggestions in that case.
+   Returns the full catalog as cached locally. If \`count\` is 0, tell the user: *"PP catalog isn't cached yet — run \`rubber-ducky pp update\` to fetch it."* Continue with non-PP-only suggestions in that case.
 
 6. **Reason across four paths.** PP is the strongest general option but not the only one. Evaluate each:
 

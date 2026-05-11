@@ -214,7 +214,7 @@ export async function refreshCatalog(
   }
 
   const yamlEntries = listing.filter(
-    (e) => e.type === "file" && e.name.endsWith(".yaml") && e.name !== "_manifest.json"
+    (e) => e.type === "file" && e.name.endsWith(".yaml")
   );
 
   // Resolve a commit sha for the manifest. Best-effort; falls back to null
