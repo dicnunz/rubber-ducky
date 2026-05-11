@@ -4,6 +4,10 @@ import { loadWorkspaceConfig } from "./workspace.js";
 import { checkConnectivity } from "./backend.js";
 import { getBundledTemplates } from "./update.js";
 import { findOrphanSentinels, isStale } from "./merge-sentinel.js";
+import { parseFrontmatter } from "./frontmatter.js";
+import { findGaps, type PpOptions } from "./pp.js";
+
+const WISHLIST_PREFIX = "wishlist:";
 
 export interface DoctorCheck {
   name: string;
@@ -20,6 +24,8 @@ export interface DoctorResult {
 
 export interface DoctorOptions {
   backendExec?: (args: string[]) => string;
+  /** Override for tests — defaults to scanning ~/printing-press/library/. */
+  pp?: PpOptions;
 }
 
 const REQUIRED_DIRS = [
@@ -44,6 +50,8 @@ export async function runDoctor(
   checks.push(checkSkillFiles(workspaceRoot));
   checks.push(checkAgentFiles(workspaceRoot));
   checks.push(checkStaleSentinels(workspaceRoot));
+  checks.push(checkWishlist(workspaceRoot));
+  checks.push(checkInstallGaps(workspaceRoot, options?.pp));
   checks.push(await checkBackendConnectivity(workspaceRoot, options));
 
   const passed = checks.filter((c) => c.pass).length;
@@ -222,6 +230,98 @@ function formatDoctorAge(ms: number): string {
   if (hours < 24) return `${hours}h`;
   const days = Math.floor(hours / 24);
   return `${days}d ${hours % 24}h`;
+}
+
+function checkWishlist(workspaceRoot: string): DoctorCheck {
+  const projectsDir = path.join(workspaceRoot, "wiki/projects");
+  if (!fs.existsSync(projectsDir)) {
+    return {
+      name: "wishlist",
+      pass: true,
+      message: "No projects directory — nothing to scan for data-source wishlists",
+    };
+  }
+
+  const items: Array<{ project: string; wish: string }> = [];
+  for (const entry of fs.readdirSync(projectsDir)) {
+    if (!entry.endsWith(".md")) continue;
+    const filePath = path.join(projectsDir, entry);
+
+    let content: string;
+    try {
+      content = fs.readFileSync(filePath, "utf-8");
+    } catch {
+      continue;
+    }
+
+    const parsed = parseFrontmatter(content);
+    if (!parsed) continue;
+
+    const dataSources = parsed.data.data_sources;
+    if (!Array.isArray(dataSources)) continue;
+
+    for (const source of dataSources) {
+      if (typeof source !== "string") continue;
+      if (!source.startsWith(WISHLIST_PREFIX)) continue;
+      const suffix = source.slice(WISHLIST_PREFIX.length);
+      items.push({
+        project: entry.replace(/\.md$/, ""),
+        wish: suffix.length > 0 ? suffix : "unspecified",
+      });
+    }
+  }
+
+  if (items.length === 0) {
+    return {
+      name: "wishlist",
+      pass: true,
+      message: "No open data-source wishlists",
+    };
+  }
+
+  const lines = items.map((i) => `  ${i.project} → ${i.wish}`).join("\n");
+  return {
+    name: "wishlist",
+    pass: true,
+    message: `${items.length} open data-source wishlist${items.length === 1 ? "" : "s"}:\n${lines}`,
+  };
+}
+
+/**
+ * Scan project pages for `pp:<name>` data-source entries whose corresponding
+ * CLI isn't installed in `~/printing-press/library/`. Reports gaps as
+ * informational (pass: true) — these are reminders to run /printing-press,
+ * not health failures.
+ *
+ * Delegates the scan to `findGaps` so `rubber-ducky doctor` and
+ * `rubber-ducky pp gap` always agree on what counts as a missing CLI.
+ */
+function checkInstallGaps(workspaceRoot: string, ppOptions?: PpOptions): DoctorCheck {
+  const projectsDir = path.join(workspaceRoot, "wiki/projects");
+  if (!fs.existsSync(projectsDir)) {
+    return {
+      name: "install-gaps",
+      pass: true,
+      message: "No projects directory — nothing to scan for PP install gaps",
+    };
+  }
+
+  const { gaps } = findGaps(workspaceRoot, undefined, ppOptions);
+
+  if (gaps.length === 0) {
+    return {
+      name: "install-gaps",
+      pass: true,
+      message: "All referenced PP CLIs are installed",
+    };
+  }
+
+  const lines = gaps.map((g) => `  ${g.project} → pp:${g.name}`).join("\n");
+  return {
+    name: "install-gaps",
+    pass: true,
+    message: `${gaps.length} PP CLI${gaps.length === 1 ? "" : "s"} named but not yet printed:\n${lines}`,
+  };
 }
 
 function checkStaleSentinels(workspaceRoot: string): DoctorCheck {

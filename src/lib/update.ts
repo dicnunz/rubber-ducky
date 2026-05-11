@@ -1,5 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { generateReferenceFiles } from "./templates.js";
 import { loadWorkspaceConfig } from "./workspace.js";
 
@@ -421,6 +422,160 @@ Check workspace health and consistency.
 A structured report of workspace health issues.
 `,
       description: "Workspace linter skill — health and consistency checks",
+    },
+    {
+      relativePath: ".claude/commands/start-project.md",
+      content: `# Start Project
+
+Create a project page and offer to wire up external data sources for it.
+
+## Arguments
+
+\`$ARGUMENTS\` — project title (e.g., "Personal finances", "Housing search", "Home expenses")
+
+## Behavior
+
+1. **Create the project page** via Bash:
+
+   \`\`\`
+   rubber-ducky --json page create project "$ARGUMENTS"
+   \`\`\`
+
+   Capture the slug from the JSON response (\`path\` ends in \`<slug>.md\`).
+
+2. **Seed the \`## Description\` section.** Suggest a one-line description based on the title (e.g., for "Personal finances" → *"Track spending, accounts, and monthly review."*). Ask the user to accept or edit. Write the chosen line into the page body using the Edit tool — replace the empty section under \`## Description\` with the line.
+
+3. **Offer the data-source handoff.** Ask once: *"Want to wire up data sources for this project now, or come back to it later?"*
+
+   - **Now** → tell the user: *"Run \`/add-data-source <slug>\` next."* Don't invoke it inline — it's a separate skill with its own elicitation flow.
+   - **Later / no** → exit silently. The project page exists and is complete-enough.
+
+## Output
+
+- New project page at \`wiki/projects/<slug>.md\` with a seeded description.
+- A short next-step line for the user when they opted in to data sourcing.
+
+## Tone
+
+Lightweight. This skill's only job is page creation plus a clean handoff. Save the conversational depth for \`/add-data-source\`.
+`,
+      description: "Start a new project — creates a page and offers a data-source handoff",
+    },
+    {
+      relativePath: ".claude/commands/add-data-source.md",
+      content: `# Add Data Source
+
+Suggest, elicit, and record external data sources for a project. Recommends Printing Press CLIs from its catalog when applicable; also covers native CLIs, sniff targets, CSV imports, and wishlist gaps. Callable any time — not coupled to project creation.
+
+## Arguments
+
+\`$ARGUMENTS\` — optional project slug. If omitted, list projects and ask which one.
+
+## Behavior
+
+1. **Resolve the project page.**
+
+   If \`$ARGUMENTS\` is empty, list available projects:
+
+   \`\`\`
+   rubber-ducky --json wiki search "" --type project --verbose
+   \`\`\`
+
+   Ask the user to pick. Otherwise, treat \`$ARGUMENTS\` as the project slug and confirm \`wiki/projects/<slug>.md\` exists. If it doesn't, fail clearly — direct them to \`/start-project\` first.
+
+2. **Show what's already wired.** Read existing data sources verbatim:
+
+   \`\`\`
+   rubber-ducky --json frontmatter get wiki/projects/<slug>.md data_sources
+   \`\`\`
+
+   List current entries (if any). This grounds the conversation and prevents redundant suggestions.
+
+3. **Elicit.** Ask two questions, in order:
+
+   - *"What data would help with this project?"* — free-text.
+   - *"Are you already using anything for this — a tool, app, or spreadsheet?"* — high-signal. *"I already use Monarch"* tells you to (a) try to wire Monarch up first, (b) skip overlapping suggestions, (c) be honest if no good integration path exists.
+
+4. **Check Printing Press install state and inventory.** One call covers both:
+
+   \`\`\`
+   rubber-ducky --json pp status
+   rubber-ducky --json pp installed
+   \`\`\`
+
+   \`pp status\` tells you whether the \`printing-press\` binary is installed, catalog cache freshness, and the local library size. \`pp installed\` lists the CLIs already printed. If the binary isn't installed, share the install line but don't block — catalog-based suggestions are still useful as a "here's what to install when you're ready" plan:
+
+   \`\`\`
+   go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest
+   \`\`\`
+
+5. **Load the catalog.** Use:
+
+   \`\`\`
+   rubber-ducky --json pp list
+   \`\`\`
+
+   Returns the full catalog as cached locally. If \`count\` is 0, tell the user: *"PP catalog isn't cached yet — run \`rubber-ducky pp update\` to fetch it."* Continue with non-PP-only suggestions in that case.
+
+6. **Reason across four paths.** PP is the strongest general option but not the only one. Evaluate each:
+
+   - **Catalog match** (e.g., \`mercury\`, \`plaid\`, \`stripe\`, \`asana\`) → install command is \`/printing-press <name>\`. Record in frontmatter as \`pp:<name>\`.
+   - **Sniff target** for public sites with no catalog entry (e.g., Redfin, Realtor.com) → install command is \`/printing-press <url>\`. PP launches a browser, captures traffic, generates the spec.
+   - **Non-PP path** when a better option exists — native CLIs (\`gh\`, \`stripe-cli\`, \`mercury-cli\`), CSV import, an MCP server, or honest manual entry.
+   - **Wishlist** when no path exists today (gated API requiring sponsorship, no public surface).
+
+7. **Compare and contrast.** Pick 2–4 options. One short paragraph each, leading with the tradeoff that matters (auth complexity, freshness, scrape brittleness, cost). End with a single opinionated recommendation: *"My pick: try \`<name>\` first because …"*
+
+   **Anchor on the user's existing tool from step 3.** If they named Monarch and no clean integration path exists, say so plainly: *"Monarch doesn't expose a public API; the closest path is Plaid via PP, which talks to your bank directly."* Don't pad with irrelevant catalog entries.
+
+   **Be honest about misfit.** If the user banks with Chase and the only banking catalog entry is \`mercury\`, point out that Mercury's CLI helps Mercury customers — not Chase. Steer toward Plaid or CSV imports.
+
+8. **Record the decision on the project page.** Three writes per chosen source:
+
+   - **\`data_sources\` frontmatter** (append, never overwrite):
+
+     \`\`\`
+     rubber-ducky frontmatter array add wiki/projects/<slug>.md data_sources "<entry>"
+     \`\`\`
+
+     Entry conventions (always use a prefix — explicit beats implicit):
+
+     - \`"pp:mercury"\` — Printing Press CLI for Mercury (installed or planned)
+     - \`"sniff:https://www.redfin.com"\` — PP sniff target (URL-driven print)
+     - \`"external:monarch"\` — user is using something off-platform (no integration)
+     - \`"wishlist:mls"\` — known gap, no path yet
+     - \`"cli:gh"\` — hand-written or official CLI like \`gh\` (not PP-printed)
+     - \`"mcp:notion"\` — MCP server without a paired CLI
+
+   - **\`## Description\`** — extend with a clause naming what's now tracked, if relevant. Use the Edit tool.
+
+   - **\`## Notes\`** — append a dated entry. Use the Edit tool. Example:
+
+     \`\`\`
+     - 2026-05-09: Wired up Mercury via PP. Tracks checking balance and outgoing wires.
+     \`\`\`
+
+9. **Hand off to PP.** If the user wants to install something now, tell them the exact next command — \`/printing-press <name>\` or \`/printing-press <url>\` — and let them run it in their next message. Don't invoke it inline; it's a separate skill with its own multi-step flow.
+
+10. **Confirm the gap closes.** After the user reports back that PP finished printing, run:
+
+    \`\`\`
+    rubber-ducky --json pp gap <slug>
+    \`\`\`
+
+    The named PP CLI should no longer appear in \`gaps\`. If it still does, \`rubber-ducky pp installed\` will reveal whether the print succeeded.
+
+## Output
+
+- Updated frontmatter (\`data_sources\` appended).
+- Updated body (\`## Description\` extended where relevant; \`## Notes\` gets a dated entry).
+- A short "do this next" line with the exact PP command to run (when applicable).
+
+## Tone
+
+Brief, opinionated, honest. Value is judgment, not enumeration. A list of every catalog entry that *could* be tangentially relevant is worse than two well-reasoned suggestions with the tradeoffs spelled out. When no clean path exists, say so plainly and record the gap as a wishlist entry — that's more useful than a forced recommendation.
+`,
+      description: "Suggest, elicit, and record external data sources for a project (Printing Press-aware)",
     },
     {
       relativePath: ".claude/commands/query.md",
@@ -1934,6 +2089,42 @@ export function getBundledReferenceFiles(
 }
 
 /**
+ * Resolve the on-disk directory holding bundled example walkthroughs.
+ *
+ * Examples ship as real markdown files (not string literals) because they're
+ * long, code-block-heavy, and would be hostile to maintain inside a TS
+ * template literal. The build copies `src/examples/` to `dist/examples/`
+ * (see package.json `build` script), so `../examples` relative to *this*
+ * loader file resolves correctly under both `tsc`-compiled output and
+ * `tsx`-driven dev/test runs.
+ */
+function bundledExamplesDir(): string {
+  const here = fileURLToPath(import.meta.url);
+  return path.join(path.dirname(here), "..", "examples");
+}
+
+/**
+ * Walkthrough markdown shipped into every workspace's `examples/` directory.
+ * Acts like a third class of bundled content — read-only, contributor-authored,
+ * never edited by Claude or the linter (architecturally adjacent to
+ * `references/`, not part of the LLM-maintained `wiki/`).
+ *
+ * Returns an empty list if the directory is absent — so a stripped install
+ * (e.g., a hypothetical future package that omits the examples) degrades to a
+ * no-op rather than crashing init/update.
+ */
+export function getBundledExamples(): BundledTemplate[] {
+  const dir = bundledExamplesDir();
+  if (!fs.existsSync(dir)) return [];
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
+  return files.map((file) => ({
+    relativePath: path.posix.join("examples", file),
+    content: fs.readFileSync(path.join(dir, file), "utf-8"),
+    description: `Example walkthrough — ${file.replace(/\.md$/, "")}`,
+  }));
+}
+
+/**
  * Scan a workspace and compare local files against bundled templates.
  * Reads workspace.md to discover configured backends so backend-specific
  * reference files are included in the scan. Also flags any DEPRECATED_FILES
@@ -1944,6 +2135,7 @@ export function scanWorkspace(workspacePath: string): UpdateScanResult {
     ...getBundledTemplates(),
     ...getBundledReferenceFiles(workspacePath),
     ...getBundledObsidianConfig(),
+    ...getBundledExamples(),
   ];
   const comparisons: FileComparison[] = [];
 

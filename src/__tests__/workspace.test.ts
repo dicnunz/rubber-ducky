@@ -202,6 +202,20 @@ describe("createWorkspace", () => {
     });
   });
 
+  describe("examples", () => {
+    it("ships the example walkthroughs into examples/ at init time", async () => {
+      const result = await createWorkspace(opts());
+
+      const personalFinances = path.join(result.workspacePath, "examples", "personal-finances.md");
+      const telegram = path.join(result.workspacePath, "examples", "telegram-ingest.md");
+
+      expect(fs.existsSync(personalFinances)).toBe(true);
+      expect(fs.existsSync(telegram)).toBe(true);
+      expect(result.filesCreated).toContain("examples/personal-finances.md");
+      expect(result.filesCreated).toContain("examples/telegram-ingest.md");
+    });
+  });
+
   describe("backend configuration", () => {
 
     it("omits the backends key entirely when none provided (silent init)", async () => {

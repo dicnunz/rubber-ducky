@@ -13,7 +13,7 @@ import {
   type IntakeConfig,
   type RepoLabel,
 } from "./templates.js";
-import { getBundledTemplates, getBundledObsidianConfig } from "./update.js";
+import { getBundledTemplates, getBundledObsidianConfig, getBundledExamples } from "./update.js";
 import { summarizeArray, type ArrayEnvelope } from "./output.js";
 
 // User-facing content dirs that start empty. Git doesn't track empty folders,
@@ -88,6 +88,7 @@ interface InstalledFiles {
   skills: string[];
   refs: string[];
   obsidian: string[];
+  examples: string[];
   settings: string;
 }
 
@@ -124,6 +125,15 @@ function installWorkspaceFiles(targetDir: string, backends?: BackendConfig[]): I
     fs.writeFileSync(cfgPath, cfg.content, "utf-8");
   }
 
+  // Worked examples (walkthroughs) — read-only contributor-authored
+  // walkthroughs that ship alongside wiki/, never edited by the system.
+  const examples = getBundledExamples();
+  for (const example of examples) {
+    const examplePath = path.join(targetDir, example.relativePath);
+    fs.mkdirSync(path.dirname(examplePath), { recursive: true });
+    fs.writeFileSync(examplePath, example.content, "utf-8");
+  }
+
   // Claude Code settings (permissions for CLI, git, gh, etc.)
   const settingsPath = path.join(targetDir, ".claude", "settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
@@ -134,6 +144,7 @@ function installWorkspaceFiles(targetDir: string, backends?: BackendConfig[]): I
     skills: skills.map((s) => s.path),
     refs: refs.map((r) => r.path),
     obsidian: obsidian.map((c) => c.relativePath),
+    examples: examples.map((e) => e.relativePath),
     settings: ".claude/settings.json",
   };
 }
@@ -193,6 +204,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
       ...installed.skills,
       ...installed.refs,
       ...installed.obsidian,
+      ...installed.examples,
       installed.settings,
     ],
     dirsCreated: DIRS.filter((d) => d !== ".obsidian"),

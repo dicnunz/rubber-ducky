@@ -233,4 +233,180 @@ created: "2026-01-15"
       expect(output.toLowerCase()).toMatch(/valid|pass|ok|no errors/i);
     });
   });
+
+  describe("frontmatter array add", () => {
+    let projectFile: string;
+
+    beforeEach(() => {
+      projectFile = path.join(tmpDir, "project.md");
+      fs.writeFileSync(projectFile, `---
+title: Test Project
+type: project
+created: "2026-05-09"
+status: backlog
+---
+
+## Description
+`, "utf-8");
+    });
+
+    it("creates the field when it doesn't exist", () => {
+      const output = runCli(["--json", "frontmatter", "array", "add", projectFile, "data_sources", "mercury"]);
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(result.values).toEqual(["mercury"]);
+      expect(result.noop).toBe(false);
+    });
+
+    it("appends to an existing array", () => {
+      runCli(["frontmatter", "array", "add", projectFile, "data_sources", "mercury"]);
+      const output = runCli(["--json", "frontmatter", "array", "add", projectFile, "data_sources", "plaid"]);
+      const result = JSON.parse(output);
+
+      expect(result.values).toEqual(["mercury", "plaid"]);
+    });
+
+    it("is idempotent (unique by default)", () => {
+      runCli(["frontmatter", "array", "add", projectFile, "data_sources", "mercury"]);
+      const output = runCli(["--json", "frontmatter", "array", "add", projectFile, "data_sources", "mercury"]);
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(result.noop).toBe(true);
+      expect(result.values).toEqual(["mercury"]);
+    });
+
+    it("--allow-duplicates appends anyway", () => {
+      runCli(["frontmatter", "array", "add", projectFile, "data_sources", "mercury"]);
+      const output = runCli([
+        "--json",
+        "frontmatter",
+        "array",
+        "add",
+        projectFile,
+        "data_sources",
+        "mercury",
+        "--allow-duplicates",
+      ]);
+      const result = JSON.parse(output);
+
+      expect(result.values).toEqual(["mercury", "mercury"]);
+      expect(result.noop).toBe(false);
+    });
+
+    it("returns InvalidInput when the field is a scalar", () => {
+      const { stdout, status } = runCliFail([
+        "--json",
+        "frontmatter",
+        "array",
+        "add",
+        projectFile,
+        "status",
+        "anything",
+      ]);
+      const result = JSON.parse(stdout);
+
+      expect(status).toBe(2);
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/not an array/);
+    });
+
+    it("returns NotFound for nonexistent file", () => {
+      const { status } = runCliFail([
+        "--json",
+        "frontmatter",
+        "array",
+        "add",
+        path.join(tmpDir, "nope.md"),
+        "data_sources",
+        "x",
+      ]);
+      expect(status).toBe(3);
+    });
+  });
+
+  describe("frontmatter array remove", () => {
+    let projectFile: string;
+
+    beforeEach(() => {
+      projectFile = path.join(tmpDir, "project.md");
+      fs.writeFileSync(projectFile, `---
+title: Test Project
+type: project
+created: "2026-05-09"
+data_sources:
+  - mercury
+  - plaid
+---
+`, "utf-8");
+    });
+
+    it("removes the value", () => {
+      const output = runCli(["--json", "frontmatter", "array", "remove", projectFile, "data_sources", "mercury"]);
+      const result = JSON.parse(output);
+
+      expect(result.values).toEqual(["plaid"]);
+      expect(result.noop).toBe(false);
+    });
+
+    it("is a no-op when the value isn't present", () => {
+      const output = runCli(["--json", "frontmatter", "array", "remove", projectFile, "data_sources", "stripe"]);
+      const result = JSON.parse(output);
+
+      expect(result.success).toBe(true);
+      expect(result.noop).toBe(true);
+      expect(result.values).toEqual(["mercury", "plaid"]);
+    });
+
+    it("leaves the field as [] when last value removed", () => {
+      runCli(["frontmatter", "array", "remove", projectFile, "data_sources", "mercury"]);
+      const output = runCli(["--json", "frontmatter", "array", "remove", projectFile, "data_sources", "plaid"]);
+      const result = JSON.parse(output);
+
+      expect(result.values).toEqual([]);
+    });
+  });
+
+  describe("frontmatter array set", () => {
+    let projectFile: string;
+
+    beforeEach(() => {
+      projectFile = path.join(tmpDir, "project.md");
+      fs.writeFileSync(projectFile, `---
+title: Test Project
+type: project
+created: "2026-05-09"
+data_sources:
+  - mercury
+---
+`, "utf-8");
+    });
+
+    it("replaces the array with the given values", () => {
+      const output = runCli([
+        "--json",
+        "frontmatter",
+        "array",
+        "set",
+        projectFile,
+        "data_sources",
+        "stripe",
+        "hubspot",
+      ]);
+      const result = JSON.parse(output);
+
+      expect(result.values).toEqual(["stripe", "hubspot"]);
+    });
+
+    it("sets the field to [] when no values are passed", () => {
+      runCli(["frontmatter", "array", "set", projectFile, "data_sources"]);
+      const reread = fs.readFileSync(projectFile, "utf-8");
+      const out = runCli(["--json", "frontmatter", "get", projectFile, "data_sources"]);
+      const result = JSON.parse(out);
+      expect(result.value).toEqual([]);
+      // Field is preserved, body unchanged
+      expect(reread).toContain("data_sources:");
+    });
+  });
 });

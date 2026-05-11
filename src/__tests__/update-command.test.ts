@@ -7,6 +7,7 @@ import {
   getBundledTemplates,
   getBundledReferenceFiles,
   getBundledObsidianConfig,
+  getBundledExamples,
 } from "../lib/update.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
@@ -60,6 +61,7 @@ describe("update --json", () => {
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
       ...getBundledObsidianConfig(),
+      ...getBundledExamples(),
     ];
     for (const t of allTemplates) {
       const fullPath = path.join(workspacePath, t.relativePath);
@@ -83,6 +85,7 @@ describe("update --json", () => {
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
       ...getBundledObsidianConfig(),
+      ...getBundledExamples(),
     ];
     for (const t of allTemplates) {
       const fullPath = path.join(workspacePath, t.relativePath);

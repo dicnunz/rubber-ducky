@@ -44,12 +44,13 @@ claude                            # start Claude Code in your workspace
 Inside Claude Code:
 
 ```
-good morning            # creates today's daily page and gives you a prioritized brief
-/connect asana          # (optional, later) wire up an integration — Asana, Jira, GitHub,
-                        # or any Printing Press *-pp-cli (Linear, Slack, Discord, …)
+good morning                          # creates today's daily page and gives you a prioritized brief
+/start-project "Personal finances"    # create a project page; then /add-data-source wires up sources
+/connect asana                        # (optional, later) wire up an integration — Asana, Jira, GitHub,
+                                      # or any Printing Press *-pp-cli (Linear, Slack, Discord, …)
 ```
 
-Talk to Claude about your work throughout the day; it handles the bookkeeping. Integrations are added on demand — a workspace with no integrations is a perfectly valid daily log.
+Talk to Claude about your work throughout the day; it handles the bookkeeping. Integrations and per-project data sources are added on demand — a workspace with no integrations is a perfectly valid daily log.
 
 For the full walkthrough see [Getting started](./docs/getting-started.md).
 
@@ -61,6 +62,8 @@ For the full walkthrough see [Getting started](./docs/getting-started.md).
 - **[Skills reference](./docs/skills-reference.md)** — every Claude Code skill grouped by workflow.
 - **[Architecture](./docs/architecture.md)** — the three-layer model, why REST over MCP, the CLI-vs-Claude split.
 - **[Contributing](./docs/contributing.md)** — add a backend, write a skill, testing conventions.
+
+Once a workspace exists, end-to-end **walkthroughs** ship into it under `examples/` — `personal-finances.md` (wiring up bank/credit/income data via PP) and `telegram-ingest.md` (ad-hoc capture via a Telegram bot). Open them in Obsidian, or ask Claude to walk you through one.
 
 ## Background
 

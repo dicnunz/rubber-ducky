@@ -74,6 +74,8 @@ function createWorkspace(tmpDir: string, opts?: {
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/triage.md"), "# Triage\n", "utf-8");
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/meeting-note.md"), "# Meeting Note\n", "utf-8");
     fs.writeFileSync(path.join(tmpDir, ".claude/commands/connect.md"), "# Connect\n", "utf-8");
+    fs.writeFileSync(path.join(tmpDir, ".claude/commands/start-project.md"), "# Start Project\n", "utf-8");
+    fs.writeFileSync(path.join(tmpDir, ".claude/commands/add-data-source.md"), "# Add Data Source\n", "utf-8");
   }
 
   if (!skipFiles.includes("agents")) {
@@ -307,6 +309,230 @@ describe("Doctor module", () => {
       expect(check!.message).toContain("--abort");
       expect(check!.message).toContain("RINGO-100");
       expect(result.healthy).toBe(false);
+    });
+  });
+
+  describe("wishlist check", () => {
+    it("passes with a 'no projects' message when projects directory is missing", async () => {
+      createWorkspace(tmpDir, { skipDirs: ["wiki/projects"] });
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check).toBeDefined();
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no projects directory/i);
+    });
+
+    it("passes when no projects have data_sources", async () => {
+      createWorkspace(tmpDir);
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no open data-source wishlists/i);
+    });
+
+    it("reports wishlist entries from project pages", async () => {
+      createWorkspace(tmpDir);
+      const projectsDir = path.join(tmpDir, "wiki/projects");
+      fs.writeFileSync(
+        path.join(projectsDir, "housing-search.md"),
+        `---
+title: Housing Search
+type: project
+created: "2026-05-09"
+data_sources:
+  - sniff:https://www.redfin.com
+  - wishlist:mls
+---
+
+## Description
+`,
+        "utf-8",
+      );
+      fs.writeFileSync(
+        path.join(projectsDir, "personal-finances.md"),
+        `---
+title: Personal Finances
+type: project
+created: "2026-05-09"
+data_sources:
+  - mercury
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toContain("housing-search");
+      expect(check!.message).toContain("mls");
+      expect(check!.message).not.toContain("personal-finances →");
+    });
+
+    it("treats bare 'wishlist:' (no suffix) as unspecified", async () => {
+      createWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/x.md"),
+        `---
+title: X
+type: project
+created: "2026-05-09"
+data_sources:
+  - "wishlist:"
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.message).toContain("unspecified");
+    });
+
+    it("ignores malformed data_sources (scalar instead of array)", async () => {
+      createWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/x.md"),
+        `---
+title: X
+type: project
+created: "2026-05-09"
+data_sources: not-an-array
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no open data-source wishlists/i);
+    });
+
+    it("lists multiple wishlists across multiple projects", async () => {
+      createWorkspace(tmpDir);
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/a.md"),
+        `---
+title: A
+type: project
+created: "2026-05-09"
+data_sources:
+  - wishlist:mls
+  - wishlist:vanguard-api
+---
+`,
+        "utf-8",
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects/b.md"),
+        `---
+title: B
+type: project
+created: "2026-05-09"
+data_sources:
+  - wishlist:patreon
+---
+`,
+        "utf-8",
+      );
+
+      const result = await runDoctor(tmpDir);
+      const check = result.checks.find((c) => c.name === "wishlist");
+      expect(check!.message).toContain("3 open");
+      expect(check!.message).toContain("mls");
+      expect(check!.message).toContain("vanguard-api");
+      expect(check!.message).toContain("patreon");
+    });
+  });
+
+  describe("install-gaps check", () => {
+    function seedPpLibrary(libDir: string, names: string[]): void {
+      fs.mkdirSync(libDir, { recursive: true });
+      for (const name of names) fs.mkdirSync(path.join(libDir, name), { recursive: true });
+    }
+
+    function seedProject(slug: string, dataSources: string[]): void {
+      const ds = dataSources.map((s) => `  - "${s}"`).join("\n");
+      fs.writeFileSync(
+        path.join(tmpDir, "wiki/projects", `${slug}.md`),
+        `---\ntitle: ${slug}\ntype: project\ncreated: "2026-05-09"\ndata_sources:\n${ds}\n---\n`,
+        "utf-8"
+      );
+    }
+
+    it("passes informationally when no projects directory exists", async () => {
+      createWorkspace(tmpDir, { skipDirs: ["wiki/projects"] });
+      const libDir = path.join(tmpDir, "no-pp-lib");
+      const result = await runDoctor(tmpDir, { pp: { libraryRoot: libDir } });
+      const check = result.checks.find((c) => c.name === "install-gaps");
+      expect(check).toBeDefined();
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/no projects directory/i);
+    });
+
+    it("passes when no pp:* entries are referenced", async () => {
+      createWorkspace(tmpDir);
+      seedProject("housing-search", [
+        "sniff:https://www.redfin.com",
+        "wishlist:mls",
+        "external:monarch",
+      ]);
+      const libDir = path.join(tmpDir, "pp-library");
+      const result = await runDoctor(tmpDir, { pp: { libraryRoot: libDir } });
+      const check = result.checks.find((c) => c.name === "install-gaps");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toMatch(/all referenced PP CLIs are installed/i);
+    });
+
+    it("reports pp:<name> entries that aren't in the library", async () => {
+      createWorkspace(tmpDir);
+      seedProject("personal-finances", ["pp:plaid", "pp:telegram", "external:monarch"]);
+      const libDir = path.join(tmpDir, "pp-library");
+      seedPpLibrary(libDir, []); // empty library
+
+      const result = await runDoctor(tmpDir, { pp: { libraryRoot: libDir } });
+      const check = result.checks.find((c) => c.name === "install-gaps");
+      expect(check!.pass).toBe(true);
+      expect(check!.message).toContain("personal-finances");
+      expect(check!.message).toContain("pp:plaid");
+      expect(check!.message).toContain("pp:telegram");
+      expect(check!.message).not.toContain("monarch");
+    });
+
+    it("treats legacy bare names as implicit pp: entries", async () => {
+      createWorkspace(tmpDir);
+      seedProject("legacy", ["mercury"]);
+      const libDir = path.join(tmpDir, "pp-library");
+      seedPpLibrary(libDir, []);
+
+      const result = await runDoctor(tmpDir, { pp: { libraryRoot: libDir } });
+      const check = result.checks.find((c) => c.name === "install-gaps");
+      expect(check!.message).toContain("pp:mercury");
+    });
+
+    it("doesn't flag pp:<name> entries that are installed", async () => {
+      createWorkspace(tmpDir);
+      seedProject("personal-finances", ["pp:mercury", "pp:plaid"]);
+      const libDir = path.join(tmpDir, "pp-library");
+      seedPpLibrary(libDir, ["mercury"]);
+
+      const result = await runDoctor(tmpDir, { pp: { libraryRoot: libDir } });
+      const check = result.checks.find((c) => c.name === "install-gaps");
+      expect(check!.message).toContain("pp:plaid");
+      expect(check!.message).not.toContain("pp:mercury");
+    });
+
+    it("install-gaps failures don't drop overall health (informational only)", async () => {
+      createWorkspace(tmpDir);
+      seedProject("personal-finances", ["pp:plaid"]);
+      const libDir = path.join(tmpDir, "pp-library");
+      seedPpLibrary(libDir, []);
+
+      const result = await runDoctor(tmpDir, { pp: { libraryRoot: libDir } });
+      expect(result.healthy).toBe(true);
+      const check = result.checks.find((c) => c.name === "install-gaps");
+      expect(check!.pass).toBe(true);
     });
   });
 });

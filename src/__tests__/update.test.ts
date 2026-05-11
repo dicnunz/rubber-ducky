@@ -6,6 +6,7 @@ import {
   getBundledTemplates,
   getBundledReferenceFiles,
   getBundledObsidianConfig,
+  getBundledExamples,
   scanWorkspace,
   generateDiff,
   applyFileUpdate,
@@ -155,6 +156,34 @@ describe("getBundledObsidianConfig", () => {
   });
 });
 
+describe("getBundledExamples", () => {
+  it("ships every markdown file from src/examples/ under examples/", () => {
+    const examples = getBundledExamples();
+    expect(examples.length).toBeGreaterThan(0);
+    for (const e of examples) {
+      expect(e.relativePath.startsWith("examples/"), `unexpected path: ${e.relativePath}`).toBe(true);
+      expect(e.relativePath.endsWith(".md"), `expected .md: ${e.relativePath}`).toBe(true);
+      expect(e.content.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("includes the personal-finances and telegram-ingest walkthroughs", () => {
+    const paths = getBundledExamples().map((e) => e.relativePath);
+    expect(paths).toContain("examples/personal-finances.md");
+    expect(paths).toContain("examples/telegram-ingest.md");
+  });
+
+  it("never ships pages with the in-progress draft markers we use in repo planning docs", () => {
+    // Belt-and-suspenders against accidentally promoting a half-baked draft —
+    // the `Status: draft` and `When this graduates from docs/drafts/` headers
+    // are repo-only concepts that must not land in user vaults.
+    for (const e of getBundledExamples()) {
+      expect(e.content).not.toMatch(/\*\*Status:\*\* draft/);
+      expect(e.content).not.toMatch(/When this graduates from `docs\/drafts\/`/);
+    }
+  });
+});
+
 describe("good-morning skill template", () => {
   function getGoodMorningTemplate() {
     return getBundledTemplates().find(
@@ -281,6 +310,7 @@ describe("scanWorkspace", () => {
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
       ...getBundledObsidianConfig(),
+      ...getBundledExamples(),
     ];
     for (const t of allTemplates) {
       writeBundledFile(t.relativePath, t.content);
@@ -298,6 +328,7 @@ describe("scanWorkspace", () => {
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
       ...getBundledObsidianConfig(),
+      ...getBundledExamples(),
     ];
     // Write all files but modify the first one
     for (const t of allTemplates) {
@@ -319,6 +350,7 @@ describe("scanWorkspace", () => {
       ...getBundledTemplates(),
       ...getBundledReferenceFiles(workspacePath),
       ...getBundledObsidianConfig(),
+      ...getBundledExamples(),
     ];
     const result = scanWorkspace(workspacePath);
 
