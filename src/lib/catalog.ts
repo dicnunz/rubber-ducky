@@ -49,7 +49,7 @@ export interface CatalogManifest {
 }
 
 export interface RefreshResult {
-  status: "ok" | "skipped" | "failed";
+  status: "ok" | "failed";
   fetched: number;
   removed: number;
   warnings: string[];
@@ -146,21 +146,7 @@ function parseCatalogYaml(content: string): CatalogEntry | null {
       typeof obj.openapi_version === "string" ? obj.openapi_version : undefined,
     verifiedDate: typeof obj.verified_date === "string" ? obj.verified_date : undefined,
     notes: typeof obj.notes === "string" ? obj.notes : undefined,
-    mcp: isRecord(obj.mcp)
-      ? {
-          transport: Array.isArray((obj.mcp as Record<string, unknown>).transport)
-            ? ((obj.mcp as Record<string, unknown>).transport as string[])
-            : undefined,
-          orchestration:
-            typeof (obj.mcp as Record<string, unknown>).orchestration === "string"
-              ? ((obj.mcp as Record<string, unknown>).orchestration as string)
-              : undefined,
-          endpointTools:
-            typeof (obj.mcp as Record<string, unknown>).endpoint_tools === "string"
-              ? ((obj.mcp as Record<string, unknown>).endpoint_tools as string)
-              : undefined,
-        }
-      : undefined,
+    mcp: parseMcp(obj.mcp),
     wrapperLibraries: Array.isArray(obj.wrapper_libraries)
       ? (obj.wrapper_libraries as Array<Record<string, unknown>>)
       : undefined,
@@ -173,6 +159,20 @@ function parseCatalogYaml(content: string): CatalogEntry | null {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseMcp(value: unknown): CatalogEntry["mcp"] {
+  if (!isRecord(value)) return undefined;
+  const transportRaw = value.transport;
+  const transport =
+    Array.isArray(transportRaw) && transportRaw.every((x) => typeof x === "string")
+      ? (transportRaw as string[])
+      : undefined;
+  const orchestration =
+    typeof value.orchestration === "string" ? value.orchestration : undefined;
+  const endpointTools =
+    typeof value.endpoint_tools === "string" ? value.endpoint_tools : undefined;
+  return { transport, orchestration, endpointTools };
 }
 
 /**
@@ -276,13 +276,17 @@ export async function refreshCatalog(
   }
 
   // Prune files no longer present upstream so the cache doesn't accumulate
-  // dead entries. The manifest's entries list is authoritative.
-  const allowedNames = new Set(fetched.map((e) => e.name));
+  // dead entries. Authority is the upstream listing (yamlEntries), not the
+  // fetched set — a download failure for a still-extant upstream file must
+  // leave the stale local copy in place. Otherwise a transient 5xx during
+  // file downloads would wipe the cache even though upstream still has the
+  // entry.
+  const upstreamNames = new Set(yamlEntries.map((e) => e.name));
   let removed = 0;
   for (const existing of fs.readdirSync(dir)) {
     if (existing === MANIFEST_FILENAME) continue;
     if (!existing.endsWith(".yaml")) continue;
-    if (!allowedNames.has(existing)) {
+    if (!upstreamNames.has(existing)) {
       try {
         fs.unlinkSync(path.join(dir, existing));
         removed++;
@@ -290,6 +294,22 @@ export async function refreshCatalog(
         /* best-effort cleanup */
       }
     }
+  }
+
+  const status: RefreshResult["status"] =
+    warnings.length > 0 && fetched.length === 0 ? "failed" : "ok";
+
+  // On a full failure (listing succeeded but no files downloaded) preserve
+  // the previous manifest. Overwriting it with an empty entries list would
+  // destroy the record of what the cache used to contain.
+  if (status === "failed") {
+    return {
+      status,
+      fetched: fetched.length,
+      removed,
+      warnings,
+      manifest: getCatalogManifest(vaultRoot),
+    };
   }
 
   const manifest: CatalogManifest = {
@@ -303,7 +323,7 @@ export async function refreshCatalog(
   fs.renameSync(manifestTmp, manifestPath(vaultRoot));
 
   return {
-    status: warnings.length > 0 && fetched.length === 0 ? "failed" : "ok",
+    status,
     fetched: fetched.length,
     removed,
     warnings,

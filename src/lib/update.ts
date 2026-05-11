@@ -495,24 +495,31 @@ Suggest, elicit, and record external data sources for a project. Recommends Prin
    - *"What data would help with this project?"* — free-text.
    - *"Are you already using anything for this — a tool, app, or spreadsheet?"* — high-signal. *"I already use Monarch"* tells you to (a) try to wire Monarch up first, (b) skip overlapping suggestions, (c) be honest if no good integration path exists.
 
-4. **Check Printing Press is installed.** Run via Bash:
+4. **Check Printing Press install state and inventory.** One call covers both:
 
    \`\`\`
-   printing-press --version
+   rubber-ducky --json pp status
+   rubber-ducky --json pp installed
    \`\`\`
 
-   If the command isn't found, share the install line but don't block — catalog-based suggestions are still useful as a "here's what to install when you're ready" plan:
+   \`pp status\` tells you whether the \`printing-press\` binary is installed, catalog cache freshness, and the local library size. \`pp installed\` lists the CLIs already printed. If the binary isn't installed, share the install line but don't block — catalog-based suggestions are still useful as a "here's what to install when you're ready" plan:
 
    \`\`\`
    go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest
    \`\`\`
 
-5. **Load the cached PP catalog.** Read every YAML file under \`.rubber-ducky/pp-catalog/\` (refreshed by \`rubber-ducky update\`). If the directory is empty, tell the user: *"PP catalog isn't cached yet — run \`rubber-ducky update\` to fetch it."* Continue with non-PP-only suggestions in that case.
+5. **Load the catalog.** Use:
+
+   \`\`\`
+   rubber-ducky --json pp list
+   \`\`\`
+
+   Returns the full catalog as cached locally. If \`count\` is 0, tell the user: *"PP catalog isn't cached yet — run \`rubber-ducky update\` to fetch it."* Continue with non-PP-only suggestions in that case.
 
 6. **Reason across four paths.** PP is the strongest general option but not the only one. Evaluate each:
 
-   - **Catalog match** (e.g., \`mercury\`, \`plaid\`, \`stripe\`, \`asana\`) → install command is \`/printing-press <name>\`.
-   - **Sniff target** for public sites with no catalog entry (e.g., Redfin, Realtor.com) → install command is \`/printing-press <url>\`. PP launches a browser, captures traffic, generates the spec. Set expectation: longer-running than a catalog install.
+   - **Catalog match** (e.g., \`mercury\`, \`plaid\`, \`stripe\`, \`asana\`) → install command is \`/printing-press <name>\`. Record in frontmatter as \`pp:<name>\`.
+   - **Sniff target** for public sites with no catalog entry (e.g., Redfin, Realtor.com) → install command is \`/printing-press <url>\`. PP launches a browser, captures traffic, generates the spec.
    - **Non-PP path** when a better option exists — native CLIs (\`gh\`, \`stripe-cli\`, \`mercury-cli\`), CSV import, an MCP server, or honest manual entry.
    - **Wishlist** when no path exists today (gated API requiring sponsorship, no public surface).
 
@@ -530,12 +537,14 @@ Suggest, elicit, and record external data sources for a project. Recommends Prin
      rubber-ducky frontmatter array add wiki/projects/<slug>.md data_sources "<entry>"
      \`\`\`
 
-     Entry conventions:
+     Entry conventions (always use a prefix — explicit beats implicit):
 
-     - \`"mercury"\` — catalog match (installed or planned)
-     - \`"sniff:https://www.redfin.com"\` — PP sniff target
-     - \`"external:monarch"\` — user is using something off-platform
+     - \`"pp:mercury"\` — Printing Press CLI for Mercury (installed or planned)
+     - \`"sniff:https://www.redfin.com"\` — PP sniff target (URL-driven print)
+     - \`"external:monarch"\` — user is using something off-platform (no integration)
      - \`"wishlist:mls"\` — known gap, no path yet
+     - \`"cli:gh"\` — hand-written or official CLI like \`gh\` (not PP-printed)
+     - \`"mcp:notion"\` — MCP server without a paired CLI
 
    - **\`## Description\`** — extend with a clause naming what's now tracked, if relevant. Use the Edit tool.
 
@@ -546,6 +555,14 @@ Suggest, elicit, and record external data sources for a project. Recommends Prin
      \`\`\`
 
 9. **Hand off to PP.** If the user wants to install something now, tell them the exact next command — \`/printing-press <name>\` or \`/printing-press <url>\` — and let them run it in their next message. Don't invoke it inline; it's a separate skill with its own multi-step flow.
+
+10. **Confirm the gap closes.** After the user reports back that PP finished printing, run:
+
+    \`\`\`
+    rubber-ducky --json pp gap <slug>
+    \`\`\`
+
+    The named PP CLI should no longer appear in \`gaps\`. If it still does, \`rubber-ducky pp installed\` will reveal whether the print succeeded.
 
 ## Output
 

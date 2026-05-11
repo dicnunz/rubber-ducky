@@ -38,13 +38,15 @@ Every page has typed YAML frontmatter with a known shape:
 
 - **Daily pages** carry `active_task`, `tasks_touched`, `morning_brief`, `wrap_up`, and timestamps.
 - **Task pages** carry `status`, `priority`, `due`, `assignee`, `tags`, backend refs (`gh_ref`, `jira_ref`, `asana_ref`), and lifecycle timestamps.
-- **Project pages** carry `status`, `tags`, and timestamps.
+- **Project pages** carry `status`, `tags`, `data_sources`, and timestamps.
 
 The schema is enforced by the CLI (`rubber-ducky frontmatter validate`) and by the linter. It's documented in the per-workspace `references/frontmatter-templates.md` that Claude Code loads on demand.
 
 **Why this matters.** Without structured frontmatter, an Obsidian vault is a pile of text, and Claude becomes a hopeful searcher — asking "do any of my pages mention refresh tokens?" and grepping through noise. With it, Claude can answer "show me all in-progress tasks with a due date this week" as a structured query, deterministically, without reading page bodies. The frontmatter turns the wiki into something closer to a typed database with markdown content.
 
 It also makes Dataview plugins trivially useful — you get dashboards for free as soon as the schema is consistent.
+
+**Worked example: `data_sources`.** A project page's `data_sources` field is an array with a tiny prefix vocabulary — `"mercury"` for an installed/planned [Printing Press](https://github.com/mvanhorn/cli-printing-press) CLI, `"sniff:<url>"` for a PP website-sniff target, `"external:<name>"` for a tool the user already runs off-platform, and `"wishlist:<slug>"` for a known data gap with no path yet. None of this is free-text. Because the vocabulary is structured, the deterministic side falls out for free: `rubber-ducky doctor` walks every project page and surfaces open wishlist entries as a typed check, so unfinished intentions stay visible across sessions instead of decaying into forgotten notes. The same pattern recurs everywhere — pick a small prefix vocabulary, write it down once, and the rest of the system (queries, linter, doctor, future skills) can reason about it without parsing prose.
 
 ## Pillar 2: Obsidian-native conventions
 

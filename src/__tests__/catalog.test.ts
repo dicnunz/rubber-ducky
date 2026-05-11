@@ -220,6 +220,105 @@ describe("refreshCatalog", () => {
     expect(fs.existsSync(path.join(cacheDir, "mercury.yaml"))).toBe(true);
   });
 
+  it("preserves cache when listing succeeds but every file download fails", async () => {
+    // Seed cache with two entries the listing will still report
+    const cacheDir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, "mercury.yaml"), MERCURY_YAML, "utf-8");
+    fs.writeFileSync(path.join(cacheDir, "kayak.yaml"), KAYAK_YAML, "utf-8");
+
+    // Pre-seed a manifest so we can prove it isn't clobbered
+    const priorManifest = {
+      fetchedAt: "2026-05-01T00:00:00.000Z",
+      commitSha: "prior-sha",
+      entries: [
+        { name: "mercury", sha: "prior-merc" },
+        { name: "kayak", sha: "prior-kay" },
+      ],
+    };
+    fs.writeFileSync(
+      path.join(cacheDir, "_manifest.json"),
+      JSON.stringify(priorManifest, null, 2),
+      "utf-8"
+    );
+
+    const { fn } = makeFetchStub((url) => {
+      if (url.includes("/contents/catalog")) {
+        return jsonResponse(
+          dirListing([
+            { name: "mercury.yaml", sha: "new-merc" },
+            { name: "kayak.yaml", sha: "new-kay" },
+          ])
+        );
+      }
+      if (url.includes("/commits/main")) {
+        return jsonResponse({ sha: "new-sha" });
+      }
+      // Every individual file download fails — the real-world transient case
+      return new Response("upstream error", { status: 500, statusText: "Server Error" });
+    });
+
+    const result = await refreshCatalog(tmpDir, { fetchImpl: fn });
+
+    expect(result.status).toBe("failed");
+    expect(result.fetched).toBe(0);
+    expect(result.removed).toBe(0);
+    expect(result.warnings.length).toBeGreaterThan(0);
+
+    // Cache files untouched — stale beats absent
+    expect(fs.readFileSync(path.join(cacheDir, "mercury.yaml"), "utf-8")).toBe(MERCURY_YAML);
+    expect(fs.readFileSync(path.join(cacheDir, "kayak.yaml"), "utf-8")).toBe(KAYAK_YAML);
+
+    // Manifest preserved — the prior commit sha must still be readable
+    const manifestOnDisk = JSON.parse(
+      fs.readFileSync(path.join(cacheDir, "_manifest.json"), "utf-8")
+    );
+    expect(manifestOnDisk.commitSha).toBe("prior-sha");
+    expect(manifestOnDisk.entries).toEqual(priorManifest.entries);
+
+    // RefreshResult exposes the preserved manifest, not an empty one
+    expect(result.manifest?.commitSha).toBe("prior-sha");
+  });
+
+  it("keeps a stale cached file when its download fails but it is still in the listing", async () => {
+    // Seed cache with both files
+    const cacheDir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(path.join(cacheDir, "mercury.yaml"), MERCURY_YAML, "utf-8");
+    fs.writeFileSync(path.join(cacheDir, "kayak.yaml"), KAYAK_YAML, "utf-8");
+
+    const FRESHER_MERCURY = MERCURY_YAML + "# refreshed\n";
+
+    const { fn } = makeFetchStub((url) => {
+      if (url.includes("/contents/catalog")) {
+        return jsonResponse(
+          dirListing([
+            { name: "mercury.yaml", sha: "new-merc" },
+            { name: "kayak.yaml", sha: "new-kay" },
+          ])
+        );
+      }
+      if (url.includes("/commits/main")) {
+        return jsonResponse({ sha: "new-sha" });
+      }
+      if (url.endsWith("mercury.yaml")) return textResponse(FRESHER_MERCURY);
+      if (url.endsWith("kayak.yaml")) {
+        return new Response("server error", { status: 500, statusText: "Server Error" });
+      }
+      throw new Error(`Unexpected fetch: ${url}`);
+    });
+
+    const result = await refreshCatalog(tmpDir, { fetchImpl: fn });
+
+    expect(result.status).toBe("ok");
+    expect(result.fetched).toBe(1);
+    expect(result.removed).toBe(0);
+
+    // mercury refreshed; kayak kept as stale local copy
+    expect(fs.readFileSync(path.join(cacheDir, "mercury.yaml"), "utf-8")).toBe(FRESHER_MERCURY);
+    expect(fs.readFileSync(path.join(cacheDir, "kayak.yaml"), "utf-8")).toBe(KAYAK_YAML);
+  });
+
   it("tolerates commit-sha endpoint failure with null commitSha", async () => {
     const { fn } = makeFetchStub((url) => {
       if (url.includes("/contents/catalog")) {
@@ -291,6 +390,48 @@ describe("loadCachedCatalog", () => {
     );
 
     expect(loadCachedCatalog(tmpDir)).toEqual([]);
+  });
+
+  it("parses well-formed mcp blocks into transport/orchestration/endpointTools", () => {
+    const dir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "withmcp.yaml"),
+      `name: withmcp
+mcp:
+  transport:
+    - stdio
+    - http
+  orchestration: single-server
+  endpoint_tools: list_endpoints
+`,
+      "utf-8"
+    );
+
+    const [entry] = loadCachedCatalog(tmpDir);
+    expect(entry.mcp?.transport).toEqual(["stdio", "http"]);
+    expect(entry.mcp?.orchestration).toBe("single-server");
+    expect(entry.mcp?.endpointTools).toBe("list_endpoints");
+  });
+
+  it("strips a malformed mcp.transport (non-string elements) to undefined", () => {
+    const dir = path.join(tmpDir, ".rubber-ducky/pp-catalog");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, "bad-transport.yaml"),
+      `name: bad-transport
+mcp:
+  transport:
+    - stdio
+    - 42
+  orchestration: ok
+`,
+      "utf-8"
+    );
+
+    const [entry] = loadCachedCatalog(tmpDir);
+    expect(entry.mcp?.transport).toBeUndefined();
+    expect(entry.mcp?.orchestration).toBe("ok");
   });
 
   it("ignores _manifest.json", () => {

@@ -240,7 +240,6 @@ function buildHumanSummary(scan: ReturnType<typeof scanWorkspace>): string {
 
 function buildCatalogSummary(catalog: RefreshResult | null): string {
   if (!catalog) return "\n\nPP catalog: skipped";
-  if (catalog.status === "skipped") return "\n\nPP catalog: skipped";
   if (catalog.status === "failed") {
     const warn = catalog.warnings[0] ?? "unknown failure";
     return `\n\nPP catalog: failed (${warn})`;
