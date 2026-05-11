@@ -1,10 +1,10 @@
 # Walkthrough — setting up a Personal Finances project
 
-> A concrete end-to-end example of using `/start-project`, `/add-data-source`, the new `rubber-ducky pp` commands, and the Printing Press together. Covers the realistic mix: things you can wire up cleanly, things that need CSV imports, and things that go on the wishlist because no clean path exists today.
+> A concrete end-to-end example of using Claude Code to wire up a personal-finances project. Everything below is run by *talking to Claude* — the underlying CLI invocations are handled by the bundled skills. You never have to remember command names.
 >
-> Prereqs: a working workspace (`rubber-ducky init …`), Claude Code installed, and `rubber-ducky update` has run at least once to populate `<vault>/.rubber-ducky/pp-catalog/`. If `printing-press` isn't installed yet, that's fine — `rubber-ducky pp status` will tell you so and catalog suggestions still work as a *"what to install when you're ready"* plan.
+> Prereqs: a working workspace (created via `/init` in Claude Code), Claude Code itself, and one prior run of `/update` to populate the local PP catalog cache. If the `printing-press` binary isn't installed yet, that's fine — Claude will tell you when you need it.
 >
-> Companions: [`telegram-ingest.md`](./telegram-ingest.md) for the bot-token setup used in the optional ingestion path; [`pp-integration.md`](./pp-integration.md) for the design of the `pp:` convention and the `rubber-ducky pp` commands.
+> Companions: [`telegram-ingest.md`](./telegram-ingest.md) for the bot-token setup used in the optional ingestion path; [`pp-integration.md`](./pp-integration.md) for the design of the `pp:` convention and the `rubber-ducky pp` CLI surface that skills call into.
 
 ---
 
@@ -13,9 +13,9 @@
 A `wiki/projects/personal-finances.md` page that:
 
 - Names the accounts and income streams it tracks.
-- Lists the data sources feeding it (`data_sources` frontmatter, using the `pp:` / `external:` / `wishlist:` prefix convention) so Claude knows where to look when you ask about money.
+- Lists the data sources feeding it (a `data_sources` frontmatter field using the `pp:` / `external:` / `wishlist:` prefix convention) so Claude knows where to look when you ask about money.
 - Has dated `## Notes` entries describing what got wired up.
-- Surfaces unresolved gaps as `wishlist:` entries that `rubber-ducky doctor` reminds you about, plus `install-gaps` for `pp:*` entries you've named but haven't printed yet.
+- Surfaces unresolved gaps as `wishlist:` entries that Claude reminds you about during health checks, plus an `install-gaps` reminder for any `pp:*` source you've named but haven't printed yet.
 
 From there, Claude can help with weekly check-ins, monthly budgeting, and ad-hoc questions like *"how much did I spend on groceries last month?"* by combining the data sources you wired up with the daily-log content it already has.
 
@@ -33,61 +33,52 @@ The order matters: weekly is highest signal, hardest to fake. Get that working f
 
 ---
 
-## Step 0 — Confirm PP is reachable
+## Step 0 — Check that Printing Press is reachable
 
-Before any data-source work, check where things stand:
+In Claude Code:
+
+> **You:** *Is Printing Press set up in this workspace? Show me what's already printed and what the catalog has.*
+
+Claude will report the install state, list any printed CLIs you already have, and tell you the catalog freshness. If `printing-press` isn't on your machine yet, Claude will surface the install line — that's the one piece of setup that has to happen outside Claude Code:
 
 ```
-rubber-ducky pp status
+go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest
 ```
 
-You'll get one of three shapes:
+Run that in a terminal, then come back. If the catalog cache is stale or missing, ask Claude to run `/update` to refresh it.
 
-- **Binary installed, library populated, catalog cached:** you're ready.
-- **Binary not installed, catalog cached:** the skill can still suggest catalog matches — you just can't print them yet. Install with `go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest`.
-- **No catalog cache:** run `rubber-ducky update` first to fetch it.
+<details>
+<summary>What Claude does behind the scenes</summary>
 
-`rubber-ducky pp installed` shows what's already printed locally — useful context before you start naming data sources you might already have.
+`rubber-ducky pp status` (binary + library + catalog freshness) and `rubber-ducky pp installed` (the printed-CLI list). Both return JSON; Claude reads it and tells you what matters.
+
+</details>
 
 ---
 
 ## Step 1 — Create the project page
 
-```
-/start-project Personal finances
-```
+> **You:** `/start-project Personal finances`
 
-`/start-project` will:
-
-1. Run `rubber-ducky page create project "Personal finances"`. The slug will be `personal-finances`.
-2. Offer a one-line description — accept or edit. Suggested: *"Track spending, income, and savings; weekly check-in, monthly review."*
-3. Ask whether to wire up data sources now or later.
-
-Answer **now**. It hands off:
-
-```
-/add-data-source personal-finances
-```
-
-That's the rest of the walkthrough.
+The `/start-project` skill creates the page, suggests a one-line description (accept or edit), and asks whether to wire up data sources now or later. Answer **now**. The skill hands off to `/add-data-source personal-finances` automatically.
 
 ---
 
-## Step 2 — `/add-data-source` elicitation
+## Step 2 — Answer two elicitation questions
 
-The skill will ask two questions before recommending anything. Be specific in your answers — they steer the recommendations.
+`/add-data-source` will ask you two things. Be specific — the answers steer everything that follows.
 
 **Q: What data would help with this project?**
 
-Good answer (worked example):
+Good answer:
 
-> Day-to-day spending from my checking account and credit cards. Income from my paycheck, and ideally my 401k contributions. Balances on retirement accounts so I can see net worth trend.
+> *"Day-to-day spending from my checking account and credit cards. Income from my paycheck, and ideally my 401k contributions. Balances on retirement accounts so I can see net worth trend."*
 
 **Q: Are you already using anything for this — a tool, app, or spreadsheet?**
 
 This is the high-signal question. Examples and what they imply:
 
-| You say… | Skill should… |
+| You say… | Claude should… |
 |---|---|
 | *"Monarch"* | Try to wire Monarch up first; fall back to Plaid (Monarch has no public API). Record as `external:monarch`. |
 | *"YNAB"* | Same shape as Monarch — no public consumer API; suggest YNAB CSV import or Plaid. |
@@ -95,124 +86,84 @@ This is the high-signal question. Examples and what they imply:
 | *"Nothing"* | Recommend Plaid first; explain the auth flow. |
 | *"Mercury"* | Use the `pp:mercury` catalog entry directly — that's the cleanest path. (Note: Mercury is a business bank — only relevant if you actually bank there.) |
 
-For the walkthrough, assume the answer is *"Just a spreadsheet and I check my bank apps manually."*
+For the walkthrough, assume your answer is *"Just a spreadsheet and I check my bank apps manually."*
 
 ---
 
 ## Step 3 — What gets recommended, and why
 
-The skill should produce 2–4 recommendations grouped by what they cover. For personal finance, the realistic shape:
+Claude should produce 2–4 grouped recommendations. For personal finance, the realistic shape:
 
 ### 3a. Checking + credit card transactions → **Plaid (via PP)**
 
-Plaid is the answer for most US consumer banks and credit cards. PP wraps the spec — the catalog entry is `plaid`:
+Plaid is the answer for most US consumer banks and credit cards. Claude will tell you to install it with:
 
-```
-/printing-press plaid
-```
+> **You:** `/printing-press plaid`
 
-What this gets you, once the print finishes:
+Once the print finishes, you'll have a `plaid-pp-cli` with local SQLite, balance and transaction commands, the agent-native flags the rest of the toolchain expects, and a paired `plaid-pp-mcp` server Claude Code can talk to directly. First-run auth is a developer-account-and-Link consent flow per institution; Claude will walk you through it.
 
-- A `plaid-pp-cli` binary with local SQLite, balance and transaction commands, and the agent-native flags the rest of the toolchain expects.
-- A paired `plaid-pp-mcp` server Claude Code can talk to directly.
-- One developer-account-and-Link consent flow per institution. Tokens stored locally per PP's conventions.
-- Categorized transactions (Plaid's categories — imperfect but usable as a starting point).
+**Tradeoffs Claude will mention:**
 
-**Tradeoffs to know:**
-
-- Plaid sandbox is free; production access requires a developer account that gates real bank linking. PP's docs cover the current state — read them before installing.
-- Some banks rate-limit or break consent periodically. Re-auth is a recurring chore, not a one-time setup.
+- Plaid sandbox is free; production access requires a developer account that gates real bank linking.
+- Some banks rate-limit or break consent periodically. Re-auth is a recurring chore.
 - Investment account coverage via Plaid varies — fine for taxable brokerage at Schwab/Fidelity, spotty for 401k providers. See the wishlist below.
 
-Record in frontmatter:
-
-```
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources pp:plaid
-```
+When you confirm, Claude records `pp:plaid` in the project page's `data_sources` frontmatter for you.
 
 ### 3b. Income → **mostly CSV, sometimes Stripe**
 
 If you're a W-2 employee, your payroll provider almost certainly doesn't have a consumer API. ADP, Gusto, Workday, Paychex — all employer-facing.
 
-Realistic options:
+Realistic options Claude will lay out:
 
-- **Plaid catches the deposit.** The paycheck shows up in your checking account; `plaid-pp-cli` will see it as a transaction. That covers *"did income land?"* and the dollar amount. It won't break down gross vs. taxes vs. 401k contribution vs. net.
-- **Manual pay-stub log.** Append the gross/taxes/contributions to a notes section each cycle. Tedious but accurate.
-- **Stripe (via PP).** Only relevant if you have freelance/contractor income through Stripe. If so:
+- **Plaid catches the deposit.** The paycheck shows up in your checking account; `plaid-pp-cli` will see it as a transaction. Covers *"did income land?"* and the dollar amount. Won't break down gross vs. taxes vs. 401k vs. net.
+- **Manual pay-stub log.** Tell Claude to append the gross/taxes/contributions to a notes section each cycle. Tedious but accurate.
+- **Stripe (via PP).** If you have freelance/contractor income through Stripe, ask Claude to print it with `/printing-press stripe`.
 
-  ```
-  /printing-press stripe
-  ```
-
-Record:
-
-```
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources external:payroll-csv
-# and if Stripe applies:
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources pp:stripe
-```
+Claude records `external:payroll-csv` and (if applicable) `pp:stripe`.
 
 ### 3c. Retirement (401k, IRA, brokerage) → **mixed bag, expect manual**
 
 Honest assessment:
 
 - **Taxable brokerage at Schwab / Fidelity / Vanguard:** Plaid covers this for balance + holdings. Transactions can be flaky. Acceptable for net-worth tracking, weak for *"what trades happened."*
-- **401k providers (Fidelity NetBenefits, Empower, Principal, etc.):** Generally no public API. Plaid coverage is unreliable. The honest answer is: log into the web UI on a quarterly cadence, write the balance into a `## Notes` entry.
+- **401k providers (Fidelity NetBenefits, Empower, Principal, etc.):** Generally no public API. Plaid coverage is unreliable. The honest answer is: log into the web UI on a quarterly cadence, and ask Claude to copy the balance into the project page's `## Notes`.
 - **HSA / FSA:** Same shape as 401k. Usually no API. Quarterly manual check-in.
 
-Record:
-
-```
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources pp:plaid
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources wishlist:401k-api
-```
-
-(`pp:plaid` is already there from step 3a — `array add` is idempotent, so a re-add is a safe no-op.)
-
-The `wishlist:401k-api` entry surfaces in `rubber-ducky doctor` so you don't forget the gap exists.
+Claude records `pp:plaid` (already there from 3a — re-add is a safe no-op) and `wishlist:401k-api`. The wishlist entry surfaces in Claude's health check (Step 8) so you don't forget the gap exists.
 
 ### 3d. Budgeting app data (Monarch / YNAB / Copilot) → **external entry**
 
-If you're using one of these, none expose a clean consumer API. Two options:
+None of these expose a clean consumer API. Two options:
 
-- **Treat the app as the source of truth.** Record `external:monarch` in `data_sources` and tell Claude *"Monarch has my categories"* during conversations. Claude won't fetch from it, but it knows to defer to it when you mention budget categories.
+- **Treat the app as the source of truth.** Claude records `external:monarch`. It won't fetch from Monarch, but it'll know to defer to it when you mention budget categories.
 - **Replace it with Plaid + local categorization.** More work, more control. Worth it only if the app's categorization is consistently wrong for you.
-
-```
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources external:monarch
-```
 
 ### 3e. (Optional) Ad-hoc capture → **Telegram bot (via PP)**
 
-For everything that doesn't show up in your bank feed — receipts you want to remember, *"check what I spent on this trip"* questions you'd rather text in than open the laptop for — a Telegram bot is the right tool. PP has a `telegram` catalog entry for the Bot API:
+For everything that doesn't show up in your bank feed — receipts you want to remember, *"check what I spent on this trip"* questions you'd rather text in than open the laptop for — a Telegram bot is the right tool. Claude will suggest:
 
-```
-/printing-press telegram
-```
+> **You:** `/printing-press telegram`
 
 Bot creation (talking to `@BotFather`) and token storage are the same as for any Telegram bot; see [`telegram-ingest.md`](./telegram-ingest.md) for the BotFather walkthrough and `.env.local` token-storage step.
 
-After the print finishes, record:
-
-```
-rubber-ducky frontmatter array add wiki/projects/personal-finances.md data_sources pp:telegram
-```
-
-Now texting a receipt photo with a caption like *"Trader Joe's $87.42 groceries"* lands in `telegram-pp-cli`'s local SQLite store, where Claude can search for it later.
+After the print finishes, Claude records `pp:telegram` on the project page. Now texting a receipt photo with a caption like *"Trader Joe's $87.42 groceries"* lands in `telegram-pp-cli`'s local store, where Claude can search for it later.
 
 ---
 
 ## Step 4 — The recommendation summary you should expect
 
-After elicitation, the skill should give you something like:
+After elicitation, Claude should give you something like:
 
 > **My pick:** Start with `/printing-press plaid` — that's your highest-leverage move. It covers checking + credit cards (your weekly question) and gives you a partial answer on brokerage balances (your quarterly question). Skip Mercury (business banking — not relevant here). Income tracking via Plaid's transaction view is good enough for v1; CSV-import pay stubs only if/when you want gross-vs-net breakdown. 401k stays a wishlist item — no clean path exists. Want to install Plaid now? Run `/printing-press plaid`.
 
-If your skill *doesn't* give you a clean recommendation like that — if it just lists everything in the catalog — push back. The skill's value is the opinionated cut, not the enumeration.
+If Claude *doesn't* give you a clean recommendation like that — if it just lists everything in the catalog — push back. The skill's value is the opinionated cut, not the enumeration.
 
 ---
 
 ## Step 5 — What the page looks like after wiring
+
+You don't write this — `/add-data-source` does. But here's what to expect on disk so you can recognize a healthy project page:
 
 ```markdown
 ---
@@ -245,99 +196,75 @@ pay-stub breakdown logged manually.
 
 ---
 
-## Step 6 — Verify the wiring with `pp gap`
+## Step 6 — Verify the wiring
 
-The `data_sources` entries are just metadata — they name what *should* be wired up. To confirm the corresponding PP CLIs are actually printed locally:
+> **You:** *Is everything wired up correctly for personal-finances?*
 
-```
-rubber-ducky pp gap personal-finances
-```
+Claude will check whether each `pp:*` entry on the project page corresponds to a CLI that's actually printed locally. Healthy looks like:
 
-A healthy state looks like:
+> *"All referenced PP CLIs are installed. Three non-PP entries (`external:payroll-csv`, `external:monarch`, `wishlist:401k-api`) are informational — not gaps."*
 
-```
-project: personal-finances
-All referenced PP CLIs are installed.
+If anything is named but not printed yet, Claude will tell you which `/printing-press <name>` to run.
 
-non-PP entries (informational):
-  personal-finances → external:payroll-csv    (external: not a printed-CLI dependency)
-  personal-finances → external:monarch        (external: not a printed-CLI dependency)
-  personal-finances → wishlist:401k-api       (wishlist: not a printed-CLI dependency)
-```
+<details>
+<summary>What Claude does behind the scenes</summary>
 
-If anything `pp:*` hasn't been printed yet, it'll show up in a `gaps:` block with a *"run `/printing-press <name>`"* hint. Run that command, wait for the print, and re-run `pp gap` to confirm the gap closed.
+`rubber-ducky pp gap personal-finances`, which cross-references the project's `data_sources` against `~/printing-press/library/` and reports any missing `pp:*` entries.
+
+</details>
 
 ---
 
 ## Step 7 — The weekly / monthly / quarterly cadence
 
-This is where it pays off. None of the following requires new skills — `/good-morning`, `/wrap-up`, and ad-hoc conversation already cover it.
+This is where it pays off. All three are pure conversations with Claude — no new commands, no slash skills required.
 
 ### Weekly check-in
 
-Tell Claude: *"Run through this week's spending — anything weird?"*
+> **You:** *Run through this week's spending — anything weird?*
 
-Claude should:
-
-1. Read `wiki/projects/personal-finances.md` to know what's wired up.
-2. Pull the last 7 days of transactions via `plaid-pp-cli` (or query `plaid-pp-mcp` if registered).
-3. Compare against your recent baseline (it can scan prior weekly notes for context).
-4. Flag outliers: unusually large single charges, category drift, duplicate-looking transactions.
-5. Append a dated `## Notes` entry to the project page with the summary.
+Claude reads the project page, pulls the last 7 days of transactions via `plaid-pp-cli` (or `plaid-pp-mcp` if registered), compares against your recent baseline, flags outliers, and appends a dated `## Notes` entry to the project page with the summary.
 
 ### Monthly review
 
-Tell Claude: *"Monthly review — pull last month's transactions, categorize against Monarch's buckets, tell me where I drifted, and ask me about anything that doesn't fit."*
+> **You:** *Monthly review — pull last month's transactions, categorize against Monarch's buckets, tell me where I drifted, and ask me about anything that doesn't fit.*
 
-Claude should:
-
-1. Pull the full month from `plaid-pp-cli`.
-2. Cross-reference against your `external:monarch` note (you'll need to paste recent Monarch category data, or screenshot it — there's no API).
-3. Surface variance from your baseline.
-4. Ask you about anything ambiguous: *"$340 to AMZN Mktp — groceries, household, or something else?"*
-5. Pull captured receipts from `telegram-pp-cli` (if wired) and reconcile against transactions.
-6. Write a monthly summary note: *"May 2026: spent X, income Y, drift Z in dining, on-track for retirement target."*
+Claude pulls the full month, cross-references against your `external:monarch` note (you'll need to paste recent Monarch category data, or screenshot it — there's no API), surfaces variance, asks you about ambiguities (*"$340 to AMZN Mktp — groceries, household, or something else?"*), pulls captured receipts from `telegram-pp-cli` if wired, and writes a monthly summary note.
 
 ### Quarterly
 
-Manual: log into each retirement account, copy current balance into the project page's `## Notes`. Have Claude compute net-worth trend across the prior four quarterly entries.
+> **You:** *Quarterly net-worth update — here are this quarter's retirement balances. Compute the trend.*
 
-This is the part you wish was automated. It isn't. The `wishlist:401k-api` entry in `doctor` is your reminder that the gap is known.
+You manually log into each retirement account and paste the balances; Claude writes them into the project page's `## Notes` and computes net-worth trend across the prior four quarterly entries.
+
+This is the part you wish was automated. It isn't. The `wishlist:401k-api` entry is your standing reminder that the gap is known.
 
 ---
 
-## Step 8 — Closing the loop with `doctor`
+## Step 8 — Periodic health check
 
-After everything's wired:
+> **You:** *Run a health check on the workspace.*
 
-```
-rubber-ducky doctor
-```
+Claude runs `/doctor` and surfaces two relevant checks for finance:
 
-Two relevant checks will surface:
+- **`wishlist:`** — informational. *"personal-finances → 401k-api"*.
+- **`install-gaps`** — informational. Lists any `pp:*` entry that's named in a project but not yet printed.
 
-```
-wishlist: 1 open data-source wishlist
-  personal-finances → 401k-api
-
-install-gaps: All referenced PP CLIs are installed
-```
-
-The wishlist entry is a known gap — informational, not a failure. The install-gaps check confirms every `pp:*` you named is actually printed; if it isn't, the message will list the missing ones and tell you what to run.
+Neither is a failure. The wishlist entry is a known gap; the install-gaps check is a *"you said you'd install this; you haven't yet"* reminder.
 
 ---
 
 ## Common pitfalls
 
-- **Plaid re-auth fatigue.** Expect to re-link Chase and Amex more often than you'd like. Don't take it personally. Some banks intentionally make Plaid relationships brittle.
-- **Over-trusting Plaid categories.** They're a starting point, not ground truth. Monarch (or your own rules in Claude) categorize better.
+- **Plaid re-auth fatigue.** Expect to re-link Chase and Amex more often than you'd like. Some banks intentionally make Plaid relationships brittle.
+- **Over-trusting Plaid categories.** They're a starting point, not ground truth. Monarch (or your own rules written into the project page) categorize better.
 - **Trying to wire up the 401k.** It's a rabbit hole. Plaid sometimes works for some providers; usually doesn't. The CSV-export quarterly approach is genuinely fine — accept it as v1.
-- **Logging too aggressively in `## Notes`.** Weekly is a good cadence. Daily transaction lists in the project page become noise. Let `plaid-pp-cli`'s SQLite hold the transactions; let the project page hold the *summary*.
-- **Forgetting `wishlist:` entries.** That's why `doctor` exists. If something's not yet wirable, record the gap rather than half-implementing.
-- **Naming `pp:<name>` without printing.** Easy to do — you add `pp:plaid` to `data_sources`, then forget to run `/printing-press plaid`. `pp gap` and `doctor`'s `install-gaps` check both catch this.
+- **Asking Claude to log every transaction in `## Notes`.** Weekly summaries are the right cadence. Daily transaction lists become noise. Let `plaid-pp-cli`'s SQLite hold the transactions; let the project page hold the *summary*.
+- **Forgetting `wishlist:` entries.** That's why the health check exists. If something's not yet wirable, ask Claude to record the gap rather than half-implementing.
+- **Naming `pp:<name>` without printing.** Easy to do — `/add-data-source` records the intent immediately, but the corresponding `/printing-press <name>` is a separate step. The health check's `install-gaps` line catches this.
 
 ---
 
 ## When this graduates from `docs/drafts/`
 
-This walkthrough lives in `docs/drafts/` while `/start-project`, `/add-data-source`, the catalog refresh, and the `pp` subcommand group are still bedding in. Once they're stable and a user has actually run through this end-to-end (and reported back), promote to `docs/walkthroughs/personal-finances.md` (or similar). Until then, treat the specific PP commands above as illustrative — they reflect intent more than verified shape.
+This walkthrough lives in `docs/drafts/` while `/start-project`, `/add-data-source`, the catalog refresh, and the `pp` skill surface are still bedding in. Once they're stable and a user has actually run through this end-to-end (and reported back), promote to `docs/walkthroughs/personal-finances.md`. Until then, treat the specific slash commands above as illustrative — they reflect intent more than verified shape.
