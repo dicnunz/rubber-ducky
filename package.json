@@ -18,7 +18,7 @@
     "claude code",
     "llm wiki"
   ],
-  "version": "0.9.0",
+  "version": "1.0.0",
   "description": "AI-assisted work log & second brain CLI",
   "type": "module",
   "bin": {
