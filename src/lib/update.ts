@@ -225,6 +225,48 @@ function readFrontmatterDescription(source: string, content: string): string {
   return meta.description;
 }
 
+/** Scope determines where a bundled skill installs. Default is workspace. */
+export type SkillScope = "workspace" | "repo";
+
+/**
+ * Parse the YAML frontmatter at the top of a SKILL.md file and return the
+ * fields rubber-ducky cares about: `description` (required) and `scope`
+ * (optional, defaults to `workspace`). Throws on missing frontmatter,
+ * missing description, or an unknown scope value — these are packaging
+ * bugs we want to surface at load time.
+ */
+function readSkillFrontmatter(
+  source: string,
+  content: string,
+): { description: string; scope: SkillScope } {
+  const match = content.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!match) {
+    throw new Error(`Missing YAML frontmatter in ${source}`);
+  }
+  const meta = YAML.parse(match[1]) as
+    | { description?: string; scope?: string }
+    | null;
+  if (
+    !meta ||
+    typeof meta.description !== "string" ||
+    meta.description.length === 0
+  ) {
+    throw new Error(`Missing \`description\` field in ${source} frontmatter`);
+  }
+  const rawScope = meta.scope;
+  let scope: SkillScope;
+  if (rawScope === undefined || rawScope === "workspace") {
+    scope = "workspace";
+  } else if (rawScope === "repo") {
+    scope = "repo";
+  } else {
+    throw new Error(
+      `Unknown \`scope\` value in ${source} frontmatter: ${JSON.stringify(rawScope)} (expected "workspace" or "repo")`,
+    );
+  }
+  return { description: meta.description, scope };
+}
+
 /**
  * Resolve an on-disk directory shipped alongside the compiled CLI. The build
  * copies `src/<name>/` into `dist/<name>/` (see package.json `build` script)
@@ -237,29 +279,131 @@ function bundledDir(name: string): string {
 }
 
 /**
- * Skills bundled with the current CLI version. Every directory under
- * `src/skills/` becomes a skill; its `SKILL.md` is the entry file and any
- * sibling markdown files (templates, examples, project-convention stubs)
- * ship alongside it under `.claude/skills/<name>/`. The structure mirrors
- * the workspace layout 1:1 — what you see in `src/skills/` is exactly what
- * lands in the user's `.claude/skills/`.
+ * Internal: scan `src/skills/` once and group every skill by scope. Each
+ * skill's directory ships as a unit — its `SKILL.md` carries the frontmatter
+ * (description + optional `scope`), and any sibling markdown files
+ * (templates, examples, project-convention stubs) ship alongside it. Sibling
+ * files inherit the scope of their skill since they're co-located on disk.
+ *
+ * Returns:
+ * - `workspace[]` — files for skills with `scope: workspace` (default),
+ *   shaped as `BundledTemplate[]` with `relativePath` rooted at
+ *   `.claude/skills/<name>/...`.
+ * - `repo[]`      — files for skills with `scope: repo`, shaped the same
+ *   way but with `relativePath` rooted at `.claude/skills/<name>/...`
+ *   *without* a workspace/repos prefix. The caller fans these into per-repo
+ *   paths once it knows the repo list (see `getBundledRepoSkills`).
+ * - `repoSkillNames` — the set of repo-scoped skill names, used for the
+ *   cross-scope name-collision check.
  */
-export function getBundledSkills(): BundledTemplate[] {
+function readBundledSkillsBySource(): {
+  workspace: BundledTemplate[];
+  repo: BundledTemplate[];
+  repoSkillNames: Set<string>;
+} {
   const dir = bundledDir("skills");
-  if (!fs.existsSync(dir)) return [];
-  return walkMarkdown(dir).map((rel) => {
+  const workspace: BundledTemplate[] = [];
+  const repo: BundledTemplate[] = [];
+  const skillScopes = new Map<string, SkillScope>();
+  if (!fs.existsSync(dir)) {
+    return { workspace, repo, repoSkillNames: new Set() };
+  }
+
+  // First pass: resolve each skill's scope from its SKILL.md frontmatter.
+  const allFiles = walkMarkdown(dir);
+  for (const rel of allFiles) {
+    const base = rel.split("/").pop()!;
+    if (base !== "SKILL.md") continue;
+    const skillName = rel.split("/")[0];
+    const content = fs.readFileSync(path.join(dir, rel), "utf-8");
+    const { scope } = readSkillFrontmatter(`src/skills/${rel}`, content);
+    if (skillScopes.has(skillName)) {
+      throw new Error(
+        `Duplicate skill directory in src/skills/: ${skillName}`,
+      );
+    }
+    skillScopes.set(skillName, scope);
+  }
+
+  // Second pass: emit every file under each skill into the matching bucket.
+  for (const rel of allFiles) {
+    const skillName = rel.split("/")[0];
+    const scope = skillScopes.get(skillName);
+    if (!scope) {
+      throw new Error(
+        `src/skills/${rel} has no sibling SKILL.md — every file under src/skills/<name>/ must belong to a skill whose SKILL.md declares the scope.`,
+      );
+    }
     const content = fs.readFileSync(path.join(dir, rel), "utf-8");
     const base = rel.split("/").pop()!;
     const description =
       base === "SKILL.md"
-        ? readFrontmatterDescription(`src/skills/${rel}`, content)
-        : `Resource for ${rel.split("/")[0]} skill — ${base}`;
-    return {
+        ? readSkillFrontmatter(`src/skills/${rel}`, content).description
+        : `Resource for ${skillName} skill — ${base}`;
+    const template: BundledTemplate = {
       relativePath: path.posix.join(".claude/skills", rel),
       content,
       description,
     };
-  });
+    (scope === "workspace" ? workspace : repo).push(template);
+  }
+
+  const repoSkillNames = new Set<string>();
+  for (const [name, scope] of skillScopes) {
+    if (scope === "repo") repoSkillNames.add(name);
+  }
+  return { workspace, repo, repoSkillNames };
+}
+
+/**
+ * Workspace-scoped skills bundled with the current CLI version. Every
+ * directory under `src/skills/` whose `SKILL.md` has `scope: workspace`
+ * (the default) becomes a skill installed at `.claude/skills/<name>/`.
+ * Repo-scoped skills are filtered out here — they're emitted instead by
+ * `getBundledRepoSkills`, which needs the workspace path to fan them
+ * into each repo under `repos/`.
+ */
+export function getBundledSkills(): BundledTemplate[] {
+  return readBundledSkillsBySource().workspace;
+}
+
+/**
+ * Repo-scoped skills, fanned out across every repo found under
+ * `<workspacePath>/repos/`. Each `src/skills/<name>/` directory whose
+ * `SKILL.md` declares `scope: repo` becomes N templates — one per repo —
+ * with `relativePath` = `repos/<repo>/.claude/skills/<name>/...`. Sibling
+ * markdown files inside the skill directory tag along.
+ *
+ * Returns an empty list when `<workspacePath>/repos/` is absent or contains
+ * no directories. The "directory under repos/" is the entire contract —
+ * we don't check for a `.git` folder or anything else. A workspace without
+ * repos simply doesn't ship the engineering surface.
+ */
+export function getBundledRepoSkills(workspacePath: string): BundledTemplate[] {
+  const { repo } = readBundledSkillsBySource();
+  if (repo.length === 0) return [];
+
+  const reposDir = path.join(workspacePath, "repos");
+  if (!fs.existsSync(reposDir)) return [];
+
+  const repoNames = fs
+    .readdirSync(reposDir, { withFileTypes: true })
+    .filter((e) => e.isDirectory() && !e.name.startsWith("."))
+    .map((e) => e.name)
+    .sort();
+  if (repoNames.length === 0) return [];
+
+  const out: BundledTemplate[] = [];
+  for (const repoName of repoNames) {
+    for (const tmpl of repo) {
+      out.push({
+        relativePath: path.posix.join("repos", repoName, tmpl.relativePath),
+        content: tmpl.content,
+        description: `${tmpl.description} (repos/${repoName})`,
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -404,6 +548,7 @@ export function getBundledExamples(): BundledTemplate[] {
 export function scanWorkspace(workspacePath: string): UpdateScanResult {
   const templates = [
     ...getBundledTemplates(),
+    ...getBundledRepoSkills(workspacePath),
     ...getBundledReferenceFiles(workspacePath),
     ...getBundledObsidianConfig(),
     ...getBundledExamples(),

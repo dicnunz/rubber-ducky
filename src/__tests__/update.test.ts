@@ -4,6 +4,8 @@ import * as path from "node:path";
 import * as os from "node:os";
 import {
   getBundledTemplates,
+  getBundledSkills,
+  getBundledRepoSkills,
   getBundledReferenceFiles,
   getBundledObsidianConfig,
   getBundledExamples,
@@ -1121,5 +1123,149 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
     const result = applyFileUpdate(tmpDir, ".claude/commands/get-setup.md", "", "delete");
     expect(result.applied).toBe(true);
     expect(fs.existsSync(target)).toBe(false);
+  });
+});
+
+describe("skill scope: workspace vs repo", () => {
+  let tmpDir: string;
+  let workspacePath: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rd-scope-test-"));
+    workspacePath = path.join(tmpDir, "workspace");
+    fs.mkdirSync(workspacePath, { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("getBundledSkills() returns workspace-scope skills only — no repo-scope SKILL.md at the workspace root", () => {
+    const skills = getBundledSkills();
+    const codeReview = skills.find(
+      (s) => s.relativePath === ".claude/skills/code-review/SKILL.md",
+    );
+    expect(codeReview).toBeUndefined();
+  });
+
+  it("getBundledSkills() still includes existing workspace-scope skills (good-morning, wrap-up)", () => {
+    const skills = getBundledSkills();
+    const paths = skills.map((s) => s.relativePath);
+    expect(paths).toContain(".claude/skills/good-morning/SKILL.md");
+    expect(paths).toContain(".claude/skills/wrap-up/SKILL.md");
+  });
+
+  it("getBundledRepoSkills() returns an empty list when the workspace has no repos/ directory", () => {
+    const result = getBundledRepoSkills(workspacePath);
+    expect(result).toEqual([]);
+  });
+
+  it("getBundledRepoSkills() returns an empty list when repos/ exists but is empty", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos"));
+    const result = getBundledRepoSkills(workspacePath);
+    expect(result).toEqual([]);
+  });
+
+  it("getBundledRepoSkills() fans repo-scope skills into each repo under repos/", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/beta"), { recursive: true });
+
+    const result = getBundledRepoSkills(workspacePath);
+    const paths = result.map((r) => r.relativePath);
+
+    expect(paths).toContain("repos/alpha/.claude/skills/code-review/SKILL.md");
+    expect(paths).toContain("repos/beta/.claude/skills/code-review/SKILL.md");
+  });
+
+  it("getBundledRepoSkills() ignores hidden directories under repos/ (e.g. .DS_Store, dotfile sandboxes)", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/.cache"), { recursive: true });
+
+    const result = getBundledRepoSkills(workspacePath);
+    const paths = result.map((r) => r.relativePath);
+
+    expect(paths.some((p) => p.startsWith("repos/alpha/"))).toBe(true);
+    expect(paths.some((p) => p.startsWith("repos/.cache/"))).toBe(false);
+  });
+
+  it("repo skills preserve their source content (SKILL.md body is identical across repos)", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/beta"), { recursive: true });
+
+    const result = getBundledRepoSkills(workspacePath);
+    const alpha = result.find(
+      (r) => r.relativePath === "repos/alpha/.claude/skills/code-review/SKILL.md",
+    );
+    const beta = result.find(
+      (r) => r.relativePath === "repos/beta/.claude/skills/code-review/SKILL.md",
+    );
+    expect(alpha).toBeDefined();
+    expect(beta).toBeDefined();
+    expect(alpha!.content).toBe(beta!.content);
+    expect(alpha!.content).toContain("Code Review");
+  });
+
+  it("scanWorkspace() includes repo-scope skill files for each detected repo", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/beta"), { recursive: true });
+
+    const result = scanWorkspace(workspacePath);
+    const paths = result.comparisons.map((c) => c.relativePath);
+
+    expect(paths).toContain("repos/alpha/.claude/skills/code-review/SKILL.md");
+    expect(paths).toContain("repos/beta/.claude/skills/code-review/SKILL.md");
+  });
+
+  it("scanWorkspace() emits no repo-scope entries when repos/ does not exist", () => {
+    const result = scanWorkspace(workspacePath);
+    const repoPaths = result.comparisons
+      .map((c) => c.relativePath)
+      .filter((p) => p.startsWith("repos/"));
+    expect(repoPaths).toEqual([]);
+  });
+});
+
+describe("code-review skill template", () => {
+  function getTemplate() {
+    // code-review is repo-scoped, so it doesn't appear in getBundledTemplates()
+    // (which only returns workspace-scope content). Read it directly from
+    // a transient workspace with one repo so the loader emits it.
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rd-codereview-fixture-"));
+    try {
+      fs.mkdirSync(path.join(tmp, "repos/alpha"), { recursive: true });
+      return getBundledRepoSkills(tmp).find(
+        (t) =>
+          t.relativePath ===
+          "repos/alpha/.claude/skills/code-review/SKILL.md",
+      )!;
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  it("exists as a repo-scoped bundled template", () => {
+    expect(getTemplate()).toBeDefined();
+  });
+
+  it("declares scope: repo in its frontmatter", () => {
+    expect(getTemplate().content).toMatch(/^---[\s\S]*\nscope:\s*repo\b/m);
+  });
+
+  it("targets the working diff against an integration branch", () => {
+    const t = getTemplate();
+    expect(t.content).toMatch(/git diff/i);
+    expect(t.content).toMatch(/main|master|merge-base/i);
+  });
+
+  it("organizes findings into blocking / worth-raising / minor buckets", () => {
+    const t = getTemplate();
+    expect(t.content).toMatch(/blocking/i);
+    expect(t.content).toMatch(/worth.raising|raise/i);
+    expect(t.content).toMatch(/minor/i);
+  });
+
+  it("cites findings by file:line", () => {
+    const t = getTemplate();
+    expect(t.content).toMatch(/file.*line|path\/to\/file|:\d/);
   });
 });

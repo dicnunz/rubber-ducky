@@ -93,6 +93,7 @@ Skills are directories under `.claude/skills/<name>/` with a `SKILL.md` entry fi
 ---
 name: my-skill
 description: "One-line summary used for auto-discovery"
+scope: workspace        # optional; "workspace" (default) or "repo"
 ---
 
 # My Skill
@@ -116,6 +117,7 @@ There's no schema enforcement on the body — skills are prompts. But consistent
 ### Bundled vs. developer-only skills
 
 - **Bundled skills** ship to every user workspace via `init` and `rubber-ducky update`. They live as real markdown files under `src/skills/<name>/SKILL.md` and are loaded by `getBundledSkills()` in `src/lib/update.ts` (a directory walker — no code change needed when you add a skill, just drop the directory in).
+- **Workspace vs. repo scope.** A skill's `scope` frontmatter field decides where it installs in the user's workspace. `workspace` (the default) lands at `<vault>/.claude/skills/<name>/` and applies everywhere — these are the productivity/memory skills (`/good-morning`, `/wrap-up`, `/query`, etc.). `repo` lands at `<vault>/repos/<repo>/.claude/skills/<name>/` for each repo the user has checked out under `repos/` — these are engineering skills (`/code-review`, …) that should only fire when you're actually working in a code repo. `getBundledRepoSkills(workspacePath)` in `src/lib/update.ts` handles the per-repo fan-out; skills without `repos/` cleanly degrade to zero installs.
 - **Backend-specific skills** are installed only when the user configures a given backend. They're generated programmatically by `src/lib/templates.ts` (`generateBackendSkills()`) because their content varies with backend config (workspace IDs, project keys).
 - **Developer-only skills** (like `/commit`, `/write-pr`, `/write-a-prd`) live at the repo root's `.claude/commands/` and are used by contributors working on rubber-ducky itself. They don't ship to user workspaces. (The repo's own developer skills haven't been migrated to the directory layout yet; the bundled set has.)
 

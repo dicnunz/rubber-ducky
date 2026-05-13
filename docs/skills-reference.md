@@ -8,6 +8,10 @@ Agents are specialized sub-agents that skills can invoke for focused work. They 
 
 > **Skills are shorthand, not required.** You don't need to type `/good-morning` — saying *"start my morning brief"* works just as well, and Claude Code will route to the right skill. This reference exists so you can see what's available, understand what Claude Code is doing under the hood, and edit skill behavior when you want to.
 
+### Workspace scope vs. repo scope
+
+Most rubber-ducky skills are **workspace-scoped** — they install at `<vault>/.claude/skills/` and apply everywhere (the wiki, dailies, meetings, ingest flows). A smaller set are **repo-scoped** engineering skills that install at `<vault>/repos/<repo>/.claude/skills/` for each repo you check out under `repos/`, so they only fire when you're actually working in a code repo. The two sets compose: open Claude Code at the vault root and the workspace skills are available; `cd` into `repos/<somerepo>/` and the engineering skills layer on top.
+
 Skills are grouped below by when you'd reach for them.
 
 ---
@@ -129,6 +133,18 @@ Post-implementation audit against a PRD. Finds unmerged branches, migration conf
 ### `/add-integration <name>`
 
 Research and scaffold a new external-service integration (Slack, Linear, etc.) — backend interface, REST client, tests, skill.
+
+---
+
+## Repo-scoped engineering skills
+
+These skills install once per repo under `<vault>/repos/<repo>/.claude/skills/` and only activate when you're working inside that repo. They're empty no-ops in workspaces that don't have a `repos/` folder.
+
+### `/code-review`
+
+Critique the working diff in the current repo against its integration branch (`main`/`master`). Surfaces blocking issues (correctness, security, edge cases), worth-raising tradeoffs, and minor readability nits — each cited by `file:line`. Opportunistically queries the workspace wiki for prior context on the change before drafting the review.
+
+For more engineering skills beyond this seed set, install Matt Pocock's collection inside any repo: `npx skills@latest add mattpocock/skills`. Those land in the repo's `.claude/skills/` and compose with rubber-ducky's set.
 
 ---
 

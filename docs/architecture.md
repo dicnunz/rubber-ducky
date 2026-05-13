@@ -163,6 +163,16 @@ generic skills and agents adapt to a specific instance without hardcoding:
   attach the matching label to tracking tickets. Generic; instance fills its
   repo list.
 
+- **Repo-scoped skills** — skills whose `SKILL.md` carries `scope: repo`
+  install once per directory under `<vault>/repos/`, landing at
+  `repos/<repo>/.claude/skills/<name>/`. They activate only when you `cd` into
+  a repo, so engineering surface (e.g. `/code-review`) doesn't pollute the
+  workspace-root context where you're working in the wiki. Per-repo fan-out is
+  handled by `getBundledRepoSkills(workspacePath)` in `src/lib/update.ts`; a
+  workspace without `repos/` simply emits zero repo-scope entries. Third-party
+  engineering skill packs (e.g. `mattpocock/skills`) installed inside a repo's
+  `.claude/skills/` compose with the rubber-ducky-bundled set — no conflict.
+
 The boundary is clear: **framework code is generic; values live in the
 workspace's config files.** When an audit-driven feature feels domain-specific,
 the right move is usually to introduce a config schema that makes it
