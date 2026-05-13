@@ -141,8 +141,8 @@ export const DEPRECATED_FILES: Array<{ relativePath: string; reason: string }> =
     reason:
       "voice.md is no longer scaffolded at init. Skills that referenced it (push, ticket-writer) treat it as optional context — present-only, not required.",
   },
-  // Issue #100 — bundled skills moved from flat `.claude/commands/<name>.md`
-  // to directory-based `.claude/skills/<name>/SKILL.md`. The new files install
+  // Bundled skills moved from flat `.claude/commands/<name>.md` to
+  // directory-based `.claude/skills/<name>/SKILL.md`. The new files install
   // automatically via the standard scan; these entries clean up the old paths
   // in existing workspaces. Slash-invocation (`/good-morning` etc.) is
   // unchanged — only the on-disk location moves.
@@ -226,19 +226,14 @@ function readFrontmatterDescription(source: string, content: string): string {
 }
 
 /**
- * Resolve the on-disk directories holding bundled skills and agents. The
- * build copies `src/skills/` and `src/agents/` into `dist/` (see
- * package.json `build` script) so these paths resolve under both
- * `tsc`-compiled output and `tsx`-driven dev/test runs.
+ * Resolve an on-disk directory shipped alongside the compiled CLI. The build
+ * copies `src/<name>/` into `dist/<name>/` (see package.json `build` script)
+ * so `../<name>` relative to *this* loader file resolves correctly under
+ * both `tsc`-compiled output and `tsx`-driven dev/test runs. Used by the
+ * skills, agents, and examples loaders.
  */
-function bundledSkillsDir(): string {
-  const here = fileURLToPath(import.meta.url);
-  return path.join(path.dirname(here), "..", "skills");
-}
-
-function bundledAgentsDir(): string {
-  const here = fileURLToPath(import.meta.url);
-  return path.join(path.dirname(here), "..", "agents");
+function bundledDir(name: string): string {
+  return path.join(path.dirname(fileURLToPath(import.meta.url)), "..", name);
 }
 
 /**
@@ -250,7 +245,7 @@ function bundledAgentsDir(): string {
  * lands in the user's `.claude/skills/`.
  */
 export function getBundledSkills(): BundledTemplate[] {
-  const dir = bundledSkillsDir();
+  const dir = bundledDir("skills");
   if (!fs.existsSync(dir)) return [];
   return walkMarkdown(dir).map((rel) => {
     const content = fs.readFileSync(path.join(dir, rel), "utf-8");
@@ -274,7 +269,7 @@ export function getBundledSkills(): BundledTemplate[] {
  * support directory-based agents today, so we keep agents flat.
  */
 export function getBundledAgents(): BundledTemplate[] {
-  const dir = bundledAgentsDir();
+  const dir = bundledDir("agents");
   if (!fs.existsSync(dir)) return [];
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
   return files.map((file) => {
@@ -380,21 +375,6 @@ export function getBundledReferenceFiles(
 }
 
 /**
- * Resolve the on-disk directory holding bundled example walkthroughs.
- *
- * Examples ship as real markdown files (not string literals) because they're
- * long, code-block-heavy, and would be hostile to maintain inside a TS
- * template literal. The build copies `src/examples/` to `dist/examples/`
- * (see package.json `build` script), so `../examples` relative to *this*
- * loader file resolves correctly under both `tsc`-compiled output and
- * `tsx`-driven dev/test runs.
- */
-function bundledExamplesDir(): string {
-  const here = fileURLToPath(import.meta.url);
-  return path.join(path.dirname(here), "..", "examples");
-}
-
-/**
  * Walkthrough markdown shipped into every workspace's `examples/` directory.
  * Acts like a third class of bundled content — read-only, contributor-authored,
  * never edited by Claude or the linter (architecturally adjacent to
@@ -405,7 +385,7 @@ function bundledExamplesDir(): string {
  * no-op rather than crashing init/update.
  */
 export function getBundledExamples(): BundledTemplate[] {
-  const dir = bundledExamplesDir();
+  const dir = bundledDir("examples");
   if (!fs.existsSync(dir)) return [];
   const files = fs.readdirSync(dir).filter((f) => f.endsWith(".md")).sort();
   return files.map((file) => ({
