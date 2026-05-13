@@ -2,11 +2,15 @@
 
 # Skills reference
 
-Skills are Claude Code commands you invoke with `/name`. They live in `.claude/commands/` inside each workspace as plain markdown files — you can read them, edit them, or write new ones. Bundled skills are installed during `init` and refreshed by `rubber-ducky update`.
+Skills are Claude Code commands you invoke with `/name`. They live under `.claude/skills/<name>/` inside each workspace as directories — each one holds a `SKILL.md` entry file and any sibling files the skill needs (templates, examples, workspace-local convention overrides). You can read them, edit them, or write new ones. Bundled skills are installed during `init` and refreshed by `rubber-ducky update`.
 
-Agents are specialized sub-agents that skills can invoke for focused work. They live in `.claude/agents/`.
+Agents are specialized sub-agents that skills can invoke for focused work. They live as flat markdown files under `.claude/agents/<name>.md`.
 
 > **Skills are shorthand, not required.** You don't need to type `/good-morning` — saying *"start my morning brief"* works just as well, and Claude Code will route to the right skill. This reference exists so you can see what's available, understand what Claude Code is doing under the hood, and edit skill behavior when you want to.
+
+### Workspace scope vs. repo scope
+
+Most rubber-ducky skills are **workspace-scoped** — they install at `<vault>/.claude/skills/` and apply everywhere (the wiki, dailies, meetings, ingest flows). A smaller set are **repo-scoped** engineering skills that install at `<vault>/repos/<repo>/.claude/skills/` for each repo you check out under `repos/`, so they only fire when you're actually working in a code repo. The two sets compose: open Claude Code at the vault root and the workspace skills are available; `cd` into `repos/<somerepo>/` and the engineering skills layer on top.
 
 Skills are grouped below by when you'd reach for them.
 
@@ -104,7 +108,7 @@ Re-run on an already-connected integration to update settings or refresh the bri
 
 ## Development and planning
 
-These skills live in the main repo's `.claude/commands/` and are intended for rubber-ducky contributors. They aren't bundled into user workspaces.
+These skills live in the main repo's `.claude/commands/` and are intended for rubber-ducky contributors. They aren't bundled into user workspaces. (Developer skills haven't been migrated to the directory layout yet — only the bundled user-workspace skills have.)
 
 ### `/commit`
 
@@ -129,6 +133,18 @@ Post-implementation audit against a PRD. Finds unmerged branches, migration conf
 ### `/add-integration <name>`
 
 Research and scaffold a new external-service integration (Slack, Linear, etc.) — backend interface, REST client, tests, skill.
+
+---
+
+## Repo-scoped engineering skills
+
+These skills install once per repo under `<vault>/repos/<repo>/.claude/skills/` and only activate when you're working inside that repo. They're empty no-ops in workspaces that don't have a `repos/` folder.
+
+### `/code-review`
+
+Critique the working diff in the current repo against its integration branch (`main`/`master`). Surfaces blocking issues (correctness, security, edge cases), worth-raising tradeoffs, and minor readability nits — each cited by `file:line`. Opportunistically queries the workspace wiki for prior context on the change before drafting the review.
+
+For more engineering skills beyond this seed set, install Matt Pocock's collection inside any repo: `npx skills@latest add mattpocock/skills`. Those land in the repo's `.claude/skills/` and compose with rubber-ducky's set.
 
 ---
 

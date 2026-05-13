@@ -50,22 +50,24 @@ describe("init — silent (default) workspace creation", () => {
     const targetDir = path.join(tmpDir, "no-backend-skills");
     await createWorkspace({ name: "no-backend-skills", targetDir });
 
-    const cmds = ".claude/commands";
-    expect(fs.existsSync(path.join(targetDir, cmds, "get-setup.md"))).toBe(false);
-    expect(fs.existsSync(path.join(targetDir, cmds, "ingest-asana.md"))).toBe(false);
-    expect(fs.existsSync(path.join(targetDir, cmds, "ingest-jira.md"))).toBe(false);
-    expect(fs.existsSync(path.join(targetDir, cmds, "ingest-github.md"))).toBe(false);
+    // Legacy /get-setup is fully retired — neither the old flat path nor the
+    // new skill directory should appear.
+    expect(fs.existsSync(path.join(targetDir, ".claude/commands/get-setup.md"))).toBe(false);
+    expect(fs.existsSync(path.join(targetDir, ".claude/skills/get-setup"))).toBe(false);
+    // Backend ingest skills only land when a backend is configured. This
+    // workspace was created with none, so they must not be present.
+    for (const name of ["ingest-asana", "ingest-jira", "ingest-github"]) {
+      expect(fs.existsSync(path.join(targetDir, ".claude/skills", name, "SKILL.md"))).toBe(false);
+    }
   });
 
   it("installs /connect and the daily-workflow skills", async () => {
     const targetDir = path.join(tmpDir, "with-connect");
     await createWorkspace({ name: "with-connect", targetDir });
 
-    const cmds = ".claude/commands";
-    expect(fs.existsSync(path.join(targetDir, cmds, "connect.md"))).toBe(true);
-    expect(fs.existsSync(path.join(targetDir, cmds, "good-morning.md"))).toBe(true);
-    expect(fs.existsSync(path.join(targetDir, cmds, "wrap-up.md"))).toBe(true);
-    expect(fs.existsSync(path.join(targetDir, cmds, "grill-me.md"))).toBe(true);
+    for (const name of ["connect", "good-morning", "wrap-up", "grill-me"]) {
+      expect(fs.existsSync(path.join(targetDir, ".claude/skills", name, "SKILL.md"))).toBe(true);
+    }
   });
 
   it("CLAUDE.md has a Connected integrations placeholder when no backends", async () => {

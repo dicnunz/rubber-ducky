@@ -163,6 +163,16 @@ generic skills and agents adapt to a specific instance without hardcoding:
   attach the matching label to tracking tickets. Generic; instance fills its
   repo list.
 
+- **Repo-scoped skills** — skills whose `SKILL.md` carries `scope: repo`
+  install once per directory under `<vault>/repos/`, landing at
+  `repos/<repo>/.claude/skills/<name>/`. They activate only when you `cd` into
+  a repo, so engineering surface (e.g. `/code-review`) doesn't pollute the
+  workspace-root context where you're working in the wiki. Per-repo fan-out is
+  handled by `getBundledRepoSkills(workspacePath)` in `src/lib/update.ts`; a
+  workspace without `repos/` simply emits zero repo-scope entries. Third-party
+  engineering skill packs (e.g. `mattpocock/skills`) installed inside a repo's
+  `.claude/skills/` compose with the rubber-ducky-bundled set — no conflict.
+
 The boundary is clear: **framework code is generic; values live in the
 workspace's config files.** When an audit-driven feature feels domain-specific,
 the right move is usually to introduce a config schema that makes it
@@ -215,7 +225,7 @@ This mental model informs most contribution decisions:
 
 - **Adding a field to frontmatter?** Update the schema in `references/frontmatter-templates.md`, update the TypeScript type, update `frontmatter validate`, update the linter. The contract is load-bearing — don't make it a best-effort convention.
 - **Adding a mechanical operation?** It's a CLI command. Make it atomic, give it a `--json` output, and wire a skill if Claude needs to call it.
-- **Adding an intelligent workflow?** It's a skill. Write it as a markdown file under `.claude/commands/` with `Behavior` and `Output` sections. Reach for an agent only if the work benefits from a restricted tool surface.
+- **Adding an intelligent workflow?** It's a skill. Each skill is a directory under `.claude/skills/<name>/` with a `SKILL.md` entry file (and any sibling files — templates, examples, workspace-local convention stubs — that the skill needs). Reach for an agent only if the work benefits from a restricted tool surface.
 - **Adding a backend?** Implement the `Backend` interface, route through `ingest-shared`, talk REST, and ship a per-backend skill via `generateBackendSkills()`. See [contributing](./contributing.md) for the walkthrough.
 
 ## Where to go next

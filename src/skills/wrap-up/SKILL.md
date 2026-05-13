@@ -1,0 +1,146 @@
+---
+name: wrap-up
+description: "End-of-day wrap-up skill — daily summary and status update"
+---
+
+# Wrap Up
+
+End-of-day summary and workspace update.
+
+## When to invoke
+
+Run this skill whenever the user signals the end of their day — "wrap up", "wrapping up", "end of day", "eod", "done for today", or similar. Invoke it immediately — do not ask "would you like me to run /wrap-up?" first.
+
+## Behavior
+
+### Step 0 — Session continuity check
+
+Read today's daily page frontmatter. If `wrap_up` is already set to a timestamp from today, the user has already wrapped up. Confirm: "You wrapped up at <time> — want to amend that or start fresh?"
+
+If `active_task` is set on today's page, ask before continuing: "You still have <active task> marked as active — ready to wrap up?" This prevents accidental wrap-up mid-flow.
+
+### Step 1 — Read today's daily page
+
+Read today's daily page from `wiki/daily/YYYY-MM-DD.md`. If no daily page exists, create one first:
+
+```
+rubber-ducky page create daily
+```
+
+### Step 1a — Run linter in parallel (delegated)
+
+Kick off the **linter** agent in the background while gathering context. Its findings (drift, stale tasks, broken links) will be presented as a separate card later, not buried inline:
+
+```
+Agent({
+  subagent_type: "linter",
+  prompt: "Run wrap-up linter checks on this workspace"
+})
+```
+
+### Step 1b — Refresh from backends (when configured)
+
+If backends are configured and the user wants accurate end-of-day state, run `/pull-active` (or invoke its underlying CLIs) to refresh task status from the backends. This catches any external transitions that happened during the day. Optional — skip if the user is wrapping up offline.
+
+### Step 2 — Identify tasks touched today
+
+Scan `wiki/tasks/` and read activity logs and frontmatter. A task was "touched" if:
+- Its `updated` timestamp is from today
+- It has an activity log entry dated today
+- The user mentioned working on it during the session
+
+### Step 3 — Update task pages
+
+For each touched task, run via Bash:
+
+```
+rubber-ducky frontmatter set wiki/tasks/<slug>.md status <new-status>
+rubber-ducky frontmatter set wiki/tasks/<slug>.md updated <now-iso>
+```
+
+If a task was completed, also set:
+
+```
+rubber-ducky frontmatter set wiki/tasks/<slug>.md closed <now-iso>
+```
+
+### Step 4 — Update daily log
+
+Append a wrap-up entry to the workspace log:
+
+```
+rubber-ducky log append "EOD wrap-up: <N> tasks touched, <M> completed"
+```
+
+### Step 5 — Create status snapshot in daily page
+
+Update today's daily page body sections by editing the file directly:
+
+- **Completed today** — list tasks that moved to `done`
+- **Carried over** — list in-progress or to-do tasks that weren't completed
+- **Blockers** — note any blocked tasks and why
+- **Work log** — add a brief narrative of the day's work
+
+Also update the `tasks_touched` frontmatter array:
+
+```
+rubber-ducky frontmatter set wiki/daily/YYYY-MM-DD.md tasks_touched '["task-slug-1","task-slug-2"]'
+```
+
+### Step 6 — Set the wrap-up flag
+
+```
+rubber-ducky frontmatter set wiki/daily/YYYY-MM-DD.md wrap_up true
+```
+
+### Step 7 — Clear active task
+
+```
+rubber-ducky frontmatter set wiki/daily/YYYY-MM-DD.md active_task null
+```
+
+### Step 7a — ASAP sweep (when asap.md exists)
+
+If `wiki/asap.md` exists, scan it for items the user might want to close out. For each pending item, ask:
+- "Is this resolved?" → `rubber-ducky asap resolve <index>`
+- "Should this become a task?" → `rubber-ducky page create task "<title>"`
+- Skip / leave for later
+
+Garbage-collect resolved items in batch at the end (so the file doesn't accumulate cruft).
+
+### Step 7b — Linter findings card
+
+The linter agent from Step 1a has finished. Present its findings as a distinct card in the wrap-up output:
+
+```
+─── Linter findings ───
+<count> issue(s):
+- <rule>: <count> — <one-line description>
+...
+```
+
+Don't fix the issues automatically. Surface them so the user knows; offer "Want to address any of these now?"
+
+### Step 8 — Vocabulary check (optional, non-blocking)
+
+After the daily summary is complete, check if any undefined terms came up during the day:
+
+1. Read `UBIQUITOUS_LANGUAGE.md` to get the current set of defined terms.
+2. Scan today's daily page body and the task pages touched today for domain-specific terms not in the vocabulary.
+3. If new terms are found, suggest additions: "I noticed these terms aren't in your controlled vocabulary yet: [terms]. Want to add definitions?"
+4. If the user accepts, append the terms to the appropriate table (brands, teams, or labels) in `UBIQUITOUS_LANGUAGE.md`.
+5. If the user declines or skips, proceed without changes — this step does not block wrap-up completion.
+
+## Redirect behavior
+
+If the user triggers this skill but has an `active_task` set in today's daily page, confirm they want to wrap up: "You still have [active task] marked as active — ready to wrap up for the day?" This prevents accidental wrap-up mid-flow.
+
+## Output
+
+A concise end-of-day summary:
+- Tasks completed today (count + titles)
+- Tasks carried over (count + titles)
+- Blockers (if any)
+- Suggested focus for tomorrow
+
+Keep it brief — the daily page has the full record.

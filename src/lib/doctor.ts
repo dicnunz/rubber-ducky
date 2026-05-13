@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { loadWorkspaceConfig } from "./workspace.js";
 import { checkConnectivity } from "./backend.js";
-import { getBundledTemplates } from "./update.js";
+import { getBundledSkills, getBundledAgents } from "./update.js";
 import { findOrphanSentinels, isStale } from "./merge-sentinel.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { findGaps, type PpOptions } from "./pp.js";
@@ -123,10 +123,7 @@ function checkDirectoryStructure(workspaceRoot: string): DoctorCheck {
 }
 
 function checkSkillFiles(workspaceRoot: string): DoctorCheck {
-  const templates = getBundledTemplates();
-  const skills = templates.filter((t) =>
-    t.relativePath.startsWith(".claude/commands/")
-  );
+  const skills = getBundledSkills();
 
   const missing: string[] = [];
   for (const skill of skills) {
@@ -151,10 +148,7 @@ function checkSkillFiles(workspaceRoot: string): DoctorCheck {
 }
 
 function checkAgentFiles(workspaceRoot: string): DoctorCheck {
-  const templates = getBundledTemplates();
-  const agents = templates.filter((t) =>
-    t.relativePath.startsWith(".claude/agents/")
-  );
+  const agents = getBundledAgents();
 
   const missing: string[] = [];
   for (const agent of agents) {

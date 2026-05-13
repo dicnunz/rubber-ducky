@@ -25,7 +25,7 @@
     "rubber-ducky": "./dist/cli.js"
   },
   "scripts": {
-    "build": "tsc && node -e \"require('node:fs').cpSync('src/examples','dist/examples',{recursive:true})\"",
+    "build": "tsc && node -e \"const fs=require('node:fs');for(const d of ['examples','skills','agents'])fs.cpSync('src/'+d,'dist/'+d,{recursive:true})\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

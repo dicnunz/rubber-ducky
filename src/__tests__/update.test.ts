@@ -4,6 +4,8 @@ import * as path from "node:path";
 import * as os from "node:os";
 import {
   getBundledTemplates,
+  getBundledSkills,
+  getBundledRepoSkills,
   getBundledReferenceFiles,
   getBundledObsidianConfig,
   getBundledExamples,
@@ -35,12 +37,12 @@ describe("getBundledTemplates", () => {
     }
   });
 
-  it("all template paths are under .claude/commands/ or .claude/agents/", () => {
+  it("all template paths are under .claude/skills/ or .claude/agents/", () => {
     const templates = getBundledTemplates();
 
     for (const t of templates) {
       const valid =
-        t.relativePath.startsWith(".claude/commands/") ||
+        t.relativePath.startsWith(".claude/skills/") ||
         t.relativePath.startsWith(".claude/agents/");
       expect(valid, `unexpected path: ${t.relativePath}`).toBe(true);
     }
@@ -49,7 +51,7 @@ describe("getBundledTemplates", () => {
   it("includes good-morning skill template", () => {
     const templates = getBundledTemplates();
     const gm = templates.find(
-      (t) => t.relativePath === ".claude/commands/good-morning.md"
+      (t) => t.relativePath === ".claude/skills/good-morning/SKILL.md"
     );
 
     expect(gm).toBeDefined();
@@ -59,7 +61,7 @@ describe("getBundledTemplates", () => {
   it("includes wrap-up skill template", () => {
     const templates = getBundledTemplates();
     const wu = templates.find(
-      (t) => t.relativePath === ".claude/commands/wrap-up.md"
+      (t) => t.relativePath === ".claude/skills/wrap-up/SKILL.md"
     );
 
     expect(wu).toBeDefined();
@@ -105,7 +107,7 @@ describe("getBundledTemplates", () => {
   it("includes query skill template", () => {
     const templates = getBundledTemplates();
     const skill = templates.find(
-      (t) => t.relativePath === ".claude/commands/query.md"
+      (t) => t.relativePath === ".claude/skills/query/SKILL.md"
     );
 
     expect(skill).toBeDefined();
@@ -116,7 +118,7 @@ describe("getBundledTemplates", () => {
   it("query skill routes to work-historian agent", () => {
     const templates = getBundledTemplates();
     const skill = templates.find(
-      (t) => t.relativePath === ".claude/commands/query.md"
+      (t) => t.relativePath === ".claude/skills/query/SKILL.md"
     );
 
     expect(skill).toBeDefined();
@@ -187,7 +189,7 @@ describe("getBundledExamples", () => {
 describe("good-morning skill template", () => {
   function getGoodMorningTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/good-morning.md"
+      (t) => t.relativePath === ".claude/skills/good-morning/SKILL.md"
     )!;
   }
 
@@ -232,7 +234,7 @@ describe("good-morning skill template", () => {
 describe("wrap-up skill template", () => {
   function getWrapUpTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/wrap-up.md"
+      (t) => t.relativePath === ".claude/skills/wrap-up/SKILL.md"
     )!;
   }
 
@@ -465,7 +467,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("overwrites local file with bundled content when action is 'overwrite'", () => {
-    const relPath = ".claude/commands/test.md";
+    const relPath = ".claude/skills/test/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, "old content", "utf-8");
@@ -478,7 +480,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("creates new file when action is 'overwrite' and file does not exist", () => {
-    const relPath = ".claude/commands/new-skill.md";
+    const relPath = ".claude/skills/new-skill/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
 
     const result = applyFileUpdate(workspacePath, relPath, "skill content", "overwrite");
@@ -489,7 +491,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("does not modify file when action is 'keep'", () => {
-    const relPath = ".claude/commands/test.md";
+    const relPath = ".claude/skills/test/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
     fs.mkdirSync(path.dirname(fullPath), { recursive: true });
     fs.writeFileSync(fullPath, "user content", "utf-8");
@@ -502,7 +504,7 @@ describe("applyFileUpdate", () => {
   });
 
   it("does not create file when action is 'skip'", () => {
-    const relPath = ".claude/commands/skipped.md";
+    const relPath = ".claude/skills/skipped/SKILL.md";
     const fullPath = path.join(workspacePath, relPath);
 
     const result = applyFileUpdate(workspacePath, relPath, "content", "skip");
@@ -516,7 +518,7 @@ describe("applyFileUpdate", () => {
 describe("push skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/push.md"
+      (t) => t.relativePath === ".claude/skills/push/SKILL.md"
     )!;
   }
 
@@ -558,7 +560,7 @@ describe("push skill template", () => {
 describe("comment skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/comment.md"
+      (t) => t.relativePath === ".claude/skills/comment/SKILL.md"
     )!;
   }
 
@@ -587,7 +589,7 @@ describe("comment skill template", () => {
 describe("transition skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/transition.md"
+      (t) => t.relativePath === ".claude/skills/transition/SKILL.md"
     )!;
   }
 
@@ -617,7 +619,7 @@ describe("transition skill template", () => {
 describe("pull-active skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/pull-active.md"
+      (t) => t.relativePath === ".claude/skills/pull-active/SKILL.md"
     )!;
   }
 
@@ -641,7 +643,7 @@ describe("pull-active skill template", () => {
 describe("reconcile skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/reconcile.md"
+      (t) => t.relativePath === ".claude/skills/reconcile/SKILL.md"
     )!;
   }
 
@@ -665,7 +667,7 @@ describe("reconcile skill template", () => {
 describe("start skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/start.md"
+      (t) => t.relativePath === ".claude/skills/start/SKILL.md"
     )!;
   }
 
@@ -695,7 +697,7 @@ describe("start skill template", () => {
 describe("close skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/close.md"
+      (t) => t.relativePath === ".claude/skills/close/SKILL.md"
     )!;
   }
 
@@ -756,7 +758,7 @@ describe("ticket-writer agent template", () => {
 describe("asap-process skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/asap-process.md"
+      (t) => t.relativePath === ".claude/skills/asap-process/SKILL.md"
     )!;
   }
 
@@ -798,7 +800,7 @@ describe("asap-process skill template", () => {
 describe("ubiquitous-language skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/ubiquitous-language.md"
+      (t) => t.relativePath === ".claude/skills/ubiquitous-language/SKILL.md"
     )!;
   }
 
@@ -829,7 +831,7 @@ describe("ubiquitous-language skill template", () => {
 describe("grill-me skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/grill-me.md"
+      (t) => t.relativePath === ".claude/skills/grill-me/SKILL.md"
     )!;
   }
 
@@ -887,7 +889,7 @@ describe("research-partner agent template", () => {
 describe("wrap-up vocabulary check", () => {
   function getWrapUpTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/wrap-up.md"
+      (t) => t.relativePath === ".claude/skills/wrap-up/SKILL.md"
     )!;
   }
 
@@ -906,7 +908,7 @@ describe("wrap-up vocabulary check", () => {
 describe("link skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/link.md"
+      (t) => t.relativePath === ".claude/skills/link/SKILL.md"
     )!;
   }
 
@@ -969,7 +971,7 @@ describe("configure-status-mapping skill template — REMOVED", () => {
 describe("triage skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/commands/triage.md"
+      (t) => t.relativePath === ".claude/skills/triage/SKILL.md"
     )!;
   }
 
@@ -1079,8 +1081,12 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
     const { createWorkspace } = await import("../lib/workspace.js");
 
     await createWorkspace({ name: "x", targetDir: tmpDir });
-    // Simulate a legacy workspace with get-setup.md still present
-    fs.writeFileSync(path.join(tmpDir, ".claude/commands/get-setup.md"), "# legacy", "utf-8");
+    // Simulate a legacy workspace with get-setup.md still present at its old
+    // flat path. `init` no longer creates .claude/commands/, so the parent
+    // directory must be created here.
+    const legacy = path.join(tmpDir, ".claude/commands/get-setup.md");
+    fs.mkdirSync(path.dirname(legacy), { recursive: true });
+    fs.writeFileSync(legacy, "# legacy", "utf-8");
 
     const scan = scanWorkspace(tmpDir);
     const dep = scan.deprecated.find(
@@ -1110,11 +1116,156 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
 
     await createWorkspace({ name: "x", targetDir: tmpDir });
     const target = path.join(tmpDir, ".claude/commands/get-setup.md");
+    fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, "# legacy", "utf-8");
     expect(fs.existsSync(target)).toBe(true);
 
     const result = applyFileUpdate(tmpDir, ".claude/commands/get-setup.md", "", "delete");
     expect(result.applied).toBe(true);
     expect(fs.existsSync(target)).toBe(false);
+  });
+});
+
+describe("skill scope: workspace vs repo", () => {
+  let tmpDir: string;
+  let workspacePath: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rd-scope-test-"));
+    workspacePath = path.join(tmpDir, "workspace");
+    fs.mkdirSync(workspacePath, { recursive: true });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("getBundledSkills() returns workspace-scope skills only — no repo-scope SKILL.md at the workspace root", () => {
+    const skills = getBundledSkills();
+    const codeReview = skills.find(
+      (s) => s.relativePath === ".claude/skills/code-review/SKILL.md",
+    );
+    expect(codeReview).toBeUndefined();
+  });
+
+  it("getBundledSkills() still includes existing workspace-scope skills (good-morning, wrap-up)", () => {
+    const skills = getBundledSkills();
+    const paths = skills.map((s) => s.relativePath);
+    expect(paths).toContain(".claude/skills/good-morning/SKILL.md");
+    expect(paths).toContain(".claude/skills/wrap-up/SKILL.md");
+  });
+
+  it("getBundledRepoSkills() returns an empty list when the workspace has no repos/ directory", () => {
+    const result = getBundledRepoSkills(workspacePath);
+    expect(result).toEqual([]);
+  });
+
+  it("getBundledRepoSkills() returns an empty list when repos/ exists but is empty", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos"));
+    const result = getBundledRepoSkills(workspacePath);
+    expect(result).toEqual([]);
+  });
+
+  it("getBundledRepoSkills() fans repo-scope skills into each repo under repos/", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/beta"), { recursive: true });
+
+    const result = getBundledRepoSkills(workspacePath);
+    const paths = result.map((r) => r.relativePath);
+
+    expect(paths).toContain("repos/alpha/.claude/skills/code-review/SKILL.md");
+    expect(paths).toContain("repos/beta/.claude/skills/code-review/SKILL.md");
+  });
+
+  it("getBundledRepoSkills() ignores hidden directories under repos/ (e.g. .DS_Store, dotfile sandboxes)", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/.cache"), { recursive: true });
+
+    const result = getBundledRepoSkills(workspacePath);
+    const paths = result.map((r) => r.relativePath);
+
+    expect(paths.some((p) => p.startsWith("repos/alpha/"))).toBe(true);
+    expect(paths.some((p) => p.startsWith("repos/.cache/"))).toBe(false);
+  });
+
+  it("repo skills preserve their source content (SKILL.md body is identical across repos)", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/beta"), { recursive: true });
+
+    const result = getBundledRepoSkills(workspacePath);
+    const alpha = result.find(
+      (r) => r.relativePath === "repos/alpha/.claude/skills/code-review/SKILL.md",
+    );
+    const beta = result.find(
+      (r) => r.relativePath === "repos/beta/.claude/skills/code-review/SKILL.md",
+    );
+    expect(alpha).toBeDefined();
+    expect(beta).toBeDefined();
+    expect(alpha!.content).toBe(beta!.content);
+    expect(alpha!.content).toContain("Code Review");
+  });
+
+  it("scanWorkspace() includes repo-scope skill files for each detected repo", () => {
+    fs.mkdirSync(path.join(workspacePath, "repos/alpha"), { recursive: true });
+    fs.mkdirSync(path.join(workspacePath, "repos/beta"), { recursive: true });
+
+    const result = scanWorkspace(workspacePath);
+    const paths = result.comparisons.map((c) => c.relativePath);
+
+    expect(paths).toContain("repos/alpha/.claude/skills/code-review/SKILL.md");
+    expect(paths).toContain("repos/beta/.claude/skills/code-review/SKILL.md");
+  });
+
+  it("scanWorkspace() emits no repo-scope entries when repos/ does not exist", () => {
+    const result = scanWorkspace(workspacePath);
+    const repoPaths = result.comparisons
+      .map((c) => c.relativePath)
+      .filter((p) => p.startsWith("repos/"));
+    expect(repoPaths).toEqual([]);
+  });
+});
+
+describe("code-review skill template", () => {
+  function getTemplate() {
+    // code-review is repo-scoped, so it doesn't appear in getBundledTemplates()
+    // (which only returns workspace-scope content). Read it directly from
+    // a transient workspace with one repo so the loader emits it.
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rd-codereview-fixture-"));
+    try {
+      fs.mkdirSync(path.join(tmp, "repos/alpha"), { recursive: true });
+      return getBundledRepoSkills(tmp).find(
+        (t) =>
+          t.relativePath ===
+          "repos/alpha/.claude/skills/code-review/SKILL.md",
+      )!;
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  }
+
+  it("exists as a repo-scoped bundled template", () => {
+    expect(getTemplate()).toBeDefined();
+  });
+
+  it("declares scope: repo in its frontmatter", () => {
+    expect(getTemplate().content).toMatch(/^---[\s\S]*\nscope:\s*repo\b/m);
+  });
+
+  it("targets the working diff against an integration branch", () => {
+    const t = getTemplate();
+    expect(t.content).toMatch(/git diff/i);
+    expect(t.content).toMatch(/main|master|merge-base/i);
+  });
+
+  it("organizes findings into blocking / worth-raising / minor buckets", () => {
+    const t = getTemplate();
+    expect(t.content).toMatch(/blocking/i);
+    expect(t.content).toMatch(/worth.raising|raise/i);
+    expect(t.content).toMatch(/minor/i);
+  });
+
+  it("cites findings by file:line", () => {
+    const t = getTemplate();
+    expect(t.content).toMatch(/file.*line|path\/to\/file|:\d/);
   });
 });

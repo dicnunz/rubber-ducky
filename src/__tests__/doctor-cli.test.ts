@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
+import { getBundledSkills, getBundledAgents } from "../lib/update.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
 const TSX_PATH = path.resolve(
@@ -53,36 +54,13 @@ function createWorkspace(tmpDir: string): void {
   fs.writeFileSync(path.join(tmpDir, "CLAUDE.md"), "# Test\n", "utf-8");
   fs.writeFileSync(path.join(tmpDir, "UBIQUITOUS_LANGUAGE.md"), "# UL\n", "utf-8");
 
-  // Skill files
-  fs.mkdirSync(path.join(tmpDir, ".claude", "commands"), { recursive: true });
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/good-morning.md"), "# Good Morning\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/wrap-up.md"), "# Wrap Up\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/lint.md"), "# Lint\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/query.md"), "# Query\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/push.md"), "# Push\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/comment.md"), "# Comment\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/transition.md"), "# Transition\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/pull-active.md"), "# Pull Active\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/reconcile.md"), "# Reconcile\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/start.md"), "# Start\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/close.md"), "# Close\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/asap-process.md"), "# ASAP Process\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/ubiquitous-language.md"), "# Ubiquitous Language\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/grill-me.md"), "# Grill Me\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/link.md"), "# Link\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/configure-status-mapping.md"), "# Configure Status Mapping\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/triage.md"), "# Triage\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/meeting-note.md"), "# Meeting Note\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/connect.md"), "# Connect\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/start-project.md"), "# Start Project\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/commands/add-data-source.md"), "# Add Data Source\n", "utf-8");
-
-  // Agent files
-  fs.mkdirSync(path.join(tmpDir, ".claude", "agents"), { recursive: true });
-  fs.writeFileSync(path.join(tmpDir, ".claude/agents/work-historian.md"), "# WH\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/agents/linter.md"), "# Linter\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/agents/ticket-writer.md"), "# Ticket Writer\n", "utf-8");
-  fs.writeFileSync(path.join(tmpDir, ".claude/agents/research-partner.md"), "# Research Partner\n", "utf-8");
+  // Drop a stub for every bundled skill / agent so doctor's presence checks
+  // pass. Derived from the live bundle list so the fixture never drifts.
+  for (const item of [...getBundledSkills(), ...getBundledAgents()]) {
+    const target = path.join(tmpDir, item.relativePath);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, "# stub\n", "utf-8");
+  }
 }
 
 describe("doctor CLI", () => {
