@@ -372,6 +372,7 @@ export async function ingestAsanaBulk(
       return {
         ingested: result.skipped ? 0 : 1,
         skipped: result.skipped ? 1 : 0,
+        errored: 0,
         results: [result],
       };
     }
@@ -405,21 +406,29 @@ export async function ingestAsanaBulk(
 
   // Process tasks with bounded concurrency — the Bottleneck limiter is the
   // authoritative throttle, so workers can be generous.
-  const results = await mapWithConcurrency(tasks, BULK_INGEST_CONCURRENCY, (task) =>
-    ingestAsanaTask({
-      client,
-      ref: task.gid,
-      workspaceRoot,
-      statusMapping,
-      identifierField,
-      namingSource,
-      namingCase,
-      prefetchedTask: task,
-      dedupIndex,
-      workspaceStatusMapping,
-      skipPostProcess: true,
-    })
-  );
+  const results = await mapWithConcurrency(tasks, BULK_INGEST_CONCURRENCY, async (task) => {
+    try {
+      return await ingestAsanaTask({
+        client,
+        ref: task.gid,
+        workspaceRoot,
+        statusMapping,
+        identifierField,
+        namingSource,
+        namingCase,
+        prefetchedTask: task,
+        dedupIndex,
+        workspaceStatusMapping,
+        skipPostProcess: true,
+      });
+    } catch (error) {
+      return {
+        success: false,
+        skipped: false,
+        error: error instanceof Error ? error.message : String(error),
+      } satisfies IngestResult;
+    }
+  });
 
-  return finalizeBulkIngest(results, workspaceRoot, "Asana task(s)");
+  return finalizeBulkIngest(results, workspaceRoot, "Asana tasks");
 }

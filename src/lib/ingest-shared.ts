@@ -14,7 +14,7 @@ import type { TaskPage } from "./backend.js";
 import type { IngestScope } from "./workspace.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { rebuildIndex, appendLog } from "./wiki.js";
-import { summarizeArray, type ArrayEnvelope } from "./output.js";
+import { ExitCode, summarizeArray, type ArrayEnvelope } from "./output.js";
 
 // ---------------------------------------------------------------------------
 // Concurrency
@@ -73,25 +73,72 @@ export interface IngestResult {
 export interface BulkIngestResult {
   ingested: number;
   skipped: number;
+  errored: number;
   results: IngestResult[];
 }
 
 /**
  * Public JSON contract for `rubber-ducky ingest <backend>` bulk runs. The
- * `results` field is the only one that varies by mode: `{count, sample}` by
- * default, the full array under `--verbose`. Every other field is mode-stable.
+ * `results` and `errors` fields vary by mode: `{count, sample}` by default,
+ * full arrays under `--verbose`. Every other field is mode-stable.
  *
- * Partial-failure tolerance is not yet implemented: a per-task error
- * propagates through `mapWithConcurrency` and aborts the entire bulk run,
- * so the response is reached only on full success. When the producer chain
- * grows per-task error capture, surface `errored: number` and
- * `errors: IngestResult[]` here. Tracked in #98.
+ * Invariant: `ingested + skipped + errored === results.length`.
  */
 export interface BulkIngestJson {
   success: true;
   ingested: number;
   skipped: number;
+  errored: number;
   results: IngestResult[] | ArrayEnvelope<IngestResult>;
+  errors: IngestResult[] | ArrayEnvelope<IngestResult>;
+}
+
+/**
+ * Map a bulk-ingest outcome to the process exit code the CLI should return.
+ *
+ * The JSON envelope carries the per-task detail; the exit code is the binary
+ * verdict that agents and shell scripts key on (see the typed-exit-code
+ * contract in `docs/cli-reference.md`). Any non-zero `errored` count is a
+ * failure for that verdict — partial success is still failure for scripting
+ * purposes.
+ */
+export function bulkIngestExitCode(result: BulkIngestResult): ExitCode {
+  return result.errored > 0 ? ExitCode.ExternalError : ExitCode.Success;
+}
+
+/**
+ * Map a bulk-ingest outcome to the human-output severity the CLI should use
+ * (success / warn / error). Kept here so the icon-color contract stays in
+ * sync with `bulkIngestExitCode`'s machine-readable verdict; callers resolve
+ * the severity to their logger (e.g. `clack.log[severity]`).
+ */
+export type BulkIngestSeverity = "success" | "warn" | "error";
+
+export function bulkIngestSeverity(result: BulkIngestResult): BulkIngestSeverity {
+  if (result.errored === 0) return "success";
+  if (result.ingested + result.skipped > 0) return "warn";
+  return "error";
+}
+
+/**
+ * Build the bulk-ingest headline string shared by every backend. The
+ * `errored` segment is suppressed when zero so the happy-path output stays
+ * clean; `formatCount` lets the CLI inject styling (e.g. `chalk.bold`)
+ * without coupling this layer to a presentation library.
+ */
+export function bulkIngestHeadline(
+  label: string,
+  result: BulkIngestResult,
+  formatCount: (n: number) => string = String,
+): string {
+  const parts = [
+    `${formatCount(result.ingested)} ingested`,
+    `${formatCount(result.skipped)} skipped`,
+  ];
+  if (result.errored > 0) {
+    parts.push(`${formatCount(result.errored)} errored`);
+  }
+  return `Bulk ingest ${label}: ${parts.join(", ")}`;
 }
 
 /**
@@ -103,11 +150,14 @@ export function bulkIngestResultToJson(
   result: BulkIngestResult,
   opts: { verbose?: boolean },
 ): BulkIngestJson {
+  const errors = result.results.filter((r) => !r.success);
   return {
     success: true,
     ingested: result.ingested,
     skipped: result.skipped,
+    errored: result.errored,
     results: summarizeArray(result.results, opts),
+    errors: summarizeArray(errors, opts),
   };
 }
 
@@ -537,8 +587,12 @@ export function generateIngestedTaskPage(
 // ---------------------------------------------------------------------------
 
 /**
- * Run post-ingest operations: rebuild the wiki index and append a log entry.
- * Extracted so bulk ingest can call this once after the loop instead of per-task.
+ * Single-write post-processing: rebuild the wiki index AND append a log
+ * entry. Use this only when one file was just written and both operations
+ * are unconditionally correct (the two single-task ingest paths and the
+ * merged-page reingest helper). For aggregate runs whose gating diverges,
+ * compose `rebuildIndex` and `appendLog` directly — see
+ * `finalizeBulkIngest`.
  */
 export function postIngestProcess(
   workspaceRoot: string,
@@ -558,15 +612,21 @@ export function finalizeBulkIngest(
   workspaceRoot: string,
   label: string
 ): BulkIngestResult {
-  const ingested = results.filter((r) => !r.skipped).length;
+  const ingested = results.filter((r) => r.success && !r.skipped).length;
   const skipped = results.filter((r) => r.skipped).length;
+  const errored = results.filter((r) => !r.success).length;
 
+  // Two independent gates: rebuild only when wiki content actually changed,
+  // log whenever the run produced any result (even an all-errored one — the
+  // workspace audit trail must capture failures, not only successes).
   if (ingested > 0) {
-    postIngestProcess(
-      workspaceRoot,
-      `Bulk ingested ${ingested} ${label}${skipped > 0 ? `, skipped ${skipped}` : ""}`
-    );
+    rebuildIndex(workspaceRoot);
+  }
+  if (results.length > 0) {
+    const message =
+      `Bulk ingest ${label}: ${ingested} ingested, ${skipped} skipped, ${errored} errored`;
+    appendLog(workspaceRoot, message);
   }
 
-  return { ingested, skipped, results };
+  return { ingested, skipped, errored, results };
 }

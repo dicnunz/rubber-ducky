@@ -204,19 +204,27 @@ export async function ingestJiraProject(
 
   // Process issues with bounded concurrency — the Bottleneck limiter is the
   // authoritative throttle, so workers can be generous.
-  const results = await mapWithConcurrency(searchResult.issues, BULK_INGEST_CONCURRENCY, (issue) =>
-    ingestJiraIssue({
-      client,
-      ref: issue.key,
-      workspaceRoot,
-      serverUrl,
-      statusMapping,
-      prefetchedIssue: issue,
-      dedupIndex,
-      workspaceStatusMapping,
-      skipPostProcess: true,
-    })
-  );
+  const results = await mapWithConcurrency(searchResult.issues, BULK_INGEST_CONCURRENCY, async (issue) => {
+    try {
+      return await ingestJiraIssue({
+        client,
+        ref: issue.key,
+        workspaceRoot,
+        serverUrl,
+        statusMapping,
+        prefetchedIssue: issue,
+        dedupIndex,
+        workspaceStatusMapping,
+        skipPostProcess: true,
+      });
+    } catch (error) {
+      return {
+        success: false,
+        skipped: false,
+        error: error instanceof Error ? error.message : String(error),
+      } satisfies IngestResult;
+    }
+  });
 
-  return finalizeBulkIngest(results, workspaceRoot, "Jira issue(s)");
+  return finalizeBulkIngest(results, workspaceRoot, "Jira issues");
 }
