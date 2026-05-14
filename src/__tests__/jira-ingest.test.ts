@@ -583,6 +583,42 @@ describe("ingestJiraProject", () => {
     expect(results.results[0].skipped).toBe(true);
     expect(results.results[0].reason).toContain("already ingested");
   });
+
+  it("captures per-issue errors and keeps the run going", async () => {
+    const issues = [
+      makeMockIssue({ key: "RINGO-OK1", fields: { ...makeMockIssue().fields, summary: "Good One" } }),
+      makeMockIssue({ key: "RINGO-FAIL", fields: { ...makeMockIssue().fields, summary: "Bad One" } }),
+      makeMockIssue({ key: "RINGO-OK2", fields: { ...makeMockIssue().fields, summary: "Good Two" } }),
+    ];
+
+    const client: JiraClient = {
+      getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
+      getIssue: async (key) => issues.find((i) => i.key === key)!,
+      getComments: async (key) => {
+        if (key === "RINGO-FAIL") throw new Error("simulated upstream failure");
+        return [];
+      },
+      searchIssues: async () => ({ issues }),
+    } as JiraClient;
+
+    const results = await ingestJiraProject({
+      client,
+      projectKey: "RINGO",
+      workspaceRoot: tmpDir,
+      serverUrl: "https://myorg.atlassian.net",
+    });
+
+    expect(results.results).toHaveLength(3);
+    expect(results.ingested).toBe(2);
+    expect(results.skipped).toBe(0);
+    expect(results.errored).toBe(1);
+    expect(results.ingested + results.skipped + results.errored).toBe(results.results.length);
+
+    const failed = results.results.find((r) => !r.success);
+    expect(failed).toBeDefined();
+    expect(failed!.error).toContain("simulated upstream failure");
+    expect(failed!.skipped).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -1082,6 +1082,47 @@ describe("ingestAsanaBulk", () => {
     });
   });
 
+  describe("error tolerance", () => {
+    it("captures per-task errors and keeps the run going", async () => {
+      const tasks = [
+        makeTask({ gid: "ok1", name: "Good One", permalink_url: "https://app.asana.com/0/p/ok1" }),
+        makeTask({ gid: "fail", name: "Bad One", permalink_url: "https://app.asana.com/0/p/fail" }),
+        makeTask({ gid: "ok2", name: "Good Two", permalink_url: "https://app.asana.com/0/p/ok2" }),
+      ];
+
+      const client = {
+        getMe: async () => ({ gid: "me", name: "T", email: "t@e.com" }),
+        getTask: async (gid: string) => tasks.find((t) => t.gid === gid) ?? tasks[0],
+        getStories: async (gid: string) => {
+          if (gid === "fail") throw new Error("simulated upstream failure");
+          return [];
+        },
+        getAttachments: async () => [],
+        downloadFile: async () => Buffer.from(""),
+        getTasksForProject: async () => tasks,
+        getTasksForSection: async () => [],
+        getTaskByCustomId: async () => tasks[0],
+      } as unknown as AsanaClient;
+
+      const result = await ingestAsanaBulk({
+        client,
+        ref: "project:proj123",
+        workspaceRoot: tmpDir,
+      });
+
+      expect(result.ingested).toBe(2);
+      expect(result.skipped).toBe(0);
+      expect(result.errored).toBe(1);
+      expect(result.results).toHaveLength(3);
+      expect(result.ingested + result.skipped + result.errored).toBe(result.results.length);
+
+      const failed = result.results.find((r) => !r.success);
+      expect(failed).toBeDefined();
+      expect(failed!.error).toContain("simulated upstream failure");
+      expect(failed!.skipped).toBe(false);
+    });
+  });
+
   describe("section bulk ingest", () => {
     it("ingests all tasks from a section", async () => {
       const tasks = [

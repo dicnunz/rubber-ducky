@@ -163,9 +163,14 @@ describe("bulkIngestResultToJson", () => {
     return { success: true, skipped, filePath: skipped ? undefined : `file-${Math.random()}.md` };
   }
 
+  function erroredResult(message: string): IngestResult {
+    return { success: false, skipped: false, error: message };
+  }
+
   const result: BulkIngestResult = {
     ingested: 12,
     skipped: 2,
+    errored: 0,
     results: [
       ...Array.from({ length: 12 }, () => ingestResult(false)),
       ...Array.from({ length: 2 }, () => ingestResult(true)),
@@ -177,19 +182,38 @@ describe("bulkIngestResultToJson", () => {
     expect(json.success).toBe(true);
     expect(json.ingested).toBe(12);
     expect(json.skipped).toBe(2);
+    expect(json.errored).toBe(0);
     expect(json.results).toMatchObject({ count: 14 });
     expect((json.results as { sample: IngestResult[] }).sample.length).toBe(DEFAULT_SAMPLE_SIZE);
+    expect(json.errors).toMatchObject({ count: 0 });
   });
 
-  it("--verbose returns the full results[]", () => {
+  it("--verbose returns the full results[] and errors[]", () => {
     const json = bulkIngestResultToJson(result, { verbose: true });
     expect(Array.isArray(json.results)).toBe(true);
     expect((json.results as IngestResult[]).length).toBe(14);
+    expect(Array.isArray(json.errors)).toBe(true);
+    expect((json.errors as IngestResult[]).length).toBe(0);
   });
 
-  it("ingested + skipped equals results.length under fail-fast model", () => {
-    // Documents the current invariant — see #98 for partial-failure tolerance.
-    const json = bulkIngestResultToJson(result, { verbose: true });
-    expect(json.ingested + json.skipped).toBe((json.results as IngestResult[]).length);
+  it("ingested + skipped + errored equals results.length", () => {
+    const withErrors: BulkIngestResult = {
+      ingested: 12,
+      skipped: 2,
+      errored: 3,
+      results: [
+        ...Array.from({ length: 12 }, () => ingestResult(false)),
+        ...Array.from({ length: 2 }, () => ingestResult(true)),
+        erroredResult("validation failed"),
+        erroredResult("write failed"),
+        erroredResult("dedup conflict"),
+      ],
+    };
+    const json = bulkIngestResultToJson(withErrors, { verbose: true });
+    expect(json.ingested + json.skipped + json.errored).toBe(
+      (json.results as IngestResult[]).length
+    );
+    expect((json.errors as IngestResult[]).length).toBe(3);
+    expect((json.errors as IngestResult[])[0].error).toBe("validation failed");
   });
 });

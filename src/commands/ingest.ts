@@ -227,11 +227,13 @@ export function registerIngestCommand(program: Command): void {
             if (jsonMode) {
               console.log(formatOutput(bulkIngestResultToJson(result, out), out));
             } else {
-              clack.log.success(
-                `Bulk ingest complete: ${chalk.bold(String(result.ingested))} ingested, ${chalk.bold(String(result.skipped))} skipped`
-              );
+              const headline = `Bulk ingest complete: ${chalk.bold(String(result.ingested))} ingested, ${chalk.bold(String(result.skipped))} skipped` +
+                (result.errored > 0 ? `, ${chalk.bold(String(result.errored))} errored` : "");
+              clack.log.success(headline);
               for (const r of result.results) {
-                if (r.skipped) {
+                if (!r.success) {
+                  clack.log.error(`  Failed: ${r.error}`);
+                } else if (r.skipped) {
                   clack.log.warn(
                     `  Skipped: ${r.reason} (${chalk.cyan(r.existingFile)})`
                   );
@@ -361,11 +363,13 @@ export function registerIngestCommand(program: Command): void {
           if (jsonMode) {
             console.log(formatOutput(bulkIngestResultToJson(result, out), out));
           } else {
-            clack.log.success(
-              `Ingested ${chalk.bold(String(result.ingested))} issues, skipped ${result.skipped}`
-            );
+            const headline = `Ingested ${chalk.bold(String(result.ingested))} issues, skipped ${result.skipped}` +
+              (result.errored > 0 ? `, errored ${chalk.bold(String(result.errored))}` : "");
+            clack.log.success(headline);
             for (const r of result.results) {
-              if (r.skipped) {
+              if (!r.success) {
+                clack.log.error(`  Failed: ${r.error}`);
+              } else if (r.skipped) {
                 clack.log.warn(`  Skipped: ${r.reason} (${chalk.cyan(r.existingFile)})`);
               } else if (r.filePath) {
                 clack.log.info(`  ${chalk.bold(r.taskPage?.title)} \u2192 ${chalk.cyan(r.filePath)}`);

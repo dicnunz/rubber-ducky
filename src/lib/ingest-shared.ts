@@ -73,25 +73,24 @@ export interface IngestResult {
 export interface BulkIngestResult {
   ingested: number;
   skipped: number;
+  errored: number;
   results: IngestResult[];
 }
 
 /**
  * Public JSON contract for `rubber-ducky ingest <backend>` bulk runs. The
- * `results` field is the only one that varies by mode: `{count, sample}` by
- * default, the full array under `--verbose`. Every other field is mode-stable.
+ * `results` and `errors` fields vary by mode: `{count, sample}` by default,
+ * full arrays under `--verbose`. Every other field is mode-stable.
  *
- * Partial-failure tolerance is not yet implemented: a per-task error
- * propagates through `mapWithConcurrency` and aborts the entire bulk run,
- * so the response is reached only on full success. When the producer chain
- * grows per-task error capture, surface `errored: number` and
- * `errors: IngestResult[]` here. Tracked in #98.
+ * Invariant: `ingested + skipped + errored === results.length`.
  */
 export interface BulkIngestJson {
   success: true;
   ingested: number;
   skipped: number;
+  errored: number;
   results: IngestResult[] | ArrayEnvelope<IngestResult>;
+  errors: IngestResult[] | ArrayEnvelope<IngestResult>;
 }
 
 /**
@@ -103,11 +102,14 @@ export function bulkIngestResultToJson(
   result: BulkIngestResult,
   opts: { verbose?: boolean },
 ): BulkIngestJson {
+  const errors = result.results.filter((r) => !r.success);
   return {
     success: true,
     ingested: result.ingested,
     skipped: result.skipped,
+    errored: result.errored,
     results: summarizeArray(result.results, opts),
+    errors: summarizeArray(errors, opts),
   };
 }
 
@@ -558,15 +560,16 @@ export function finalizeBulkIngest(
   workspaceRoot: string,
   label: string
 ): BulkIngestResult {
-  const ingested = results.filter((r) => !r.skipped).length;
+  const ingested = results.filter((r) => r.success && !r.skipped).length;
   const skipped = results.filter((r) => r.skipped).length;
+  const errored = results.filter((r) => !r.success).length;
 
   if (ingested > 0) {
-    postIngestProcess(
-      workspaceRoot,
-      `Bulk ingested ${ingested} ${label}${skipped > 0 ? `, skipped ${skipped}` : ""}`
-    );
+    const parts = [`Bulk ingested ${ingested} ${label}`];
+    if (skipped > 0) parts.push(`skipped ${skipped}`);
+    if (errored > 0) parts.push(`errored ${errored}`);
+    postIngestProcess(workspaceRoot, parts.join(", "));
   }
 
-  return { ingested, skipped, results };
+  return { ingested, skipped, errored, results };
 }

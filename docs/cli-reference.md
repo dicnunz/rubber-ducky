@@ -51,7 +51,7 @@ Commands affected:
 | `init` | `filesCreated`/`dirsCreated` as `{count, sample}` | full arrays |
 | `update` | `counts`, plus `modified` / `newFiles` / `deprecated` lists | `unchanged` and full `comparisons` |
 | `wiki search` | `matches` capped to `--limit` (default 10) with `truncated` flag | every match (overrides `--limit`) |
-| `ingest asana` / `ingest jira` (bulk) | `ingested`, `skipped`, `results: {count, sample}` | full `results[]` |
+| `ingest asana` / `ingest jira` (bulk) | `ingested`, `skipped`, `errored`, `results: {count, sample}`, `errors: {count, sample}` | full `results[]` and `errors[]` |
 
 Agents key on numeric exit codes instead of parsing error text. If you're scripting, prefer `if ! rubber-ducky page get foo; then case $? in 3) ... ;; esac; fi` over string-matching the error.
 
