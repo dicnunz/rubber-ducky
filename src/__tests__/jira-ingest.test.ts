@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
@@ -10,7 +10,8 @@ import {
   type IngestJiraProjectOptions,
   type IngestResult,
 } from "../lib/jira-ingest.js";
-import type { JiraClient, JiraIssue, JiraComment } from "../lib/jira-client.js";
+import type { JiraIssue, JiraComment } from "../lib/jira-client.js";
+import { FakeJiraClient } from "./fakes/jira-client.js";
 
 function makeMockIssue(overrides?: Partial<JiraIssue>): JiraIssue {
   return {
@@ -43,21 +44,25 @@ function makeMockComments(comments?: JiraComment[]): JiraComment[] {
   ];
 }
 
+/**
+ * Convenience wrapper returning a configured `FakeJiraClient`. The fake's
+ * `implements JiraClient` clause forces this helper — and every caller — to
+ * satisfy the real client interface at compile time.
+ */
 function makeMockClient(overrides?: {
   issue?: JiraIssue;
   comments?: JiraComment[];
   searchIssues?: JiraIssue[];
-}): JiraClient {
+}): FakeJiraClient {
   const issue = overrides?.issue ?? makeMockIssue();
   const comments = overrides?.comments ?? makeMockComments();
   const searchIssues = overrides?.searchIssues ?? [issue];
 
-  return {
-    getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
-    getIssue: async () => issue,
-    getComments: async () => comments,
-    searchIssues: async () => ({ issues: searchIssues }),
-  } as JiraClient;
+  return new FakeJiraClient()
+    .withIssues(searchIssues)
+    .withDefaultIssue(issue)
+    .withComments(issue.key, comments)
+    .withDefaultComments(comments);
 }
 
 function setupWorkspace(tmpDir: string): void {
@@ -498,16 +503,7 @@ describe("ingestJiraProject", () => {
       makeMockIssue({ key: "RINGO-2", fields: { ...makeMockIssue().fields, summary: "Second issue" } }),
     ];
 
-    let getIssueCalls: string[] = [];
-    const client: JiraClient = {
-      getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
-      getIssue: async (key) => {
-        getIssueCalls.push(key);
-        return issues.find((i) => i.key === key)!;
-      },
-      getComments: async () => [],
-      searchIssues: async () => ({ issues }),
-    } as JiraClient;
+    const client = new FakeJiraClient().withIssues(issues);
 
     const results = await ingestJiraProject({
       client,
@@ -526,16 +522,7 @@ describe("ingestJiraProject", () => {
   });
 
   it("applies --mine filter via JQL", async () => {
-    let capturedJql = "";
-    const client: JiraClient = {
-      getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
-      getIssue: async () => makeMockIssue(),
-      getComments: async () => [],
-      searchIssues: async (jql) => {
-        capturedJql = jql;
-        return { issues: [makeMockIssue()] };
-      },
-    } as JiraClient;
+    const client = new FakeJiraClient().withIssues([makeMockIssue()]);
 
     await ingestJiraProject({
       client,
@@ -545,7 +532,7 @@ describe("ingestJiraProject", () => {
       scope: "mine",
     });
 
-    expect(capturedJql).toContain("assignee = currentUser()");
+    expect(client.lastJql()).toContain("assignee = currentUser()");
   });
 
   it("skips already-ingested issues during bulk ingest", async () => {
@@ -591,15 +578,9 @@ describe("ingestJiraProject", () => {
       makeMockIssue({ key: "RINGO-OK2", fields: { ...makeMockIssue().fields, summary: "Good Two" } }),
     ];
 
-    const client: JiraClient = {
-      getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
-      getIssue: async (key) => issues.find((i) => i.key === key)!,
-      getComments: async (key) => {
-        if (key === "RINGO-FAIL") throw new Error("simulated upstream failure");
-        return [];
-      },
-      searchIssues: async () => ({ issues }),
-    } as JiraClient;
+    const client = new FakeJiraClient()
+      .withIssues(issues)
+      .failOn("getComments", "RINGO-FAIL", "simulated upstream failure");
 
     const results = await ingestJiraProject({
       client,
@@ -702,7 +683,7 @@ describe("Jira ingest on merged pages", () => {
 
   function makeWEB297Client(overrides?: {
     comments?: JiraComment[];
-  }): JiraClient {
+  }): FakeJiraClient {
     const issue = makeMockIssue({
       key: "GEORGE-297",
       fields: {
@@ -721,12 +702,11 @@ describe("Jira ingest on merged pages", () => {
       },
     ];
 
-    return {
-      getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
-      getIssue: async () => issue,
-      getComments: async () => comments,
-      searchIssues: async () => ({ issues: [issue] }),
-    } as JiraClient;
+    return new FakeJiraClient()
+      .withIssues([issue])
+      .withDefaultIssue(issue)
+      .withComments(issue.key, comments)
+      .withDefaultComments(comments);
   }
 
   it("updates Jira sections in place on a merged page", async () => {
@@ -943,12 +923,9 @@ describe("Jira ingest on merged pages", () => {
       },
     });
 
-    const client: JiraClient = {
-      getMyself: async () => ({ displayName: "Test User", emailAddress: "test@example.com" }),
-      getIssue: async () => issue,
-      getComments: async () => [],
-      searchIssues: async () => ({ issues: [issue] }),
-    } as JiraClient;
+    const client = new FakeJiraClient()
+      .withIssues([issue])
+      .withDefaultIssue(issue);
 
     const results = await ingestJiraProject({
       client,

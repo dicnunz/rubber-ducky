@@ -430,5 +430,5 @@ export async function ingestAsanaBulk(
     }
   });
 
-  return finalizeBulkIngest(results, workspaceRoot, "Asana task(s)");
+  return finalizeBulkIngest(results, workspaceRoot, "Asana tasks");
 }

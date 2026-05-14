@@ -14,11 +14,14 @@ import { workspaceResultToJson, type WorkspaceResult } from "../lib/workspace.js
 import { scanResultToJson, type UpdateScanResult, type FileComparison } from "../lib/update.js";
 import { searchResultToJson, type SearchResult, type SearchMatch } from "../lib/wiki.js";
 import {
+  bulkIngestExitCode,
+  bulkIngestHeadline,
   bulkIngestResultToJson,
+  bulkIngestSeverity,
   type BulkIngestResult,
   type IngestResult,
 } from "../lib/ingest-shared.js";
-import { DEFAULT_SAMPLE_SIZE } from "../lib/output.js";
+import { DEFAULT_SAMPLE_SIZE, ExitCode } from "../lib/output.js";
 
 function fileComparison(
   relativePath: string,
@@ -215,5 +218,80 @@ describe("bulkIngestResultToJson", () => {
     );
     expect((json.errors as IngestResult[]).length).toBe(3);
     expect((json.errors as IngestResult[])[0].error).toBe("validation failed");
+  });
+});
+
+describe("bulkIngestExitCode", () => {
+  function r(overrides: Partial<BulkIngestResult>): BulkIngestResult {
+    return { ingested: 0, skipped: 0, errored: 0, results: [], ...overrides };
+  }
+
+  it("returns Success when nothing errored", () => {
+    expect(bulkIngestExitCode(r({ ingested: 10 }))).toBe(ExitCode.Success);
+    expect(bulkIngestExitCode(r({ skipped: 5 }))).toBe(ExitCode.Success);
+    expect(bulkIngestExitCode(r({ ingested: 10, skipped: 5 }))).toBe(ExitCode.Success);
+    expect(bulkIngestExitCode(r({}))).toBe(ExitCode.Success);
+  });
+
+  it("returns ExternalError when any task errored, even with successes", () => {
+    expect(bulkIngestExitCode(r({ errored: 1 }))).toBe(ExitCode.ExternalError);
+    expect(bulkIngestExitCode(r({ ingested: 10, errored: 1 }))).toBe(ExitCode.ExternalError);
+    expect(bulkIngestExitCode(r({ ingested: 10, skipped: 5, errored: 1 }))).toBe(
+      ExitCode.ExternalError
+    );
+  });
+});
+
+describe("bulkIngestSeverity", () => {
+  function r(overrides: Partial<BulkIngestResult>): BulkIngestResult {
+    return { ingested: 0, skipped: 0, errored: 0, results: [], ...overrides };
+  }
+
+  it("returns success when nothing errored", () => {
+    expect(bulkIngestSeverity(r({ ingested: 10 }))).toBe("success");
+    expect(bulkIngestSeverity(r({ skipped: 5 }))).toBe("success");
+    expect(bulkIngestSeverity(r({}))).toBe("success");
+  });
+
+  it("returns warn for partial failure (some ingested or skipped, some errored)", () => {
+    expect(bulkIngestSeverity(r({ ingested: 10, errored: 1 }))).toBe("warn");
+    expect(bulkIngestSeverity(r({ skipped: 5, errored: 1 }))).toBe("warn");
+    expect(bulkIngestSeverity(r({ ingested: 10, skipped: 5, errored: 1 }))).toBe("warn");
+  });
+
+  it("returns error when every result errored", () => {
+    expect(bulkIngestSeverity(r({ errored: 3 }))).toBe("error");
+  });
+});
+
+describe("bulkIngestHeadline", () => {
+  function r(overrides: Partial<BulkIngestResult>): BulkIngestResult {
+    return { ingested: 0, skipped: 0, errored: 0, results: [], ...overrides };
+  }
+
+  it("uses the same sentence structure for every backend label", () => {
+    const asana = bulkIngestHeadline("Asana tasks", r({ ingested: 12, skipped: 2 }));
+    const jira = bulkIngestHeadline("Jira issues", r({ ingested: 12, skipped: 2 }));
+    expect(asana).toBe("Bulk ingest Asana tasks: 12 ingested, 2 skipped");
+    expect(jira).toBe("Bulk ingest Jira issues: 12 ingested, 2 skipped");
+  });
+
+  it("suppresses the errored segment when zero", () => {
+    const headline = bulkIngestHeadline("Asana tasks", r({ ingested: 5 }));
+    expect(headline).not.toContain("errored");
+  });
+
+  it("appends the errored segment when non-zero", () => {
+    const headline = bulkIngestHeadline("Jira issues", r({ ingested: 10, errored: 3 }));
+    expect(headline).toBe("Bulk ingest Jira issues: 10 ingested, 0 skipped, 3 errored");
+  });
+
+  it("applies the count formatter to every count", () => {
+    const headline = bulkIngestHeadline(
+      "Asana tasks",
+      r({ ingested: 12, skipped: 2, errored: 1 }),
+      (n) => `<${n}>`,
+    );
+    expect(headline).toBe("Bulk ingest Asana tasks: <12> ingested, <2> skipped, <1> errored");
   });
 });

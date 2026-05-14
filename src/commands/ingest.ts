@@ -8,7 +8,14 @@ import {
   resolveOutputOptions,
 } from "../lib/output.js";
 import { exitWithError as exitWithErrorShared } from "../lib/cli-errors.js";
-import { bulkIngestResultToJson } from "../lib/ingest-shared.js";
+import {
+  bulkIngestExitCode,
+  bulkIngestHeadline,
+  bulkIngestResultToJson,
+  bulkIngestSeverity,
+} from "../lib/ingest-shared.js";
+
+const boldCount = (n: number): string => chalk.bold(String(n));
 import { requireCredentials } from "../lib/backend.js";
 import { createAsanaClient } from "../lib/asana-client.js";
 import type { AsanaClient } from "../lib/asana-client.js";
@@ -227,9 +234,9 @@ export function registerIngestCommand(program: Command): void {
             if (jsonMode) {
               console.log(formatOutput(bulkIngestResultToJson(result, out), out));
             } else {
-              const headline = `Bulk ingest complete: ${chalk.bold(String(result.ingested))} ingested, ${chalk.bold(String(result.skipped))} skipped` +
-                (result.errored > 0 ? `, ${chalk.bold(String(result.errored))} errored` : "");
-              clack.log.success(headline);
+              clack.log[bulkIngestSeverity(result)](
+                bulkIngestHeadline("Asana tasks", result, boldCount)
+              );
               for (const r of result.results) {
                 if (!r.success) {
                   clack.log.error(`  Failed: ${r.error}`);
@@ -244,6 +251,9 @@ export function registerIngestCommand(program: Command): void {
                 }
               }
             }
+
+            const exitCode = bulkIngestExitCode(result);
+            if (exitCode !== ExitCode.Success) process.exit(exitCode);
           }
         } catch (error) {
           const msg =
@@ -363,9 +373,9 @@ export function registerIngestCommand(program: Command): void {
           if (jsonMode) {
             console.log(formatOutput(bulkIngestResultToJson(result, out), out));
           } else {
-            const headline = `Ingested ${chalk.bold(String(result.ingested))} issues, skipped ${result.skipped}` +
-              (result.errored > 0 ? `, errored ${chalk.bold(String(result.errored))}` : "");
-            clack.log.success(headline);
+            clack.log[bulkIngestSeverity(result)](
+              bulkIngestHeadline("Jira issues", result, boldCount)
+            );
             for (const r of result.results) {
               if (!r.success) {
                 clack.log.error(`  Failed: ${r.error}`);
@@ -376,6 +386,9 @@ export function registerIngestCommand(program: Command): void {
               }
             }
           }
+
+          const exitCode = bulkIngestExitCode(result);
+          if (exitCode !== ExitCode.Success) process.exit(exitCode);
         }
       } catch (error) {
         const msg =

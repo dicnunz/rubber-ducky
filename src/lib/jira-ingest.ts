@@ -226,5 +226,5 @@ export async function ingestJiraProject(
     }
   });
 
-  return finalizeBulkIngest(results, workspaceRoot, "Jira issue(s)");
+  return finalizeBulkIngest(results, workspaceRoot, "Jira issues");
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
@@ -12,97 +12,107 @@ import {
   type IngestResult,
   type BulkIngestResult,
 } from "../lib/asana-ingest.js";
-import type { AsanaClient } from "../lib/asana-client.js";
+import type {
+  AsanaAttachment,
+  AsanaStory,
+  AsanaTask,
+  AsanaUser,
+} from "../lib/asana-client.js";
+import { FakeAsanaClient, asanaTask } from "./fakes/asana-client.js";
 import type { IngestScope } from "../lib/workspace.js";
 
-function makeTask(overrides?: Record<string, unknown>) {
-  return {
+/**
+ * Default Asana task fixture used by most ingest tests. Override fields via
+ * `asanaTask({ ... })` at the callsite when a test needs specific values.
+ */
+function defaultAsanaTask(overrides: Partial<AsanaTask> = {}): AsanaTask {
+  return asanaTask({
     gid: "1234567890",
     name: "Fix the login bug",
     notes: "The login form crashes on submit",
-    completed: false,
-    completed_at: null,
     assignee: { name: "Alice", gid: "111" },
     due_on: "2024-02-15",
     memberships: [{ section: { name: "In Progress", gid: "s1" } }],
     tags: [{ name: "bug" }, { name: "urgent" }],
     permalink_url: "https://app.asana.com/0/project/1234567890",
-    custom_fields: [],
     ...overrides,
-  };
+  });
 }
 
+const DEFAULT_STORY: AsanaStory = {
+  gid: "s1",
+  type: "comment",
+  text: "I can reproduce this",
+  created_by: { name: "Bob", gid: "222" },
+  created_at: "2024-01-15T10:00:00.000Z",
+};
+
+/**
+ * Convenience wrapper that returns a configured `FakeAsanaClient`. The
+ * returned value is the concrete fake (not the interface), so callsites can
+ * chain additional builder methods on top of the defaults.
+ *
+ * The fake `implements AsanaClient`, which forces this helper — and every
+ * caller's test data — to satisfy the real client interface at compile time.
+ */
 function makeMockClient(overrides?: {
-  task?: Record<string, unknown>;
-  stories?: Record<string, unknown>[];
-  attachments?: Record<string, unknown>[];
+  task?: Partial<AsanaTask>;
+  stories?: AsanaStory[];
+  attachments?: AsanaAttachment[];
   downloadData?: Buffer;
-  projectTasks?: Record<string, unknown>[];
-  sectionTasks?: Record<string, unknown>[];
-  me?: Record<string, unknown>;
-  /** Map of custom_id → task override for getTaskByCustomId. */
-  customIdTasks?: Record<string, Record<string, unknown>>;
+  projectTasks?: Partial<AsanaTask>[];
+  sectionTasks?: Partial<AsanaTask>[];
+  me?: Partial<AsanaUser>;
+  /** Map of custom_id → task for getTaskByCustomId. */
+  customIdTasks?: Record<string, Partial<AsanaTask>>;
   /** Custom IDs that should simulate a 404. */
   customIdNotFound?: string[];
-}): AsanaClient {
-  const task = makeTask(overrides?.task);
+}): FakeAsanaClient {
+  const task = defaultAsanaTask(overrides?.task);
+  const stories = overrides?.stories ?? [DEFAULT_STORY];
 
-  const stories = overrides?.stories ?? [
-    {
-      gid: "s1",
-      type: "comment",
-      text: "I can reproduce this",
-      created_by: { name: "Bob", gid: "222" },
-      created_at: "2024-01-15T10:00:00.000Z",
-    },
-  ];
+  const fake = new FakeAsanaClient()
+    .withTasks([task])
+    .withStories(task.gid, stories)
+    .withDefaultDownload(overrides?.downloadData ?? Buffer.from("file-content"));
 
-  const attachments = overrides?.attachments ?? [];
-  const downloadData = overrides?.downloadData ?? Buffer.from("file-content");
+  // Backwards-compat with the prior hand-rolled mock: production code calls
+  // `getTask("1234567890")` even when the test override changed the gid, so
+  // register the resolved task at the default gid too as a fallback.
+  if (task.gid !== "1234567890") {
+    fake.withTasks([asanaTask({ ...task, gid: "1234567890" })]);
+    fake.withStories("1234567890", stories);
+  }
 
-  const taskMap = new Map<string, Record<string, unknown>>();
-  taskMap.set(task.gid as string, task);
+  if (overrides?.me) {
+    fake.withMe({ gid: "me-gid", name: "Test User", email: "test@example.com", ...overrides.me });
+  }
+  if (overrides?.attachments) {
+    fake.withAttachments(task.gid, overrides.attachments);
+    fake.withAttachments("1234567890", overrides.attachments);
+  }
   if (overrides?.projectTasks) {
-    for (const t of overrides.projectTasks) {
-      taskMap.set(t.gid as string, t);
+    const projectTasks = overrides.projectTasks.map((t) => asanaTask(t));
+    fake.withDefaultProjectTasks(projectTasks);
+    for (const t of projectTasks) {
+      fake.withStories(t.gid, []);
     }
   }
   if (overrides?.sectionTasks) {
-    for (const t of overrides.sectionTasks) {
-      taskMap.set(t.gid as string, t);
+    const sectionTasks = overrides.sectionTasks.map((t) => asanaTask(t));
+    fake.withDefaultSectionTasks(sectionTasks);
+    for (const t of sectionTasks) {
+      fake.withStories(t.gid, []);
     }
   }
-
-  const customIdMap = new Map<string, Record<string, unknown>>();
-  for (const [customId, taskData] of Object.entries(overrides?.customIdTasks ?? {})) {
-    customIdMap.set(customId, taskData);
+  for (const [customId, customTask] of Object.entries(overrides?.customIdTasks ?? {})) {
+    fake.withCustomIdTask(customId, asanaTask(customTask));
   }
-  const customIdNotFound = new Set(overrides?.customIdNotFound ?? []);
+  for (const customId of overrides?.customIdNotFound ?? []) {
+    fake.failOn("getTaskByCustomId", customId, `Asana API 404: no task for custom_id ${customId}`);
+  }
 
-  return {
-    getMe: async () => ({
-      gid: "me-gid",
-      name: "Test User",
-      email: "test@example.com",
-      ...overrides?.me,
-    }),
-    getTask: async (gid: string) => taskMap.get(gid) ?? task,
-    getTaskByCustomId: async (_workspaceGid: string, customId: string) => {
-      if (customIdNotFound.has(customId)) {
-        throw new Error(`Asana API 404: no task for custom_id ${customId}`);
-      }
-      const found = customIdMap.get(customId);
-      if (!found) {
-        throw new Error(`Asana API 404: no task for custom_id ${customId}`);
-      }
-      return found;
-    },
-    getStories: async () => stories,
-    getAttachments: async () => attachments,
-    downloadFile: async () => downloadData,
-    getTasksForProject: async () => overrides?.projectTasks ?? [],
-    getTasksForSection: async () => overrides?.sectionTasks ?? [],
-  } as AsanaClient;
+  return fake;
 }
 
 function setupWorkspace(tmpDir: string): void {
@@ -868,7 +878,7 @@ describe("ingestAsanaTask", () => {
     it("resolves a custom ID ref via getTaskByCustomId", async () => {
       const client = makeMockClient({
         customIdTasks: {
-          "TIK-4647": makeTask({
+          "TIK-4647": asanaTask({
             gid: "1234567890",
             name: "Fix the login bug",
           }),
@@ -918,19 +928,13 @@ describe("ingestAsanaTask", () => {
     });
 
     it("still uses getTask (not getTaskByCustomId) for numeric GIDs", async () => {
-      let customIdCalls = 0;
-      let getTaskCalls = 0;
-      const client = {
-        ...makeMockClient(),
-        getTask: async (gid: string) => {
-          getTaskCalls++;
-          return makeTask({ gid });
-        },
-        getTaskByCustomId: async () => {
-          customIdCalls++;
-          throw new Error("should not have been called");
-        },
-      } as AsanaClient;
+      const client = makeMockClient().failOn(
+        "getTaskByCustomId",
+        "*",
+        "should not have been called",
+      );
+      const getTaskSpy = vi.spyOn(client, "getTask");
+      const getCustomIdSpy = vi.spyOn(client, "getTaskByCustomId");
 
       await ingestAsanaTask({
         client,
@@ -939,8 +943,8 @@ describe("ingestAsanaTask", () => {
         workspaceGid: "ws-42",
       });
 
-      expect(getTaskCalls).toBe(1);
-      expect(customIdCalls).toBe(0);
+      expect(getTaskSpy).toHaveBeenCalledTimes(1);
+      expect(getCustomIdSpy).not.toHaveBeenCalled();
     });
   });
 });
@@ -1012,8 +1016,8 @@ describe("ingestAsanaBulk", () => {
   describe("project bulk ingest", () => {
     it("ingests all tasks from a project", async () => {
       const tasks = [
-        makeTask({ gid: "t1", name: "Task One", permalink_url: "https://app.asana.com/0/p/t1" }),
-        makeTask({ gid: "t2", name: "Task Two", permalink_url: "https://app.asana.com/0/p/t2" }),
+        asanaTask({ gid: "t1", name: "Task One", permalink_url: "https://app.asana.com/0/p/t1" }),
+        asanaTask({ gid: "t2", name: "Task Two", permalink_url: "https://app.asana.com/0/p/t2" }),
       ];
 
       const client = makeMockClient({ projectTasks: tasks });
@@ -1051,8 +1055,8 @@ describe("ingestAsanaBulk", () => {
       );
 
       const tasks = [
-        makeTask({ gid: "t1", name: "Task One", permalink_url: "https://app.asana.com/0/p/t1" }),
-        makeTask({ gid: "t2", name: "Task Two", permalink_url: "https://app.asana.com/0/p/t2" }),
+        asanaTask({ gid: "t1", name: "Task One", permalink_url: "https://app.asana.com/0/p/t1" }),
+        asanaTask({ gid: "t2", name: "Task Two", permalink_url: "https://app.asana.com/0/p/t2" }),
       ];
 
       const client = makeMockClient({ projectTasks: tasks });
@@ -1085,24 +1089,14 @@ describe("ingestAsanaBulk", () => {
   describe("error tolerance", () => {
     it("captures per-task errors and keeps the run going", async () => {
       const tasks = [
-        makeTask({ gid: "ok1", name: "Good One", permalink_url: "https://app.asana.com/0/p/ok1" }),
-        makeTask({ gid: "fail", name: "Bad One", permalink_url: "https://app.asana.com/0/p/fail" }),
-        makeTask({ gid: "ok2", name: "Good Two", permalink_url: "https://app.asana.com/0/p/ok2" }),
+        asanaTask({ gid: "ok1", name: "Good One", permalink_url: "https://app.asana.com/0/p/ok1" }),
+        asanaTask({ gid: "fail", name: "Bad One", permalink_url: "https://app.asana.com/0/p/fail" }),
+        asanaTask({ gid: "ok2", name: "Good Two", permalink_url: "https://app.asana.com/0/p/ok2" }),
       ];
 
-      const client = {
-        getMe: async () => ({ gid: "me", name: "T", email: "t@e.com" }),
-        getTask: async (gid: string) => tasks.find((t) => t.gid === gid) ?? tasks[0],
-        getStories: async (gid: string) => {
-          if (gid === "fail") throw new Error("simulated upstream failure");
-          return [];
-        },
-        getAttachments: async () => [],
-        downloadFile: async () => Buffer.from(""),
-        getTasksForProject: async () => tasks,
-        getTasksForSection: async () => [],
-        getTaskByCustomId: async () => tasks[0],
-      } as unknown as AsanaClient;
+      const client = new FakeAsanaClient()
+        .withProjectTasks("proj123", tasks)
+        .failOn("getStories", "fail", "simulated upstream failure");
 
       const result = await ingestAsanaBulk({
         client,
@@ -1120,13 +1114,41 @@ describe("ingestAsanaBulk", () => {
       expect(failed).toBeDefined();
       expect(failed!.error).toContain("simulated upstream failure");
       expect(failed!.skipped).toBe(false);
+
+      const log = fs.readFileSync(path.join(tmpDir, "wiki", "log.md"), "utf-8");
+      expect(log).toContain("2 ingested");
+      expect(log).toContain("1 errored");
+    });
+
+    it("logs all-errored bulk runs to the activity log", async () => {
+      const tasks = [
+        asanaTask({ gid: "fail1", name: "Bad One", permalink_url: "https://app.asana.com/0/p/fail1" }),
+        asanaTask({ gid: "fail2", name: "Bad Two", permalink_url: "https://app.asana.com/0/p/fail2" }),
+      ];
+
+      const client = new FakeAsanaClient()
+        .withProjectTasks("proj123", tasks)
+        .failOn("getStories", "*", "upstream broken");
+
+      const result = await ingestAsanaBulk({
+        client,
+        ref: "project:proj123",
+        workspaceRoot: tmpDir,
+      });
+
+      expect(result.ingested).toBe(0);
+      expect(result.errored).toBe(2);
+
+      const log = fs.readFileSync(path.join(tmpDir, "wiki", "log.md"), "utf-8");
+      expect(log).toContain("0 ingested");
+      expect(log).toContain("2 errored");
     });
   });
 
   describe("section bulk ingest", () => {
     it("ingests all tasks from a section", async () => {
       const tasks = [
-        makeTask({ gid: "s1", name: "Section Task", permalink_url: "https://app.asana.com/0/p/s1" }),
+        asanaTask({ gid: "s1", name: "Section Task", permalink_url: "https://app.asana.com/0/p/s1" }),
       ];
 
       const client = makeMockClient({ sectionTasks: tasks });
@@ -1145,7 +1167,7 @@ describe("ingestAsanaBulk", () => {
   describe("default project", () => {
     it("uses project_gid from config when no ref provided", async () => {
       const tasks = [
-        makeTask({ gid: "d1", name: "Default Project Task", permalink_url: "https://app.asana.com/0/p/d1" }),
+        asanaTask({ gid: "d1", name: "Default Project Task", permalink_url: "https://app.asana.com/0/p/d1" }),
       ];
 
       const client = makeMockClient({ projectTasks: tasks });
@@ -1172,17 +1194,8 @@ describe("ingestAsanaBulk", () => {
 
   describe("scope filtering", () => {
     it("passes assignee GID and workspace GID for mine scope", async () => {
-      let capturedOpts: unknown;
-      const client = {
-        getMe: async () => ({ gid: "me-gid", name: "Test User", email: "test@example.com" }),
-        getTask: async (gid: string) => makeTask({ gid }),
-        getStories: async () => [],
-        getTasksForProject: async (_gid: string, opts?: unknown) => {
-          capturedOpts = opts;
-          return [];
-        },
-        getTasksForSection: async () => [],
-      } as AsanaClient;
+      const client = makeMockClient();
+      const spy = vi.spyOn(client, "getTasksForProject");
 
       await ingestAsanaBulk({
         client,
@@ -1192,21 +1205,12 @@ describe("ingestAsanaBulk", () => {
         workspaceGid: "ws-123",
       });
 
-      expect(capturedOpts).toEqual({ assigneeGid: "me-gid", workspaceGid: "ws-123" });
+      expect(spy).toHaveBeenCalledWith("proj123", { assigneeGid: "me-gid", workspaceGid: "ws-123" });
     });
 
     it("passes assignee GID and workspace GID for mine scope on section path", async () => {
-      let capturedOpts: unknown;
-      const client = {
-        getMe: async () => ({ gid: "me-gid", name: "Test User", email: "test@example.com" }),
-        getTask: async (gid: string) => makeTask({ gid }),
-        getStories: async () => [],
-        getTasksForProject: async () => [],
-        getTasksForSection: async (_gid: string, opts?: unknown) => {
-          capturedOpts = opts;
-          return [];
-        },
-      } as AsanaClient;
+      const client = makeMockClient();
+      const spy = vi.spyOn(client, "getTasksForSection");
 
       await ingestAsanaBulk({
         client,
@@ -1216,21 +1220,12 @@ describe("ingestAsanaBulk", () => {
         workspaceGid: "ws-123",
       });
 
-      expect(capturedOpts).toEqual({ assigneeGid: "me-gid", workspaceGid: "ws-123" });
+      expect(spy).toHaveBeenCalledWith("sec456", { assigneeGid: "me-gid", workspaceGid: "ws-123" });
     });
 
     it("does not pass assignee GID for all scope", async () => {
-      let capturedOpts: unknown;
-      const client = {
-        getMe: async () => ({ gid: "me-gid", name: "Test User", email: "test@example.com" }),
-        getTask: async (gid: string) => makeTask({ gid }),
-        getStories: async () => [],
-        getTasksForProject: async (_gid: string, opts?: unknown) => {
-          capturedOpts = opts;
-          return [];
-        },
-        getTasksForSection: async () => [],
-      } as AsanaClient;
+      const client = makeMockClient();
+      const spy = vi.spyOn(client, "getTasksForProject");
 
       await ingestAsanaBulk({
         client,
@@ -1239,7 +1234,7 @@ describe("ingestAsanaBulk", () => {
         scope: "all",
       });
 
-      expect(capturedOpts).toBeUndefined();
+      expect(spy).toHaveBeenCalledWith("proj123", undefined);
     });
   });
 });
@@ -1323,19 +1318,19 @@ describe("Asana ingest on merged pages", () => {
     return filename;
   }
 
-  function makeMergedAsanaClient(): AsanaClient {
-    const task = makeTask({
+  function makeMergedAsanaClient(): FakeAsanaClient {
+    const task = asanaTask({
       gid: "1234567890",
       name: "Fix checkout flow",
       notes: "Updated Asana description from re-ingest",
       memberships: [{ section: { name: "Done", gid: "s1" } }],
       permalink_url: "https://app.asana.com/0/project/1234567890",
       custom_fields: [
-        { name: "Ticket ID", display_value: "RINGO-4643" },
+        { gid: "cf1", name: "Ticket ID", display_value: "RINGO-4643" },
       ],
     });
 
-    const stories = [
+    const stories: AsanaStory[] = [
       {
         gid: "s2",
         type: "comment",
@@ -1345,16 +1340,11 @@ describe("Asana ingest on merged pages", () => {
       },
     ];
 
-    return {
-      getMe: async () => ({ gid: "me-gid", name: "Test User", email: "test@example.com" }),
-      getTask: async () => task,
-      getTaskByCustomId: async () => task,
-      getStories: async () => stories,
-      getAttachments: async () => [],
-      downloadFile: async () => Buffer.from(""),
-      getTasksForProject: async () => [task],
-      getTasksForSection: async () => [],
-    } as AsanaClient;
+    return new FakeAsanaClient()
+      .withTasks([task])
+      .withCustomIdTask("RINGO-4643", task)
+      .withStories(task.gid, stories)
+      .withDefaultProjectTasks([task]);
   }
 
   it("updates Asana sections in place on a merged page", async () => {
@@ -1505,27 +1495,21 @@ describe("Asana ingest on merged pages", () => {
   it("bulk ingest updates merged pages in place", async () => {
     seedMergedPage();
 
-    const task = makeTask({
+    const task = asanaTask({
       gid: "1234567890",
       name: "Fix checkout flow",
       notes: "Bulk-updated Asana description",
       memberships: [{ section: { name: "Done", gid: "s1" } }],
       permalink_url: "https://app.asana.com/0/project/1234567890",
       custom_fields: [
-        { name: "Ticket ID", display_value: "RINGO-4643" },
+        { gid: "cf1", name: "Ticket ID", display_value: "RINGO-4643" },
       ],
     });
 
-    const client = {
-      getMe: async () => ({ gid: "me-gid", name: "Test User", email: "test@example.com" }),
-      getTask: async () => task,
-      getTaskByCustomId: async () => task,
-      getStories: async () => [],
-      getAttachments: async () => [],
-      downloadFile: async () => Buffer.from(""),
-      getTasksForProject: async () => [task],
-      getTasksForSection: async () => [],
-    } as AsanaClient;
+    const client = new FakeAsanaClient()
+      .withTasks([task])
+      .withCustomIdTask("RINGO-4643", task)
+      .withDefaultProjectTasks([task]);
 
     const results = await ingestAsanaBulk({
       client,
