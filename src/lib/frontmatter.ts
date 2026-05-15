@@ -21,7 +21,7 @@ const VALID_SPIKE_STATUSES = ["open", "closed", "revisit"];
 
 const VALID_PROJECT_STATUSES = ["backlog", "active", "completed", "archived"];
 
-const VALID_PAGE_TYPES = ["daily", "task", "project", "meeting", "spike"];
+const VALID_PAGE_TYPES = ["daily", "task", "project", "meeting", "spike", "weekly", "repo"];
 
 interface SchemaField {
   required: boolean;
@@ -99,6 +99,27 @@ const SCHEMAS: Record<string, Schema> = {
           : `status must be one of: ${VALID_SPIKE_STATUSES.join(", ")}`,
     },
     created: { required: true },
+  },
+  weekly: {
+    title: { required: true },
+    type: {
+      required: true,
+      validate: (v) => v === "weekly" ? null : 'type must be "weekly"',
+    },
+    created: { required: true },
+    period_start: { required: true },
+    period_end: { required: true },
+  },
+  repo: {
+    title: { required: true },
+    type: {
+      required: true,
+      validate: (v) => v === "repo" ? null : 'type must be "repo"',
+    },
+    created: { required: true },
+    // `repo` (owner/repo) and `changelog_path` are optional at creation time —
+    // a user can create the page first and have /release fill them in on the
+    // first run by writing back to this page's frontmatter.
   },
 };
 

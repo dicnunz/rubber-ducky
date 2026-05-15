@@ -24,6 +24,8 @@ const GITKEEP_DIRS = new Set([
   "wiki/projects",
   "wiki/meetings",
   "wiki/spikes",
+  "wiki/weekly",
+  "wiki/repos",
   "raw",
 ]);
 
@@ -73,6 +75,8 @@ const DIRS = [
   "wiki/projects",
   "wiki/meetings",
   "wiki/spikes",
+  "wiki/weekly",
+  "wiki/repos",
   "raw",
   "references",
   ".obsidian",

@@ -9,6 +9,8 @@ import {
   generateProjectPage,
   generateMeetingPage,
   generateSpikePage,
+  generateWeeklyPage,
+  generateRepoPage,
   createPage,
 } from "../lib/page.js";
 import { generateDailyPage } from "../lib/daily.js";
@@ -414,6 +416,111 @@ describe("generateSpikePage", () => {
   });
 });
 
+describe("generateWeeklyPage", () => {
+  it("defaults period_end to today and filename to the same date", () => {
+    const today = new Date().toISOString().split("T")[0];
+    const result = generateWeeklyPage();
+
+    expect(result.filename).toBe(`${today}.md`);
+    expect(result.directory).toBe("wiki/weekly");
+  });
+
+  it("uses --date as period_end and filename when no explicit period_end is set", () => {
+    const result = generateWeeklyPage({ date: "2026-05-15" });
+
+    expect(result.filename).toBe("2026-05-15.md");
+    const parsed = parseFrontmatter(result.content);
+    expect(parsed!.data.period_end).toBe("2026-05-15");
+  });
+
+  it("derives period_start as 7 days before period_end when not provided", () => {
+    const result = generateWeeklyPage({ periodEnd: "2026-05-15" });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.period_end).toBe("2026-05-15");
+    expect(parsed!.data.period_start).toBe("2026-05-08");
+  });
+
+  it("respects explicit period_start", () => {
+    const result = generateWeeklyPage({
+      periodStart: "2026-05-01",
+      periodEnd: "2026-05-15",
+    });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.period_start).toBe("2026-05-01");
+    expect(parsed!.data.period_end).toBe("2026-05-15");
+  });
+
+  it("passes frontmatter validation", () => {
+    const result = generateWeeklyPage({ periodEnd: "2026-05-15" });
+    const parsed = parseFrontmatter(result.content);
+    const errors = validateFrontmatter(parsed!.data, "weekly");
+
+    expect(errors).toEqual([]);
+  });
+
+  it("includes the standard summary body sections", () => {
+    const result = generateWeeklyPage({ periodEnd: "2026-05-15" });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.body).toContain("## Completed & In Review since last summary");
+    expect(parsed!.body).toContain("### Theme — Completed");
+    expect(parsed!.body).toContain("### Admin — Completed");
+    expect(parsed!.body).toContain("## In Progress and Upcoming");
+  });
+});
+
+describe("generateRepoPage", () => {
+  it("generates a repo page with slugified filename", () => {
+    const result = generateRepoPage("storefront-web");
+
+    expect(result.filename).toBe("storefront-web.md");
+    expect(result.directory).toBe("wiki/repos");
+  });
+
+  it("defaults changelog_path to CHANGELOG.md and default_branch to main", () => {
+    const result = generateRepoPage("storefront-web", { repo: "acme/storefront-web" });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.type).toBe("repo");
+    expect(parsed!.data.repo).toBe("acme/storefront-web");
+    expect(parsed!.data.changelog_path).toBe("CHANGELOG.md");
+    expect(parsed!.data.default_branch).toBe("main");
+    expect(parsed!.data.release_reference_pattern).toBeNull();
+  });
+
+  it("respects explicit changelog_path, reference pattern, and branch", () => {
+    const result = generateRepoPage("storefront-web", {
+      repo: "acme/storefront-web",
+      changelogPath: "docs/CHANGES.md",
+      releaseReferencePattern: "WEB-\\d+",
+      defaultBranch: "develop",
+    });
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.data.changelog_path).toBe("docs/CHANGES.md");
+    expect(parsed!.data.release_reference_pattern).toBe("WEB-\\d+");
+    expect(parsed!.data.default_branch).toBe("develop");
+  });
+
+  it("passes frontmatter validation with only the required fields", () => {
+    const result = generateRepoPage("storefront-web");
+    const parsed = parseFrontmatter(result.content);
+    const errors = validateFrontmatter(parsed!.data, "repo");
+
+    expect(errors).toEqual([]);
+  });
+
+  it("includes Description and Releases body sections", () => {
+    const result = generateRepoPage("storefront-web");
+    const parsed = parseFrontmatter(result.content);
+
+    expect(parsed!.body).toContain("## Description");
+    expect(parsed!.body).toContain("## Releases");
+  });
+});
+
 describe("createPage", () => {
   let tmpDir: string;
 
@@ -464,6 +571,27 @@ describe("createPage", () => {
     expect(result.filePath).toBe(path.join(tmpDir, "wiki", "projects", "q2-migration.md"));
     expect(result.created).toBe(true);
     expect(fs.existsSync(result.filePath)).toBe(true);
+  });
+
+  it("creates a weekly summary page file on disk", () => {
+    const result = createPage(tmpDir, "weekly", { periodEnd: "2026-05-15" });
+
+    expect(result.filePath).toBe(path.join(tmpDir, "wiki", "weekly", "2026-05-15.md"));
+    expect(result.pageType).toBe("weekly");
+    expect(fs.existsSync(result.filePath)).toBe(true);
+  });
+
+  it("creates a repo page file on disk", () => {
+    const result = createPage(tmpDir, "repo", {
+      title: "storefront-web",
+      repo: "acme/storefront-web",
+    });
+
+    expect(result.filePath).toBe(path.join(tmpDir, "wiki", "repos", "storefront-web.md"));
+    expect(result.pageType).toBe("repo");
+    expect(fs.existsSync(result.filePath)).toBe(true);
+    const parsed = parseFrontmatter(fs.readFileSync(result.filePath, "utf-8"));
+    expect(parsed!.data.repo).toBe("acme/storefront-web");
   });
 
   it("prevents duplicate page creation", () => {

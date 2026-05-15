@@ -90,6 +90,8 @@ describe("init — silent (default) workspace creation", () => {
     expect(fs.existsSync(path.join(targetDir, "wiki/projects"))).toBe(true);
     expect(fs.existsSync(path.join(targetDir, "wiki/meetings"))).toBe(true);
     expect(fs.existsSync(path.join(targetDir, "wiki/spikes"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "wiki/weekly"))).toBe(true);
+    expect(fs.existsSync(path.join(targetDir, "wiki/repos"))).toBe(true);
     expect(fs.existsSync(path.join(targetDir, "references"))).toBe(true);
   });
 
