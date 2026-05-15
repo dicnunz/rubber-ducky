@@ -120,7 +120,7 @@ rubber-ducky doctor lint --json
 
 ### `page create <type> [args]`
 
-Create a daily, task, project, meeting, or spike page.
+Create a daily, task, project, meeting, spike, weekly summary, or repo page.
 
 ```bash
 rubber-ducky page create daily                     # today's daily page
@@ -129,6 +129,8 @@ rubber-ducky page create task "Cart bug" --project storefront  # task scoped to 
 rubber-ducky page create project "API v2"          # new project (initiative)
 rubber-ducky page create meeting "Q2 kickoff" --date 2026-05-08 --start 09:00 --end 10:00 --attendees "Ringo, George"
 rubber-ducky page create spike "Evaluate Klaviyo" --project app-audit --vendor Klaviyo
+rubber-ducky page create weekly --period-start 2026-05-08 --period-end 2026-05-15
+rubber-ducky page create repo storefront-web --repo acme/storefront-web --changelog-path CHANGELOG.md
 ```
 
 Page-type details:
@@ -138,6 +140,8 @@ Page-type details:
 - **project** — `wiki/projects/<slug>.md`. Folder-note convention: when project notes grow, promote to `wiki/projects/<slug>/` directory alongside the file.
 - **meeting** — `wiki/meetings/<date>-<slug>.md`. Optional `--date`, `--start`, `--end`, `--attendees`, `--project`.
 - **spike** — `wiki/spikes/<slug>.md`. Optional `--project`, `--vendor`. Spike status starts at `open`; closing requires a `verdict`.
+- **weekly** — `wiki/weekly/<period-end>.md`. Optional `--date`, `--period-start`, `--period-end`. `period_end` defaults to today (and doubles as the filename); `period_start` defaults to seven days before. Used by the `/weekly-summary` skill.
+- **repo** — `wiki/repos/<slug>.md`. Anchors a code repository's release history. Optional `--repo <owner/repo>`, `--changelog-path <path>` (default `CHANGELOG.md`), `--reference-pattern <regex>`, `--default-branch <name>` (default `main`). Used by the `/release` skill, which reads the frontmatter on every run and writes back to it on first use.
 
 ### `frontmatter get <file> <field>`
 
@@ -259,6 +263,56 @@ rubber-ducky index rebuild
 ```
 
 Run this after manually moving files into `wiki/tasks/`, `wiki/daily/`, or `wiki/projects/`.
+
+---
+
+## Workspace config
+
+### `workspace intake show`
+
+Print the workspace's `intake:` config block from `workspace.md`, or `null`
+if unset.
+
+```bash
+rubber-ducky --json workspace intake show
+```
+
+```json
+{
+  "success": true,
+  "intake": {
+    "primary_backend": "asana",
+    "primary_project": "1234567890",
+    "mirror_to": "jira",
+    "mirror_project": "WEB"
+  }
+}
+```
+
+`primary_backend` / `primary_project` name the backend where new tickets
+originate (used by `/new-ticket`). `mirror_to` / `mirror_project` are
+optional — set them when you want intake tickets mirrored downstream to a
+second backend (e.g. Asana intake → Jira tracking).
+
+### `workspace intake set [flags]`
+
+Merge fields into the `intake:` block. Validates `--primary-backend` and
+`--mirror-to` against the supported set (asana, jira, github). Pass
+`--clear-mirror` to remove `mirror_to` / `mirror_project` without touching
+the primary fields.
+
+```bash
+rubber-ducky workspace intake set \
+  --primary-backend asana \
+  --primary-project 1234567890 \
+  --mirror-to jira \
+  --mirror-project WEB
+
+rubber-ducky workspace intake set --clear-mirror
+```
+
+`/new-ticket` calls this on first run to persist the user's setup answers,
+so most users won't invoke it directly.
 
 ---
 

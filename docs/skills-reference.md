@@ -28,9 +28,24 @@ Use at the start of every day.
 
 End-of-day summary. Updates task statuses, stamps today's daily page with completed / carried-over / blocked items, runs the vocabulary check, and suggests a focus task for tomorrow. Clears `active_task` so the next morning starts fresh.
 
+### `/asap`
+
+Capture an open-ended ASAP item — something to surface until handled, with no
+specific date. Wraps `rubber-ducky asap add` with dedup against the current
+list, context inference from the immediately preceding conversation, and
+disambiguation from `/remind` (which is for date-keyed items). Ends with a
+one-line redirect back to today's active task.
+
 ### `/asap-process`
 
 Interactive triage of the ASAP list. For each item, you act on it, convert it to a task, defer it, or dismiss it.
+
+### `/remind`
+
+Add a date-keyed reminder. Parses natural-language dates ("Friday", "May 4th",
+"next Thursday", "in two weeks") to absolute `YYYY-MM-DD`, dedupes against
+existing reminders on the same date, and optionally cascades the date onto a
+related task's `due:` frontmatter (always asked, never silent).
 
 ### `/grill-me`
 
@@ -58,6 +73,16 @@ Begin a task. Transitions status to in-progress, sets it as the active task on t
 
 Finish a task. Transitions to done, stamps the closed timestamp, clears active-task status, and syncs with the backend.
 
+### `/new-ticket [seed-text]`
+
+Originate a brand-new ticket from scratch. Reads `intake:` from `workspace.md`
+to know which backend new tickets go to (and which optional backend they're
+mirrored to after). On first run — when intake is unset — walks the user
+through three numbered setup questions and persists the answers; on
+subsequent runs the setup is silent. Drafts the ticket via `ticket-writer`,
+previews, creates in the primary backend on confirmation, ingests into the
+wiki, and optionally offers to mirror downstream.
+
 ### `/push <task-file>`
 
 Create an external ticket from a wiki task page. Uses the `ticket-writer` agent to draft backend-appropriate content, previews the payload, and pushes on confirmation.
@@ -77,6 +102,27 @@ Refresh all active tasks (in-progress, in-review, pending, blocked) from their e
 ### `/reconcile`
 
 Surface drift between wiki and backends. Shows status mismatches, new comments, new attachments since the last sync — without automatically pulling them.
+
+### `/release <repo-name> [version]`
+
+Log a release from a code repository's changelog. Reads
+`wiki/repos/<repo-name>.md` for the upstream `repo`, `changelog_path`, and
+ticket-reference regex (gathered via numbered setup questions on first run,
+silent thereafter), fetches the changelog via `gh api`, extracts ticket refs,
+and prepends a release section to the repo page. Then offers a batch
+finalize across every backend each ticket is linked to — wiki, Jira, Asana,
+GitHub — with a single shared closing comment.
+
+### `/weekly-summary`
+
+Generate a curated weekly summary covering "last summary to this summary".
+Splits work into Theme (has a backend ref) and Admin (wiki-only),
+surfaces in-review work alongside completed (never under "upcoming"), and
+applies aggressive curation rules (~6–10 Theme + ~8–12 Admin under "In
+Progress and Upcoming"; backlog-dump is the failure mode). For backends
+whose manual board rank isn't exposed by their API/MCP (e.g., Asana), asks
+for screenshots once at the start of curation so the prioritization signal
+isn't lost.
 
 ### `/link <task-a> <task-b> <relationship>`
 
