@@ -350,3 +350,41 @@ export function updateWorkspaceBackend(
   const newFrontmatter = yamlStringify(frontmatter).trimEnd();
   fs.writeFileSync(wsFile, `---\n${newFrontmatter}\n---${body}`, "utf-8");
 }
+
+/**
+ * Merge fields into `workspace.md`'s `intake:` block, creating it if absent.
+ * Used by `/new-ticket` on first run to persist the user's answers to the
+ * "where do new tickets go?" setup questions so subsequent runs are silent.
+ *
+ * Setting a field to `null` removes it from the block (e.g., to clear an
+ * earlier `mirror_to` after the user reconfigures intake).
+ */
+export function updateWorkspaceIntake(
+  workspaceRoot: string,
+  fields: Partial<IntakeConfig>,
+): void {
+  const wsFile = path.join(workspaceRoot, "workspace.md");
+  const content = fs.readFileSync(wsFile, "utf-8");
+  const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
+  if (!fmMatch) {
+    throw new Error(`Invalid workspace.md: no YAML frontmatter found`);
+  }
+
+  const body = content.slice(fmMatch[0].length);
+  const frontmatter = parseYaml(fmMatch[1]);
+
+  const existing: Record<string, unknown> = (frontmatter.intake as Record<string, unknown>) ?? {};
+  const merged: Record<string, unknown> = { ...existing };
+  for (const [k, v] of Object.entries(fields)) {
+    if (v === null || v === undefined) {
+      delete merged[k];
+    } else {
+      merged[k] = v;
+    }
+  }
+
+  frontmatter.intake = merged;
+
+  const newFrontmatter = yamlStringify(frontmatter).trimEnd();
+  fs.writeFileSync(wsFile, `---\n${newFrontmatter}\n---${body}`, "utf-8");
+}
