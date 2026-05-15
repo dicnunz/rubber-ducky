@@ -24,6 +24,8 @@ const GITKEEP_DIRS = new Set([
   "wiki/projects",
   "wiki/meetings",
   "wiki/spikes",
+  "wiki/weekly",
+  "wiki/repos",
   "raw",
 ]);
 
@@ -73,6 +75,8 @@ const DIRS = [
   "wiki/projects",
   "wiki/meetings",
   "wiki/spikes",
+  "wiki/weekly",
+  "wiki/repos",
   "raw",
   "references",
   ".obsidian",
@@ -342,6 +346,55 @@ export function updateWorkspaceBackend(
 
   backends[idx] = { ...backends[idx], ...fields };
   frontmatter.backends = backends;
+
+  const newFrontmatter = yamlStringify(frontmatter).trimEnd();
+  fs.writeFileSync(wsFile, `---\n${newFrontmatter}\n---${body}`, "utf-8");
+}
+
+/**
+ * Field-update payload for `updateWorkspaceIntake`. `null` is a sentinel for
+ * "delete this field" — distinct from "leave unchanged" (omit the key) and
+ * from a regular value set. `IntakeConfig`'s literal unions don't admit
+ * `null`, so the deletion sentinel has to live in the input type explicitly
+ * rather than being smuggled in via casts.
+ */
+export type IntakeUpdate = {
+  [K in keyof IntakeConfig]?: IntakeConfig[K] | null;
+};
+
+/**
+ * Merge fields into `workspace.md`'s `intake:` block, creating it if absent.
+ * Used by `/new-ticket` on first run to persist the user's answers to the
+ * "where do new tickets go?" setup questions so subsequent runs are silent.
+ *
+ * Setting a field to `null` removes it from the block (e.g., to clear an
+ * earlier `mirror_to` after the user reconfigures intake).
+ */
+export function updateWorkspaceIntake(
+  workspaceRoot: string,
+  fields: IntakeUpdate,
+): void {
+  const wsFile = path.join(workspaceRoot, "workspace.md");
+  const content = fs.readFileSync(wsFile, "utf-8");
+  const fmMatch = content.match(/^---\n([\s\S]*?)\n---/);
+  if (!fmMatch) {
+    throw new Error(`Invalid workspace.md: no YAML frontmatter found`);
+  }
+
+  const body = content.slice(fmMatch[0].length);
+  const frontmatter = parseYaml(fmMatch[1]);
+
+  const existing: Record<string, unknown> = (frontmatter.intake as Record<string, unknown>) ?? {};
+  const merged: Record<string, unknown> = { ...existing };
+  for (const [k, v] of Object.entries(fields)) {
+    if (v === null || v === undefined) {
+      delete merged[k];
+    } else {
+      merged[k] = v;
+    }
+  }
+
+  frontmatter.intake = merged;
 
   const newFrontmatter = yamlStringify(frontmatter).trimEnd();
   fs.writeFileSync(wsFile, `---\n${newFrontmatter}\n---${body}`, "utf-8");

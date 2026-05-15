@@ -1155,6 +1155,16 @@ describe("skill scope: workspace vs repo", () => {
     expect(paths).toContain(".claude/skills/wrap-up/SKILL.md");
   });
 
+  it("getBundledSkills() ships the ported work-log skills (asap, remind, new-ticket, release, weekly-summary)", () => {
+    const skills = getBundledSkills();
+    const paths = skills.map((s) => s.relativePath);
+    expect(paths).toContain(".claude/skills/asap/SKILL.md");
+    expect(paths).toContain(".claude/skills/remind/SKILL.md");
+    expect(paths).toContain(".claude/skills/new-ticket/SKILL.md");
+    expect(paths).toContain(".claude/skills/release/SKILL.md");
+    expect(paths).toContain(".claude/skills/weekly-summary/SKILL.md");
+  });
+
   it("getBundledRepoSkills() returns an empty list when the workspace has no repos/ directory", () => {
     const result = getBundledRepoSkills(workspacePath);
     expect(result).toEqual([]);

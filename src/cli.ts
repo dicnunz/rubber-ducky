@@ -25,6 +25,7 @@ import { registerMigrateCommand } from "./commands/migrate.js";
 import { registerMergeCommand } from "./commands/merge.js";
 import { registerTriageCandidatesCommand } from "./commands/triage-candidates.js";
 import { registerPpCommand } from "./commands/pp.js";
+import { registerWorkspaceCommand } from "./commands/workspace.js";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -68,6 +69,7 @@ export function createProgram(): Command {
   registerMergeCommand(program);
   registerTriageCandidatesCommand(program);
   registerPpCommand(program);
+  registerWorkspaceCommand(program);
 
   return program;
 }

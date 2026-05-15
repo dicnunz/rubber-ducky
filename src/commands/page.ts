@@ -138,6 +138,82 @@ export function registerPageCommand(program: Command): void {
       }
     );
 
+  // page create weekly [--date] [--period-start] [--period-end]
+  create
+    .command("weekly")
+    .description("Create a weekly summary page")
+    .option("--date <date>", "Date for the summary in YYYY-MM-DD (defaults to today; also used as period-end if --period-end is omitted)")
+    .option("--period-start <date>", "Start of the period covered (YYYY-MM-DD); defaults to 7 days before period-end")
+    .option("--period-end <date>", "End of the period covered (YYYY-MM-DD); defaults to --date or today")
+    .action(
+      async (
+        opts: { date?: string; periodStart?: string; periodEnd?: string },
+        cmd: Command
+      ) => {
+        const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+        const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+        const workspaceRoot = findWorkspaceRoot();
+        if (!workspaceRoot) {
+          return handleNoWorkspace(jsonMode);
+        }
+
+        try {
+          const result = createPage(workspaceRoot, "weekly", {
+            date: opts.date,
+            periodStart: opts.periodStart,
+            periodEnd: opts.periodEnd,
+          });
+          outputResult(result, jsonMode);
+        } catch (error) {
+          handleError(error, jsonMode);
+        }
+      }
+    );
+
+  // page create repo <title> [--repo] [--changelog-path] [--reference-pattern] [--default-branch]
+  create
+    .command("repo")
+    .description("Create a repo page (tracks releases for a code repository)")
+    .argument("<title>", "Repo page title (typically the repo name)")
+    .option("--repo <owner/repo>", "Upstream repository in owner/repo form (e.g. acme/storefront)")
+    .option("--changelog-path <path>", "Path to the changelog file inside the repo (default: CHANGELOG.md)")
+    .option("--reference-pattern <regex>", "Regex for extracting ticket refs from changelog entries (e.g. 'WEB-\\d+')")
+    .option("--default-branch <name>", "Default branch to fetch the changelog from (default: main)")
+    .action(
+      async (
+        title: string,
+        opts: {
+          repo?: string;
+          changelogPath?: string;
+          referencePattern?: string;
+          defaultBranch?: string;
+        },
+        cmd: Command
+      ) => {
+        const globalOpts = cmd.parent?.parent?.parent?.opts() ?? {};
+        const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
+
+        const workspaceRoot = findWorkspaceRoot();
+        if (!workspaceRoot) {
+          return handleNoWorkspace(jsonMode);
+        }
+
+        try {
+          const result = createPage(workspaceRoot, "repo", {
+            title,
+            repo: opts.repo,
+            changelogPath: opts.changelogPath,
+            releaseReferencePattern: opts.referencePattern,
+            defaultBranch: opts.defaultBranch,
+          });
+          outputResult(result, jsonMode);
+        } catch (error) {
+          handleError(error, jsonMode);
+        }
+      }
+    );
+
   // page create spike <title> [--project] [--vendor]
   create
     .command("spike")

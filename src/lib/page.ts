@@ -26,6 +26,12 @@ export interface CreatePageOptions {
   end?: string;
   attendees?: string[];
   vendor?: string;
+  periodStart?: string;
+  periodEnd?: string;
+  repo?: string;
+  changelogPath?: string;
+  releaseReferencePattern?: string;
+  defaultBranch?: string;
 }
 
 /**
@@ -237,6 +243,110 @@ export function generateProjectPage(title: string): PageGeneratorResult {
 }
 
 /**
+ * Generate a weekly summary page with correct frontmatter and body sections.
+ *
+ * The period_end (or `date` arg) doubles as the filename — every weekly
+ * summary file is `wiki/weekly/<period_end>.md`. `period_start` defaults to
+ * seven days before period_end when not provided, matching the
+ * "last summary to this summary" convention the `/weekly-summary` skill
+ * uses on a brand-new workspace.
+ */
+export function generateWeeklyPage(opts?: {
+  date?: string;
+  periodStart?: string;
+  periodEnd?: string;
+}): PageGeneratorResult {
+  const today = new Date().toISOString().split("T")[0];
+  const periodEnd = opts?.periodEnd ?? opts?.date ?? today;
+  const periodStart =
+    opts?.periodStart ??
+    new Date(new Date(periodEnd).getTime() - 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split("T")[0];
+  const now = new Date().toISOString();
+
+  const frontmatter = {
+    title: `Weekly Summary ${periodEnd}`,
+    type: "weekly",
+    created: now,
+    updated: now,
+    period_start: periodStart,
+    period_end: periodEnd,
+  };
+
+  const yaml = yamlStringify(frontmatter).trimEnd();
+  const body = `# Weekly Summary ${periodEnd}
+
+_Period: ${periodStart} → ${periodEnd}_
+
+## Completed & In Review since last summary
+
+### Theme — Completed
+
+### Theme — In Review
+
+### Admin — Completed
+
+## In Progress and Upcoming
+
+### Theme — In Progress and Upcoming
+
+### Admin — In Progress and Upcoming
+`;
+
+  return {
+    filename: `${periodEnd}.md`,
+    directory: "wiki/weekly",
+    content: `---\n${yaml}\n---\n${body}`,
+  };
+}
+
+/**
+ * Generate a repo page — a wiki anchor for a code repository the workspace
+ * tracks releases for. Frontmatter captures the upstream `repo` (owner/repo
+ * form), the `changelog_path` to read on `/release`, an optional
+ * `release_reference_pattern` regex for pulling ticket refs out of changelog
+ * entries, and the `default_branch` to fetch from. The `/release` skill
+ * reads these on every invocation; values it doesn't find are gathered from
+ * the user on first run and then persisted back to this page's frontmatter.
+ */
+export function generateRepoPage(
+  title: string,
+  opts?: {
+    repo?: string;
+    changelogPath?: string;
+    releaseReferencePattern?: string;
+    defaultBranch?: string;
+  }
+): PageGeneratorResult {
+  const now = new Date().toISOString();
+
+  const frontmatter = {
+    title,
+    type: "repo",
+    repo: opts?.repo ?? null,
+    changelog_path: opts?.changelogPath ?? "CHANGELOG.md",
+    release_reference_pattern: opts?.releaseReferencePattern ?? null,
+    default_branch: opts?.defaultBranch ?? "main",
+    created: now,
+    updated: now,
+    tags: [],
+  };
+
+  const yaml = yamlStringify(frontmatter).trimEnd();
+  const body = `## Description
+
+## Releases
+`;
+
+  return {
+    filename: `${slugify(title)}.md`,
+    directory: "wiki/repos",
+    content: `---\n${yaml}\n---\n${body}`,
+  };
+}
+
+/**
  * Create a page file on disk inside the workspace.
  * Throws if the file already exists (duplicate prevention).
  */
@@ -278,6 +388,22 @@ export function createPage(
       generated = generateSpikePage(opts.title, {
         project: opts.project,
         vendor: opts.vendor,
+      });
+      break;
+    case "weekly":
+      generated = generateWeeklyPage({
+        date: opts?.date,
+        periodStart: opts?.periodStart,
+        periodEnd: opts?.periodEnd,
+      });
+      break;
+    case "repo":
+      if (!opts?.title) throw new Error("Title is required for repo pages");
+      generated = generateRepoPage(opts.title, {
+        repo: opts.repo,
+        changelogPath: opts.changelogPath,
+        releaseReferencePattern: opts.releaseReferencePattern,
+        defaultBranch: opts.defaultBranch,
       });
       break;
     default:

@@ -52,7 +52,16 @@ describe("createWorkspace", () => {
     it("drops .gitkeep files in empty content directories so git tracks them", async () => {
       const result = await createWorkspace(opts());
 
-      for (const dir of ["wiki/daily", "wiki/tasks", "wiki/projects", "raw"]) {
+      for (const dir of [
+        "wiki/daily",
+        "wiki/tasks",
+        "wiki/projects",
+        "wiki/meetings",
+        "wiki/spikes",
+        "wiki/weekly",
+        "wiki/repos",
+        "raw",
+      ]) {
         expect(fs.existsSync(path.join(result.workspacePath, dir, ".gitkeep"))).toBe(true);
       }
     });
