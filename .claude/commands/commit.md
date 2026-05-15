@@ -13,6 +13,7 @@ Always run `git diff HEAD` and `git status` fresh — never reuse results from e
 - Describe the **result**, not the process. No "Fix bug that was introduced when..." or "Refactor after code review found..."
 - Each bullet should describe a discrete capability, integration, or architectural change as it exists in the final code
 - Use clear, concise language in the imperative mood ("Add X", "Extract Y", "Update Z")
+- When naming domain concepts, use the term as defined in `CONTEXT.md` if it exists. If `CONTEXT.md` is absent, proceed silently with your own judgement — don't flag the absence and don't suggest creating one.
 - Group related changes into single bullets rather than listing every file touched
 - Omit intermediate steps, failed approaches, and iterative fixes — only describe what the code does now
 - Do NOT describe corrections to things that were never committed. If a value was wrong in the working tree but never made it into git history, the commit message should describe the current (correct) state, not "fix X to Y." The reader has no context for what X was.
