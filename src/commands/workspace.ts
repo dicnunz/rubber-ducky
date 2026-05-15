@@ -5,6 +5,7 @@ import {
   findWorkspaceRoot,
   loadWorkspaceConfig,
   updateWorkspaceIntake,
+  type IntakeUpdate,
 } from "../lib/workspace.js";
 import { ExitCode, formatOutput } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
@@ -32,16 +33,10 @@ export function registerWorkspaceCommand(program: Command): void {
       const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
 
       const workspaceRoot = findWorkspaceRoot();
-      if (!workspaceRoot) {
-        exitWithError(
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-          { json: jsonMode },
-          ExitCode.NotFound,
-        );
-      }
+      if (!workspaceRoot) handleNoWorkspace(jsonMode);
 
       try {
-        const config = loadWorkspaceConfig(workspaceRoot!);
+        const config = loadWorkspaceConfig(workspaceRoot);
         const intakeConfig = config.intake ?? null;
 
         if (jsonMode) {
@@ -90,26 +85,24 @@ export function registerWorkspaceCommand(program: Command): void {
       const jsonMode = globalOpts.json === true || !process.stdout.isTTY;
 
       const workspaceRoot = findWorkspaceRoot();
-      if (!workspaceRoot) {
-        exitWithError(
-          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
-          { json: jsonMode },
-          ExitCode.NotFound,
-        );
-      }
+      if (!workspaceRoot) handleNoWorkspace(jsonMode);
 
       // Validate backend names against the supported set up-front so a
       // typo writes nothing instead of half-writing and bouncing on the
       // next consumer (loadWorkspaceConfig is loose about this).
-      const VALID = new Set(["asana", "jira", "github"]);
-      if (opts.primaryBackend !== undefined && !VALID.has(opts.primaryBackend)) {
+      const VALID_BACKENDS = ["asana", "jira", "github"] as const;
+      type BackendName = (typeof VALID_BACKENDS)[number];
+      const isBackendName = (s: string): s is BackendName =>
+        (VALID_BACKENDS as readonly string[]).includes(s);
+
+      if (opts.primaryBackend !== undefined && !isBackendName(opts.primaryBackend)) {
         exitWithError(
           `--primary-backend must be one of: asana, jira, github (got "${opts.primaryBackend}")`,
           { json: jsonMode },
           ExitCode.InvalidInput,
         );
       }
-      if (opts.mirrorTo !== undefined && !VALID.has(opts.mirrorTo)) {
+      if (opts.mirrorTo !== undefined && !isBackendName(opts.mirrorTo)) {
         exitWithError(
           `--mirror-to must be one of: asana, jira, github (got "${opts.mirrorTo}")`,
           { json: jsonMode },
@@ -138,19 +131,23 @@ export function registerWorkspaceCommand(program: Command): void {
       }
 
       try {
-        const fields: Record<string, unknown> = {};
-        if (opts.primaryBackend !== undefined) fields.primary_backend = opts.primaryBackend;
+        const fields: IntakeUpdate = {};
+        if (opts.primaryBackend !== undefined && isBackendName(opts.primaryBackend)) {
+          fields.primary_backend = opts.primaryBackend;
+        }
         if (opts.primaryProject !== undefined) fields.primary_project = opts.primaryProject;
         if (opts.clearMirror) {
           fields.mirror_to = null;
           fields.mirror_project = null;
         } else {
-          if (opts.mirrorTo !== undefined) fields.mirror_to = opts.mirrorTo;
+          if (opts.mirrorTo !== undefined && isBackendName(opts.mirrorTo)) {
+            fields.mirror_to = opts.mirrorTo;
+          }
           if (opts.mirrorProject !== undefined) fields.mirror_project = opts.mirrorProject;
         }
 
-        updateWorkspaceIntake(workspaceRoot!, fields as never);
-        const after = loadWorkspaceConfig(workspaceRoot!).intake ?? null;
+        updateWorkspaceIntake(workspaceRoot, fields);
+        const after = loadWorkspaceConfig(workspaceRoot).intake ?? null;
 
         if (jsonMode) {
           console.log(formatOutput(
@@ -164,4 +161,12 @@ export function registerWorkspaceCommand(program: Command): void {
         exitWithError(error, { json: jsonMode }, ExitCode.Unclassified);
       }
     });
+}
+
+function handleNoWorkspace(jsonMode: boolean): never {
+  exitWithError(
+    "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
+    { json: jsonMode },
+    ExitCode.NotFound,
+  );
 }

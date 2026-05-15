@@ -352,6 +352,17 @@ export function updateWorkspaceBackend(
 }
 
 /**
+ * Field-update payload for `updateWorkspaceIntake`. `null` is a sentinel for
+ * "delete this field" — distinct from "leave unchanged" (omit the key) and
+ * from a regular value set. `IntakeConfig`'s literal unions don't admit
+ * `null`, so the deletion sentinel has to live in the input type explicitly
+ * rather than being smuggled in via casts.
+ */
+export type IntakeUpdate = {
+  [K in keyof IntakeConfig]?: IntakeConfig[K] | null;
+};
+
+/**
  * Merge fields into `workspace.md`'s `intake:` block, creating it if absent.
  * Used by `/new-ticket` on first run to persist the user's answers to the
  * "where do new tickets go?" setup questions so subsequent runs are silent.
@@ -361,7 +372,7 @@ export function updateWorkspaceBackend(
  */
 export function updateWorkspaceIntake(
   workspaceRoot: string,
-  fields: Partial<IntakeConfig>,
+  fields: IntakeUpdate,
 ): void {
   const wsFile = path.join(workspaceRoot, "workspace.md");
   const content = fs.readFileSync(wsFile, "utf-8");

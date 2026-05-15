@@ -77,17 +77,24 @@ rubber-ducky frontmatter set wiki/repos/<repo-name>.md release_reference_pattern
 
 ### Step 3 — Fetch the changelog
 
-Pull the changelog from the upstream repo via `gh api` (the workspace
-already requires `gh` for the GitHub backend, and the path works
-regardless of whether GitHub is the primary intake):
+`/release` depends on `gh` independently of the workspace's backend setup —
+the changelog lives on GitHub regardless of whether the workspace's
+intake is GitHub, Asana, or Jira. Before pulling, verify `gh` is
+installed and authenticated:
+
+```bash
+gh auth status
+```
+
+If `gh` is missing or unauthenticated, ask the user to install it and run
+`gh auth login`, then stop. Don't fall back to a raw fetch — the user
+might have a private repo.
+
+Then pull the changelog:
 
 ```bash
 gh api repos/<owner>/<repo>/contents/<changelog-path>?ref=<default_branch> --jq '.content' | base64 -d
 ```
-
-If `gh` is missing or unauthenticated, ask the user to install / `gh auth
-login` and stop. Don't fall back to a raw fetch — the user might have a
-private repo.
 
 ### Step 4 — Find the version entry
 

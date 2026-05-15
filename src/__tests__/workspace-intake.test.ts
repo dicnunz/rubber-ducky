@@ -83,8 +83,8 @@ describe("updateWorkspaceIntake", () => {
     );
 
     updateWorkspaceIntake(tmpDir, {
-      mirror_to: null as never,
-      mirror_project: null as never,
+      mirror_to: null,
+      mirror_project: null,
     });
 
     const after = readIntake(tmpDir);
