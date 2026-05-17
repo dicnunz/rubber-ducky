@@ -31,7 +31,6 @@ import { createThrottleNotifier } from "../lib/http/throttle-notifier.js";
 import { runNamingPrompt, persistNamingResult } from "../lib/naming-prompt.js";
 import { inferLegacyScheme } from "../lib/naming.js";
 import type { BackendConfig } from "../lib/templates.js";
-import { guardOrphanSentinel } from "./shared.js";
 
 // Local adapter: existing call sites pass `(msg, jsonMode, code?)` — keep
 // that shape so the file's call sites stay compact, while the actual
@@ -130,8 +129,6 @@ export function registerIngestCommand(program: Command): void {
             ExitCode.NotFound
           );
         }
-
-        guardOrphanSentinel(workspaceRoot, jsonMode);
 
         let token: string;
         try {
@@ -282,8 +279,6 @@ export function registerIngestCommand(program: Command): void {
           ExitCode.NotFound
         );
       }
-
-      guardOrphanSentinel(workspaceRoot, jsonMode);
 
       let email: string;
       let apiToken: string;

@@ -3,7 +3,6 @@ import * as path from "node:path";
 import { loadWorkspaceConfig } from "./workspace.js";
 import { checkConnectivity } from "./backend.js";
 import { getBundledSkills, getBundledAgents } from "./update.js";
-import { findOrphanSentinels, isStale } from "./merge-sentinel.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { findGaps, type PpOptions } from "./pp.js";
 
@@ -49,7 +48,6 @@ export async function runDoctor(
   checks.push(checkDirectoryStructure(workspaceRoot));
   checks.push(checkSkillFiles(workspaceRoot));
   checks.push(checkAgentFiles(workspaceRoot));
-  checks.push(checkStaleSentinels(workspaceRoot));
   checks.push(checkWishlist(workspaceRoot));
   checks.push(checkInstallGaps(workspaceRoot, options?.pp));
   checks.push(await checkBackendConnectivity(workspaceRoot, options));
@@ -218,14 +216,6 @@ async function checkBackendConnectivity(
   };
 }
 
-function formatDoctorAge(ms: number): string {
-  if (!isFinite(ms)) return "unknown age";
-  const hours = Math.floor(ms / (60 * 60 * 1000));
-  if (hours < 24) return `${hours}h`;
-  const days = Math.floor(hours / 24);
-  return `${days}d ${hours % 24}h`;
-}
-
 function checkWishlist(workspaceRoot: string): DoctorCheck {
   const projectsDir = path.join(workspaceRoot, "wiki/projects");
   if (!fs.existsSync(projectsDir)) {
@@ -315,45 +305,5 @@ function checkInstallGaps(workspaceRoot: string, ppOptions?: PpOptions): DoctorC
     name: "install-gaps",
     pass: true,
     message: `${gaps.length} PP CLI${gaps.length === 1 ? "" : "s"} named but not yet printed:\n${lines}`,
-  };
-}
-
-function checkStaleSentinels(workspaceRoot: string): DoctorCheck {
-  const orphans = findOrphanSentinels(workspaceRoot);
-
-  if (orphans.length === 0) {
-    return {
-      name: "stale-sentinels",
-      pass: true,
-      message: "No orphaned transaction sentinels",
-    };
-  }
-
-  const stale = orphans.filter((o) => isStale(o.sentinel));
-
-  if (stale.length === 0) {
-    return {
-      name: "stale-sentinels",
-      pass: true,
-      message: `${orphans.length} active sentinel(s) found (not yet stale)`,
-    };
-  }
-
-  const details = stale.map((o) => {
-    const { sentinel } = o;
-    const age = formatDoctorAge(o.ageMs);
-    return (
-      `merge ${sentinel.args.asanaRef} + ${sentinel.args.jiraRef}: ` +
-      `step "${sentinel.step}", age ${age}. ` +
-      `Resume: ${o.resumeCommand} | Abort: ${o.abortCommand}`
-    );
-  });
-
-  return {
-    name: "stale-sentinels",
-    pass: false,
-    message:
-      `${stale.length} stale sentinel(s) older than 24 hours:\n` +
-      details.map((d) => `  ${d}`).join("\n"),
   };
 }

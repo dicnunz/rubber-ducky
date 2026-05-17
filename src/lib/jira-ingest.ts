@@ -20,8 +20,6 @@ import {
   BULK_INGEST_CONCURRENCY,
   buildDedupIndex,
   findExistingByRef,
-  checkMergedPage,
-  handleMergedReingest,
   generateIngestedTaskPage,
   postIngestProcess,
   finalizeBulkIngest,
@@ -104,12 +102,10 @@ export async function ingestJiraIssue(
   // Translate status via workspace status-mapping config if available.
   // Bulk callers pass `workspaceStatusMapping` to amortize the disk read;
   // single-issue callers fall through to loading on demand.
-  let canonicalStatus: string | undefined;
   if (taskPage.jira_status_raw) {
     const mapping = workspaceStatusMapping ?? loadMapping(workspaceRoot);
     const translated = translateStatus(mapping, "jira", taskPage.jira_status_raw);
     if (translated && VALID_STATUSES.includes(translated as Status)) {
-      canonicalStatus = translated;
       taskPage.status = translated as Status;
     }
   }
@@ -125,19 +121,6 @@ export async function ingestJiraIssue(
     dedupIndex
   );
   if (existingFile) {
-    const mergedInfo = checkMergedPage(workspaceRoot, existingFile);
-    if (mergedInfo.isMerged) {
-      return handleMergedReingest({
-        workspaceRoot,
-        existingRelativePath: existingFile,
-        backendName: "Jira",
-        taskPage,
-        canonicalStatus,
-        logMessage: `Re-ingested Jira issue on merged page: ${taskPage.title} (${ref})`,
-        skipPostProcess,
-      });
-    }
-
     return {
       success: true,
       skipped: true,

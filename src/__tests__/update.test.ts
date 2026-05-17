@@ -1013,17 +1013,6 @@ describe("triage skill template", () => {
     expect(t.content).toMatch(/location|source.*mention|where.*found/i);
   });
 
-  it("implements accept action — invokes rubber-ducky merge", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/accept/i);
-    expect(t.content).toMatch(/rubber-ducky merge/);
-  });
-
-  it("implements override action — user types a Jira key", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/override|type.*key|different.*key/i);
-  });
-
   it("implements push action — delegates to existing push flow", () => {
     const t = getTemplate();
     expect(t.content).toMatch(/push/i);
@@ -1045,17 +1034,6 @@ describe("triage skill template", () => {
     const t = getTemplate();
     expect(t.content).toMatch(/activity log/i);
     expect(t.content).toMatch(/Triaged.*no Jira|date.*activity/i);
-  });
-
-  it("handles merge conflicts by prompting user for resolution", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/conflict/i);
-    expect(t.content).toMatch(/resolution|resolve|pick.*value/i);
-  });
-
-  it("handles many-to-one rejection from merge gracefully", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/already linked|many.to.one|one Jira/i);
   });
 });
 

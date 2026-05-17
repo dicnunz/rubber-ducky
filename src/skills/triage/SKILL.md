@@ -1,15 +1,15 @@
 ---
 name: triage
-description: "Triage skill — walk untriaged Asana pages, suggest Jira candidates, merge or mark not-needed"
+description: "Triage skill — walk untriaged Asana pages, push a new ticket or mark not-needed"
 ---
 
 # Triage
 
-Walk untriaged Asana intake pages one at a time, suggest Jira link candidates, and let the user decide: accept, override, push, not-needed, or skip.
+Walk untriaged Asana intake pages one at a time and let the user decide for each: push a new ticket, mark not-needed, or skip.
 
 ## When to invoke
 
-Run this skill when the user says "triage", "triage tasks", "link Asana to Jira", or similar. Also triggered by `/triage` and `/triage --all`.
+Run this skill when the user says "triage", "triage tasks", or similar. Also triggered by `/triage` and `/triage --all`.
 
 ## Behavior
 
@@ -40,14 +40,12 @@ For each matching page, present:
    - The Jira key (e.g. `GEORGE-297`)
    - Where it was found (location: description, comments, or activity log)
 
-If no candidates are found, note "No Jira candidates detected in page body."
+Candidates are informational only — surface them so the user can decide whether the work is already tracked elsewhere before pushing a new ticket.
 
 ### Step 3 — Present user choices
 
 For each page, ask the user to pick one action:
 
-- **(a) Accept candidate** — if candidates were found, accept one of the suggested Jira keys. If multiple candidates exist, ask which one. Proceeds to merge.
-- **(o) Override** — user types a different Jira key manually. Proceeds to merge.
 - **(p) Push** — delegate to the existing `/push` skill to create a new Jira ticket from this Asana page. This sets `jira_needed: yes` as part of the push flow.
 - **(n) Not-needed** — mark this page as not needing a Jira ticket. Requires the user to provide a reason.
 - **(s) Skip** — leave this page unchanged, no state change. Move to the next page.
@@ -56,21 +54,9 @@ Wait for the user's choice before proceeding.
 
 ### Step 4 — Execute the chosen action
 
-#### On accept or override:
+#### On push:
 
-Run `rubber-ducky merge <asana-ref> <jira-ref>` where:
-- `<asana-ref>` is the Asana page's filename stem (e.g. `RINGO-3585`)
-- `<jira-ref>` is the chosen Jira key (e.g. `GEORGE-297`)
-
-If merge returns **conflicts**, present each conflicted field to the user and ask them to pick the working value. Then re-run merge with resolution flags:
-```
-rubber-ducky merge <asana-ref> <jira-ref> --resolve-status <value> --resolve-priority <value> ...
-```
-Raw per-backend values are always preserved regardless of the user's resolution choice.
-
-If merge returns a **many-to-one rejection** (the Jira key is already linked to another Asana page), surface the error message which names the existing pairing. Let the user pick a different Jira key or skip this page.
-
-If merge succeeds, confirm the merge and present the back-link comment write actions for the user to approve (single confirmation prompt covering both Asana and Jira writes).
+Delegate to the `/push` skill. The push flow handles setting `jira_needed: yes` automatically.
 
 #### On not-needed:
 
@@ -80,10 +66,6 @@ If merge succeeds, confirm the merge and present the back-link comment write act
    `- YYYY-MM-DD — Triaged: no Jira ticket needed. Reason: <reason>`
 
 Use today's date (ISO format date portion). Write the changes using the Edit tool.
-
-#### On push:
-
-Delegate to the `/push` skill. The push flow handles setting `jira_needed: yes` automatically.
 
 #### On skip:
 
@@ -95,9 +77,8 @@ After processing a page, move to the next untriaged page. Repeat Steps 2–4 unt
 
 When done, report a summary:
 - How many pages were processed
-- How many were merged (accepted/overridden)
-- How many were marked not-needed
 - How many were pushed
+- How many were marked not-needed
 - How many were skipped
 
 ## Output

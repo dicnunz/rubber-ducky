@@ -5,7 +5,6 @@ import { findWorkspaceRoot } from "../lib/workspace.js";
 import { formatOutput, ExitCode } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
 import { runMigrate } from "../lib/migrate.js";
-import { guardOrphanSentinel } from "./shared.js";
 
 export function registerMigrateCommand(program: Command): void {
   program
@@ -25,8 +24,6 @@ export function registerMigrateCommand(program: Command): void {
           ExitCode.NotFound,
         );
       }
-
-      guardOrphanSentinel(workspaceRoot, jsonMode);
 
       try {
         const result = runMigrate(workspaceRoot);
