@@ -30,6 +30,8 @@ Generic tool names in both (no specific ticket tracker / supplier / marina). Lay
 
 ## Install
 
+> **v1 is engineer-installable** — you'll clone, build, and link from source. An Obsidian plugin that bundles the CLI is the planned lower-barrier path; see [What's next](#whats-next) below.
+
 Prerequisites: [Node.js 18+](https://nodejs.org/) and [Claude Code](https://claude.ai/claude-code) authenticated. Obsidian is recommended for browsing the vault but not required.
 
 ```bash
@@ -44,7 +46,7 @@ cd my-vault
 claude                            # start Claude Code in the vault
 ```
 
-Inside Claude, type `help` to see what rubber-ducky can do, or just start talking — say `good morning`, describe a task you're starting, or paste raw material (a draft, an email, an article) and ask it to learn from it.
+Inside Claude, say `hi` and the Agent will get you set up. After that, say `help` anytime to see what rubber-ducky can do — or just start talking: describe a task you're starting, or paste raw material (a draft, an email, an article) and ask it to learn from it.
 
 To uninstall the global command later: `npm unlink -g rubber-ducky`.
 
@@ -92,6 +94,10 @@ Integrations are added on demand, not pre-wired. When you ask rubber-ducky to ac
 4. **Hand-write** — you already have a custom CLI or script. Tell rubber-ducky what to call.
 
 You pick the mechanism that fits. The bridge doc at `.rubber-ducky/integrations/<name>.md` is what makes them all interchangeable.
+
+## What's next
+
+The planned lower-barrier path is a Rubber-Ducky **Obsidian plugin** that bundles the CLI: install Obsidian and the plugin from Obsidian's community plugin browser, and the workspace scaffolds itself — no clone/build step. Not yet scheduled; v1 stays engineer-installable in the meantime.
 
 ## Documentation
 
