@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from "vitest";
 import { workspaceResultToJson, type WorkspaceResult } from "../lib/workspace.js";
-import { scanResultToJson, type UpdateScanResult, type FileComparison } from "../lib/update.js";
+import { scanResultToJson, type UpdateScanResult, type FileComparison } from "../lib/workspace-sync.js";
 import { searchResultToJson, type SearchResult, type SearchMatch } from "../lib/wiki.js";
 import {
   bulkIngestExitCode,

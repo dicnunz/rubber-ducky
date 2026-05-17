@@ -8,7 +8,7 @@ import {
   getBundledReferenceFiles,
   getBundledObsidianConfig,
   getBundledExamples,
-} from "../lib/update.js";
+} from "../lib/bundled-assets.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
 const TSX_PATH = path.resolve(__dirname, "..", "..", "node_modules", ".bin", "tsx");

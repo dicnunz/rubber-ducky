@@ -9,11 +9,13 @@ import {
   getBundledReferenceFiles,
   getBundledObsidianConfig,
   getBundledExamples,
+} from "../lib/bundled-assets.js";
+import {
   scanWorkspace,
   generateDiff,
   applyFileUpdate,
   type FileComparison,
-} from "../lib/update.js";
+} from "../lib/workspace-sync.js";
 
 describe("getBundledTemplates", () => {
   it("returns an array of bundled templates", () => {
@@ -959,7 +961,7 @@ describe("configure-status-mapping skill template — REMOVED", () => {
   });
 
   it("is listed in DEPRECATED_FILES so existing workspaces drop it", async () => {
-    const { DEPRECATED_FILES } = await import("../lib/update.js");
+    const { DEPRECATED_FILES } = await import("../lib/workspace-sync.js");
     const dep = DEPRECATED_FILES.find(
       (d) => d.relativePath === ".claude/commands/configure-status-mapping.md"
     );
@@ -1055,7 +1057,7 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
   it("flags get-setup.md as deprecated when it exists in a workspace", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const { scanWorkspace } = await import("../lib/update.js");
+    const { scanWorkspace } = await import("../lib/workspace-sync.js");
     const { createWorkspace } = await import("../lib/workspace.js");
 
     await createWorkspace({ name: "x", targetDir: tmpDir });
@@ -1075,7 +1077,7 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
   });
 
   it("does NOT flag deprecated files when they aren't present", async () => {
-    const { scanWorkspace } = await import("../lib/update.js");
+    const { scanWorkspace } = await import("../lib/workspace-sync.js");
     const { createWorkspace } = await import("../lib/workspace.js");
 
     await createWorkspace({ name: "x", targetDir: tmpDir });
@@ -1089,7 +1091,7 @@ describe("DEPRECATED_FILES + scanWorkspace deletion flow", () => {
   it("applyFileUpdate with action=delete removes the file from disk", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const { applyFileUpdate } = await import("../lib/update.js");
+    const { applyFileUpdate } = await import("../lib/workspace-sync.js");
     const { createWorkspace } = await import("../lib/workspace.js");
 
     await createWorkspace({ name: "x", targetDir: tmpDir });

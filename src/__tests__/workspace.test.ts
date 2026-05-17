@@ -270,7 +270,7 @@ describe("createWorkspace", () => {
       // (no caller passes backends). The flow now is: user runs /connect, the
       // workspace.md gets a backend entry, then `rubber-ducky update` (which
       // calls getBundledReferenceFiles) installs the backend-specific refs.
-      const { getBundledReferenceFiles } = await import("../lib/update.js");
+      const { getBundledReferenceFiles } = await import("../lib/bundled-assets.js");
       const target = path.join(tmpDir, "ws-refs");
       await setupWorkspaceWithBackends(target, [{ type: "github" }]);
 

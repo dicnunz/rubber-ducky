@@ -8,7 +8,7 @@ import {
   scanResultToJson,
   applyFileUpdate,
   type UpdateAction,
-} from "../lib/update.js";
+} from "../lib/workspace-sync.js";
 import { ExitCode, formatOutput, resolveOutputOptions, type OutputOptions } from "../lib/output.js";
 import { exitWithError } from "../lib/cli-errors.js";
 

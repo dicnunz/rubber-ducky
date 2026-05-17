@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
-import { getBundledSkills, getBundledAgents } from "../lib/update.js";
+import { getBundledSkills, getBundledAgents } from "../lib/bundled-assets.js";
 
 const CLI_PATH = path.resolve(__dirname, "..", "cli.ts");
 const TSX_PATH = path.resolve(

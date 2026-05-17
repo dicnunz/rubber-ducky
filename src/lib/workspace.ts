@@ -16,7 +16,7 @@ import {
   type RepoLabel,
 } from "./templates.js";
 import { SETTINGS_FILENAME } from "./settings.js";
-import { getBundledTemplates, getBundledObsidianConfig, getBundledExamples } from "./update.js";
+import { getBundledTemplates, getBundledObsidianConfig, getBundledExamples } from "./bundled-assets.js";
 import { summarizeArray, type ArrayEnvelope } from "./output.js";
 
 // User-facing content dirs that start empty. Git doesn't track empty folders,

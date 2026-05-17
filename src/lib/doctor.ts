@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { loadWorkspaceConfig } from "./workspace.js";
 import { checkConnectivity } from "./backend.js";
-import { getBundledSkills, getBundledAgents } from "./update.js";
+import { getBundledSkills, getBundledAgents } from "./bundled-assets.js";
 import { parseFrontmatter } from "./frontmatter.js";
 import { findGaps, type PpOptions } from "./pp.js";
 
