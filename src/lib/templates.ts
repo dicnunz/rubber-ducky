@@ -41,6 +41,8 @@ description: "Voice samples and extracted tone patterns. Append-only; never sile
 
 # Voice
 
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
 Samples of how the user writes and talks, plus tone patterns extracted from
 those samples. Skills that draft on the user's behalf (\`/push\`,
 \`/comment\`) read this page to match voice.
@@ -63,6 +65,8 @@ description: "Factual context about the user — role, team, projects, who-repor
 
 # About
 
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
 Stable facts the Agent should know about the user. Append-only — superseded
 facts get marked as such, not deleted, so future drafts don't reassert old
 state.
@@ -83,13 +87,15 @@ collaborators. Source-attributed when added by \`/ingest-writing\`. -->
 
 const VOCABULARY_PAGE_TEMPLATE = `---
 name: vocabulary
-description: "Terms, acronyms, and internal-system names this vault expects the Agent to know."
+description: "Terms, acronyms, and internal-system names this workspace expects the Agent to know."
 ---
 
 # Vocabulary
 
-Controlled vocabulary for this vault — terms, acronyms, and internal-system
-names that the Agent should recognize and use consistently. Append-only.
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
+Terms, acronyms, and internal-system names this workspace uses — the words you
+want the Agent to know and use consistently. Append-only.
 
 ## Terms
 
@@ -112,6 +118,8 @@ description: "Communication preferences, style rules, and pet peeves the Agent s
 ---
 
 # Preferences
+
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
 
 How the user wants the Agent to behave when drafting, replying, summarizing,
 or otherwise generating content. Append-only.
@@ -320,6 +328,18 @@ Use the \`rubber-ducky\` CLI commands listed below for all mechanical operations
 
 See @references/when-to-use-cli.md for the full rationale on what goes to CLI vs. what stays in Claude Code.
 
+## On a fresh session
+
+Before responding to the user on the first turn of a new conversation, run:
+
+\`\`\`bash
+rubber-ducky settings get onboard.completed
+\`\`\`
+
+If the value is \`false\`, invoke \`/onboard\` before anything else — that's the short first-run interview that seeds the context pages (\`wiki/voice.md\`, \`about.md\`, \`vocabulary.md\`, \`preferences.md\`). \`/onboard\` flips the flag itself when it completes, so this check is self-quieting after the first run. Whatever the user said on this first turn can wait until \`/onboard\` hands back.
+
+If the value is \`true\`, proceed normally.
+
 ## Workspace structure
 
 - \`workspace.md\` — Workspace configuration (YAML frontmatter)
@@ -423,7 +443,23 @@ This compounds in value over time: it's how future-you reconstructs *why* a deci
 
 ### Write-back safety (hybrid confirmation)
 
-Operations split into two risk classes. **Write-soft** (drafts, reads, writes landing in the local vault) auto-execute. **Write-hard** (sends, posts, creates, updates touching external systems) are performed exclusively through \`rubber-ducky push | comment | transition\`, each of which requires \`--confirm-token <tok>\` and consumes the token internally before calling the backend. Without a valid token the verb exits non-zero and no external call is made — the gate is at the CLI layer, not in skill markdown. Skills (\`/push\`, \`/comment\`, \`/transition\`, plus the composers \`/link\`, \`/release\`, \`/new-ticket\`) issue tokens via \`rubber-ducky confirm request --action <backend>.<verb> --preview <text>\` and then invoke the hard-action verb. The confirm CLI surfaces the preview to the user and prompts for yes; with \`settings.confirm.<backend>.<verb>\` set to \`auto\` the prompt is skipped and the token is auto-issued. See \`rubber-ducky settings get confirm\` for the current policy, and use \`rubber-ducky settings set confirm.<backend>.<verb> auto\` (or \`preview\`) for per-action overrides. Every issue/consume pair is audit-logged to \`wiki/log.md\`.
+Operations split into two risk classes:
+
+- **Write-soft** — drafts, reads, writes landing in the local workspace. Auto-executes.
+- **Write-hard** — sends, posts, creates, updates touching external systems. Gated at the **CLI layer**, not by skill convention.
+
+The hard-action gate:
+
+- \`rubber-ducky push | comment | transition\` are the only verbs that perform external writes. Each requires \`--confirm-token <tok>\` and consumes the token before calling the backend; without a valid token the verb exits non-zero and no external call is made.
+- \`rubber-ducky confirm request --action <backend>.<verb> --preview <text>\` issues a token. The CLI shows the preview and prompts the user — unless \`settings.confirm.<backend>.<verb>\` is \`auto\`, in which case the token is auto-issued.
+- Skills \`/push\`, \`/comment\`, \`/transition\` (plus the composers \`/link\`, \`/release\`, \`/new-ticket\`) orchestrate the request → token → write sequence.
+
+Per-action overrides:
+
+- \`rubber-ducky settings get confirm\` — read the current policy tree.
+- \`rubber-ducky settings set confirm.<backend>.<verb> auto\` (or \`preview\`) — flip a single action.
+
+Every issue/consume pair is audit-logged to \`wiki/log.md\`.
 
 ### Memory vs wiki boundary
 

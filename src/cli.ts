@@ -39,7 +39,7 @@ export function createProgram(): Command {
 
   program
     .name("rubber-ducky")
-    .description("Your AI helper in Obsidian — scaffolds vaults Claude maintains across sessions.")
+    .description("Your AI helper in Obsidian — scaffolds workspaces Claude maintains across sessions.")
     .version(VERSION, "-v, --version")
     // Output conventions, agent-native by default. Auto-JSON when stdout is
     // not a TTY; --no-json overrides for the rare piped-but-human case.

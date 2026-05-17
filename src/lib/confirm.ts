@@ -247,7 +247,7 @@ export function consumeToken(
   if (currentSession && record.sessionId && record.sessionId !== currentSession) {
     // Don't burn — the legitimate vault still needs the file.
     throw new ConfirmError(
-      "Confirm-token was issued under a different vault session and cannot be consumed here.",
+      "Confirm-token was issued under a different workspace session and cannot be consumed here.",
       "session_mismatch",
     );
   }

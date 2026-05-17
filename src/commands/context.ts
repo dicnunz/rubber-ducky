@@ -69,7 +69,7 @@ export function registerContextCommand(program: Command): void {
       const workspaceRoot = findWorkspaceRoot();
       if (!workspaceRoot) {
         exitWithError(
-          "Not inside a Rubber-Ducky vault. Run `rubber-ducky init` to create one.",
+          "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
           out,
           ExitCode.NotFound,
         );

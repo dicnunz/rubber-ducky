@@ -10,7 +10,7 @@ export function registerMigrateCommand(program: Command): void {
   program
     .command("migrate")
     .description(
-      "One-time vault upgrade: uppercase filenames, backend-scoped headers, wikilink rewrite"
+      "One-time workspace upgrade: uppercase filenames, backend-scoped headers, wikilink rewrite"
     )
     .action(async (_opts: unknown, cmd: Command) => {
       const globalOpts = cmd.parent?.opts() ?? {};
@@ -47,7 +47,7 @@ export function registerMigrateCommand(program: Command): void {
 
           if (result.alreadyMigrated) {
             clack.log.success(
-              "Vault is already up to date — nothing to migrate."
+              "Workspace is already up to date — nothing to migrate."
             );
           } else {
             if (result.filesRenamed > 0) {

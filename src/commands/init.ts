@@ -56,12 +56,12 @@ export function registerInitCommand(program: Command): void {
         }
 
         const lines = [
-          chalk.green(`✓ Created vault at ${chalk.bold(result.workspacePath)}`),
+          chalk.green(`✓ Created workspace at ${chalk.bold(result.workspacePath)}`),
           "",
           chalk.bold("Next steps:"),
           `  1. ${chalk.cyan(`cd ${path.relative(process.cwd(), fullPath) || fullPath}`)}`,
           `  2. ${chalk.cyan("claude")}  (from the terminal, or pointed here from Claude Code Desktop)`,
-          `  3. Type ${chalk.cyan("help")} once you're in to see what I can do.`,
+          `  3. Say ${chalk.cyan("hi")} once you're in — I'll get you set up.`,
           "",
           `To wire up an integration, run ${chalk.cyan("/connect <name>")} from inside Claude.`,
         ];

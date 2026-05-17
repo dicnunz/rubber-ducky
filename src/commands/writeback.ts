@@ -71,7 +71,7 @@ function registerPushCommand(program: Command): void {
   program
     .command("push")
     .description("Push a wiki task page to an external backend as a new ticket (consumes a confirm-token)")
-    .argument("<task-file>", "Path to the task page (relative to the vault root)")
+    .argument("<task-file>", "Path to the task page (relative to the workspace root)")
     .requiredOption(
       "--backend <type>",
       "Backend to push to (github | jira | asana). Must be configured in workspace.md.",
@@ -256,7 +256,7 @@ function registerCommentCommand(program: Command): void {
   program
     .command("comment")
     .description("Post a comment on an external ticket linked from a wiki task page (consumes a confirm-token)")
-    .argument("<task-file>", "Path to the task page (relative to the vault root)")
+    .argument("<task-file>", "Path to the task page (relative to the workspace root)")
     .requiredOption(
       "--backend <type>",
       "Backend to comment on (github | jira | asana). Must be configured in workspace.md.",
@@ -370,7 +370,7 @@ function registerTransitionCommand(program: Command): void {
   program
     .command("transition")
     .description("Transition a task's status in both the wiki and the linked backend (consumes a confirm-token)")
-    .argument("<task-file>", "Path to the task page (relative to the vault root)")
+    .argument("<task-file>", "Path to the task page (relative to the workspace root)")
     .requiredOption(
       "--backend <type>",
       "Backend to transition (github | jira | asana). Must be configured in workspace.md.",
@@ -484,7 +484,7 @@ function requireWorkspace(out: OutputOptions): string {
   const root = findWorkspaceRoot();
   if (!root) {
     exitWithError(
-      "Not inside a Rubber-Ducky vault. Run `rubber-ducky init` to create one.",
+      "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
       out,
       ExitCode.NotFound,
     );
@@ -516,7 +516,7 @@ function resolveAndCheckBackend(
   const config = workspace.backends.find((b) => b.type === backendName);
   if (!config) {
     exitWithError(
-      `Backend "${backendName}" is not configured in this vault. Run \`/connect ${backendName}\` first.`,
+      `Backend "${backendName}" is not configured in this workspace. Run \`/connect ${backendName}\` first.`,
       out,
       ExitCode.NotFound,
     );

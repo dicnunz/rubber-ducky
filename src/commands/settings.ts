@@ -30,7 +30,7 @@ import { exitWithError } from "../lib/cli-errors.js";
 export function registerSettingsCommand(program: Command): void {
   const settings = program
     .command("settings")
-    .description("Manage vault-level configuration (settings.json)");
+    .description("Manage workspace-level configuration (settings.json)");
 
   settings
     .command("get")
@@ -133,7 +133,7 @@ function requireWorkspace(out: OutputOptions): string {
   const root = findWorkspaceRoot();
   if (!root) {
     exitWithError(
-      "Not inside a Rubber-Ducky vault. Run `rubber-ducky init` to create one.",
+      "Not inside a Rubber-Ducky workspace. Run `rubber-ducky init` to create one.",
       out,
       ExitCode.NotFound,
     );
