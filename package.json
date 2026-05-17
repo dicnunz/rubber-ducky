@@ -19,7 +19,7 @@
     "llm wiki"
   ],
   "version": "2.1.0",
-  "description": "AI-assisted work log & second brain CLI",
+  "description": "Your AI helper in Obsidian. Spin up a vault for anything, talk to rubber-ducky about it; it remembers across sessions and acts on what you tell it.",
   "type": "module",
   "bin": {
     "rubber-ducky": "./dist/cli.js"
@@ -40,6 +40,7 @@
     "bottleneck": "^2.19.5",
     "chalk": "^5.4.1",
     "commander": "^13.1.0",
+    "jsonc-parser": "^3.3.1",
     "p-retry": "^8.0.0",
     "yaml": "^2.7.1"
   },

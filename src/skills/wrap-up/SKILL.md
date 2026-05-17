@@ -121,6 +121,30 @@ The linter agent from Step 1a has finished. Present its findings as a distinct c
 
 Don't fix the issues automatically. Surface them so the user knows; offer "Want to address any of these now?"
 
+### Step 7c — Voice-sample ingest (opt-in, gated by settings)
+
+The vault treats context capture as ongoing. If the user produced drafts,
+comments, or messages today (visible in the daily file's `## Work log` /
+`## Notes & context` sections, or in any task page activity log dated
+today), they're potentially useful voice samples for `wiki/voice.md`.
+
+Check whether the user has opted in:
+
+```bash
+rubber-ducky settings get ingest.auto_on_wrap_up
+```
+
+- If the call returns `false` (the default), **skip this step entirely**.
+  Do not offer; do not mention it. The user has explicitly chosen not to
+  spend tokens on this at wrap-up.
+- If it returns `true`, scan today's user-authored material and offer:
+  *"I saw N pieces you wrote today. Want me to ingest them as voice
+  samples? (`/ingest-writing` handles the routing.)"* On `yes`, route the
+  raw text through `/ingest-writing`.
+
+This is the only ongoing-capture hook the wrap-up skill runs. Other
+hooks (e.g. at `/onboard`) are owned by those skills.
+
 ### Step 8 — Vocabulary check (optional, non-blocking)
 
 After the daily summary is complete, check if any undefined terms came up during the day:

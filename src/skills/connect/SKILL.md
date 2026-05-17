@@ -1,116 +1,147 @@
 ---
 name: connect
-description: "Connect skill — wire an external integration into the workspace"
+description: "Connect skill — wire an external integration into the vault via the user's chosen CLI / MCP / pp-CLI"
 ---
 
 # Connect
 
-Wire an external system into this workspace as an integration. Replaces the
-older `/get-setup` skill.
+Wire an external service into this vault as an integration. Integrations come on
+demand — there is no pre-shipped registry of supported services and no built-in
+backend list. When the user wants to act on a service that isn't wired up, you
+surface the four ways to bridge to it and let them pick.
 
 ## Arguments
 
-`$ARGUMENTS` — the integration to connect. Examples:
-- A builtin: `asana`, `jira`, `github`
-- A [Printing Press](https://github.com/mvanhorn/cli-printing-press)-generated
-  CLI: `linear-pp-cli`, `slack-pp-cli`, etc.
-- Any other CLI binary on `$PATH`: `<binary-name>`
+`$ARGUMENTS` — the service to connect (e.g. `linear`, `notion`, `slack`,
+`some-internal-tool`). If empty, ask the user which service they want.
 
-If `$ARGUMENTS` is empty, ask the user which integration they want.
+## Conversational discovery
 
-## Three dispatch paths
+When `$ARGUMENTS` is set and the service isn't already wired up (no bridge doc
+at `.rubber-ducky/integrations/<name>.md`), tell the user verbatim:
 
-### Path 1 — Builtin (asana | jira | github)
+> Looks like `<service>` isn't connected yet. Four ways to wire it up:
+>
+> **(a) Official CLI** (recommended) — if `<service>` ships one (`gh`, `jira-cli`, etc.), install it; I'll bridge to it.
+> **(b) Printing-press CLI** — I generate a `<service>-pp-cli` from the API. Requires Go.
+> **(c) MCP server** — if a good MCP server exists for `<service>`, point me at it.
+> **(d) Hand-write** — you already have a custom CLI or script. Tell me what to call.
+>
+> Which fits?
 
-These have hand-written CLI subcommands and skill templates. Use the existing
-discovery/configuration flow:
+Don't prescribe; the user knows their situation. Once they pick, branch to the
+matching path below.
 
-1. **Auth.** Tell the user what env vars are needed (`ASANA_ACCESS_TOKEN` for
-   Asana; `JIRA_EMAIL` + `JIRA_API_TOKEN` + `JIRA_SERVER_URL` for Jira;
-   `gh auth login` for GitHub). Walk them through populating `.env.local`
-   if they don't already have one. **Never** accept pasted credentials in chat.
-2. **Verify connectivity.** Run `rubber-ducky backend check <type>`. If it
-   fails, work with the user to debug — usually missing env vars or wrong
-   server URL.
-3. **Discovery & configure.** Run `rubber-ducky backend configure <type>`.
-   This auto-discovers project IDs / workspace IDs / repo names and writes
-   them to `workspace.md`. For Asana, also run
-   `rubber-ducky asana configure-naming` to choose the task-page filename
-   scheme (identifier custom field, title, or GID).
-4. **Install matching skill.** The integration's ingest/push/comment skills
-   ship as templates. Run `rubber-ducky update` so the workspace picks them
-   up; the user picks "overwrite" / "new" for each as needed.
-5. **Update CLAUDE.md.** Append a line under `## Connected integrations`:
-   the integration name and a pointer to `rubber-ducky backend list` for
-   current config.
-6. **Optional initial ingest.** Offer to run `/ingest-<type>` (or its
-   `--mine` variant) to pull existing assigned work into the wiki.
+## Path (a) — Official CLI
 
-### Path 2 — pp-CLI (binary name ends in `-pp-cli`, or matches a press catalog entry)
+The user names a CLI that's already on `$PATH` (or installs one). This is the
+preferred path: rubber-ducky doesn't reinvent service-specific knowledge —
+the official CLI knows its own service best.
+
+1. **Verify the binary.** Run `which <binary>` to confirm it's reachable. If
+   not, stop and ask the user to install it (link to the project's install
+   docs).
+2. **Inspect its surface.** Run `<binary> --help` and the help text for its
+   primary list / get verbs. If a `--json` or comparable structured-output
+   flag exists, capture that — it's what rubber-ducky will pipe through to
+   produce wiki content.
+3. **Skip pasted credentials.** Tokens belong in the binary's own auth flow
+   (`gh auth login`, `jira-cli init`, etc.) or in `.env.local`. **Never**
+   accept pasted credentials in chat.
+4. **Author the bridge doc.** Continue to "Bridge doc authoring" below.
+
+## Path (b) — Printing-press CLI
 
 The [Printing Press](https://github.com/mvanhorn/cli-printing-press) generates
-agent-native Go CLIs with predictable conventions (auto-JSON on pipe, typed
-exit codes, local SQLite). Each printed CLI ships with its own per-CLI skill
-that knows how to talk to its service. Rubber-ducky's job is the bridge.
+agent-native Go CLIs (auto-JSON on pipe, typed exit codes, local SQLite). Use
+this when no official CLI exists.
 
-1. **Check binary.** Run `which <name>`. If missing, check whether the
-   press itself is installed: `which printing-press`. If neither:
-   - If Go is on `$PATH`: offer to install the press with
+1. **Check the press is installed.** Run `which printing-press`. If missing:
+   - If Go is on `$PATH`: offer to install with
      `go install github.com/mvanhorn/cli-printing-press/v4/cmd/printing-press@latest`.
    - If Go is not on `$PATH`: stop and instruct the user to install Go from
-     https://go.dev/dl, then re-run.
-   - Once the press is available, use it to print/install the requested CLI.
-2. **Inspect the CLI.** Run `<binary> --help` and the help for its main
-   list/get verbs. Run a small sample command (e.g.
-   `<binary> issues list --json | head`) to see the shape of its data — but
-   only if the user has authenticated already.
-3. **Draft a bridge guidance doc.** Create
-   `.rubber-ducky/integrations/<name>.md` (slug from binary, e.g.
-   `linear` for `linear-pp-cli`). The doc describes:
-   - How resources from the service map to wiki task pages (filename, frontmatter
-     fields including `source:`, `ref:`, status mapping)
-   - How to fetch (which CLI verbs to use)
-   - That the press installs a per-CLI skill (`/<name>`) that handles
-     service operations; rubber-ducky composes its output with
-     `rubber-ducky page create task` to write the wiki side
-   Walk the user through confirming each section. Don't make up status
-   mappings — ask the user, or read them from a sample command.
-4. **Update CLAUDE.md.** Append under `## Connected integrations`: the
-   integration name and a pointer to its bridge doc at
-   `.rubber-ducky/integrations/<name>.md`.
-5. **Update workspace.md.** Add to an `integrations:` list at the root of
-   the frontmatter (create the list if missing).
-6. **Optional initial ingest.** Offer to fetch some resources and ingest
-   into the wiki using the bridge doc's mapping.
+     [go.dev/dl](https://go.dev/dl), then re-run.
+2. **Generate the CLI.** Use the press to print/install `<service>-pp-cli`.
+3. **Inspect and sample.** Run `<service>-pp-cli --help`, then a small sample
+   command (e.g. `<service>-pp-cli issues list --json | head`) once the user
+   has authenticated.
+4. **Author the bridge doc.** Continue to "Bridge doc authoring" below.
 
-### Path 3 — Generic CLI (no `-pp-cli` suffix, not a builtin)
+## Path (c) — MCP server
 
-Same as Path 2, but skip the press-install step. The user is responsible for
-installing the binary; assume it's already on `$PATH`. If `which <name>`
-fails, abort with a helpful error.
+Some services have first-party or community MCP servers. rubber-ducky's own
+architecture is CLI-first — we don't build _on_ MCP as canonical
+infrastructure — but the user's _integration choice_ is theirs, and an MCP
+server may fit their situation better than a CLI.
+
+1. **Ask which MCP server to use.** Get its install command or URL.
+2. **Confirm Claude Code is configured to connect to it.** Point the user at
+   `claude mcp` if they haven't wired it up.
+3. **Author the bridge doc** — the doc records that this integration is
+   MCP-served and lists the tool names Claude should invoke (e.g.,
+   `mcp__service__create_resource`).
+
+## Path (d) — Hand-write
+
+The user already has a custom CLI, shell script, or wrapper.
+
+1. **Ask what to call.** Get the binary name (must be on `$PATH`) and the
+   verbs rubber-ducky should use for create / read / update / status / etc.
+2. **Verify the binary.** `which <binary>` to confirm reachability.
+3. **Author the bridge doc** — the doc records the verb mapping the skill /
+   user provided.
+
+## Bridge doc authoring (all paths converge here)
+
+Create `.rubber-ducky/integrations/<name>.md` describing:
+
+- **Transport** — which path was chosen (official CLI / pp-CLI / MCP / hand-written), and the binary or server reference.
+- **Resource → wiki mapping** — how external resources map to wiki pages: filename scheme, frontmatter fields (`source:`, `ref:`, status mapping). Don't make this up — ask the user, or read it from a sample command's output.
+- **Fetch recipes** — which CLI verbs / MCP tools fetch lists vs. single items.
+- **Write recipes** — which verbs / tools create, update, comment, transition. If write isn't supported, say so explicitly.
+- **Auth** — which env vars (in `.env.local`) or external auth flows authenticate the transport. Names only — never values.
+
+Walk the user through each section. The doc is markdown for the Agent, not
+parsed config — clarity matters more than schema.
+
+## Workspace.md and CLAUDE.md updates
+
+After the bridge doc is written:
+
+1. Add the integration name to the `integrations:` list in `workspace.md`
+   frontmatter (create the list if absent).
+2. Append a line under `## Connected integrations` in CLAUDE.md: the
+   integration name and a pointer to its bridge doc.
+
+## Optional initial pull
+
+Offer to pull a small set of resources into the wiki to validate the bridge
+doc end-to-end:
+
+> Want me to pull a few resources in so we can sanity-check the mapping?
+
+If yes, fetch a small batch via the transport's list verb and `rubber-ducky
+page create task` each as a wiki page using the bridge doc's mapping.
 
 ## What this skill does NOT do
 
-- **No credential handling.** Tokens go in `.env.local` (or via the CLI's own
-  auth, like `gh auth login`). Never accept pasted credentials.
-- **No reinventing the per-integration skill.** For pp-CLIs, the press's own
-  skill is what the user invokes for service operations. For builtins, the
-  hand-written `/ingest-asana`, `/ingest-jira`, `/ingest-github` skills
-  exist. `/connect` does not author per-operation skills generically.
-- **No YAML manifest schema.** The bridge doc is markdown guidance, not
-  parsed configuration.
+- **No credential handling.** Tokens go in `.env.local` or via the transport's own auth (`gh auth login`, etc.). Never accept pasted credentials.
+- **No prescribed transport.** The four-option prompt is the canonical entry point — even when one option looks obvious, ask. The user's situation is theirs.
+- **No hosted registry.** rubber-ducky ships no curated list of pre-wired services. Every integration is bespoke to the user's vault.
 
 ## Re-running on an existing integration
 
-If the integration is already in `workspace.md` or has a bridge doc, ask:
-"This integration is already connected — re-run setup, update the bridge
-doc, or cancel?" Never silently overwrite.
+If `.rubber-ducky/integrations/<name>.md` already exists, ask:
+
+> `<name>` is already connected — re-run setup, update the bridge doc, or cancel?
+
+Never silently overwrite.
 
 ## Output
 
-A short summary at the end:
-- What was added (workspace.md updates, bridge doc, CLAUDE.md note)
-- Where the bridge doc lives (`.rubber-ducky/integrations/<name>.md` for
-  non-builtins)
-- What's available now (per-CLI skill name; ingest command; etc.)
-- One-line next-step suggestion (typically: "Want to run an initial ingest?")
+A short summary:
+
+- Which transport was chosen
+- Where the bridge doc lives
+- Which CLAUDE.md / workspace.md sections updated
+- One-line next-step suggestion (typically: _"Want me to pull a few resources in to validate the mapping?"_)

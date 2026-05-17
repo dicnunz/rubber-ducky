@@ -1,6 +1,8 @@
 ---
 name: release
 description: "Log a release from a repo's changelog and optionally finalize the included tickets across backends"
+risk_class: hard
+confirm_action: release.finalize
 ---
 
 # Release
@@ -205,18 +207,51 @@ Show the comment + a batch confirmation table:
 | WEB-289  | → done  | → Done        | → Complete     |
 ```
 
-On `yes`, for each ticket:
+#### Step 9a — Per-ticket gating via the primitive CLI verbs
 
-1. `rubber-ducky task close <wiki-page>` (sets status: done, closed, logs to
-   daily, appends to activity log).
-2. For each backend ref present in the task's frontmatter, invoke the
-   appropriate transition + comment skill (`/transition` and `/comment`) —
-   pass `--message` so they don't ask again.
+The finalize batch is `risk_class: hard`. There is no single
+"finalize all" gate — each ticket's transition and comment is its own
+write, and each rides on the primitive CLI verbs (`rubber-ducky
+transition` and `rubber-ducky comment`). That way the batch fails
+gracefully per-ticket and every external call passes through the
+CLI-enforced gate.
 
-If any single backend write fails, log the failure but keep going on the
-remaining tickets and report all failures at the end. Don't roll back the
-wiki side — the source of truth is the wiki, and partial-finalize is better
-than no-finalize.
+For each ticket the user chose to finalize:
+
+1. **Wiki side first** — soft write, no token needed:
+   ```bash
+   rubber-ducky task close <wiki-page>
+   ```
+   (sets status: done, closed, logs to daily, appends to activity log).
+
+2. **For each backend ref present in the task's frontmatter**, issue a
+   confirm-token and invoke `rubber-ducky transition` (target = `done`),
+   then a separate token + `rubber-ducky comment` for the shared closing
+   line. Each external call goes through the CLI-enforced gate; nothing
+   is bundled.
+
+   ```bash
+   TOKEN_T=$(rubber-ducky --no-json confirm request \
+     --action <backend>.transition \
+     --preview "Finalize: $REF → done")
+   rubber-ducky --json transition <wiki-page> \
+     --backend <backend> --to done --confirm-token "$TOKEN_T"
+
+   TOKEN_C=$(rubber-ducky --no-json confirm request \
+     --action <backend>.comment \
+     --preview "Closing comment on $REF")
+   rubber-ducky --json comment <wiki-page> \
+     --backend <backend> --text "$CLOSING_COMMENT" --confirm-token "$TOKEN_C"
+   ```
+
+   Set `confirm.<backend>.transition` and `confirm.<backend>.comment`
+   to `auto` in `settings.json` ahead of time if the user wants a
+   batch-style "no prompts" finalize.
+
+If any single backend write fails, log the failure but keep going on
+the remaining tickets and report all failures at the end. The wiki
+side is already updated by `task close`; partial-finalize across
+backends is better than no-finalize.
 
 ### Step 10 — Daily and log update
 

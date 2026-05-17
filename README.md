@@ -1,26 +1,36 @@
-# Rubber-Ducky
+# rubber-ducky
 
-> A typed, queryable, Obsidian-native memory layer for Claude, with bidirectional sync to your work tools.
+> **Your AI helper in Obsidian.**
+>
+> Spin up a vault for anything — work, a project, your life — and talk to rubber-ducky about it. It remembers across sessions and acts on what you tell it. You can ignore the vault; rubber-ducky doesn't.
 
-Rubber-Ducky turns an Obsidian vault into a persistent workspace that [Claude Code](https://claude.ai/claude-code) maintains across sessions. Talk to Claude throughout the day — about what you're working on, what you should work on next, what you finished yesterday — and it keeps your structured work log in sync behind the scenes.
+`rubber-ducky` creates per-context [Obsidian](https://obsidian.md/)-compatible vaults that [Claude Code](https://claude.ai/claude-code) maintains across sessions. You talk to Claude; Claude calls deterministic `rubber-ducky` CLI verbs that update typed markdown files in the vault. The same CLI-first pattern extends outward — when you ask rubber-ducky to act on an external service (a ticket tracker, a chat tool, a repo), it bridges to whichever CLI you've wired up.
 
-Three architectural commitments make this work:
+**Claude is the brain, CLIs are the hands.** The vault is plain markdown you can open in any editor.
 
-- **Structured frontmatter as a contract.** Every page has a known schema. Claude reads pages as typed data, not fuzzy text — so it can answer *"show me everything in-progress that's due this week"* as a deterministic query instead of a hopeful search.
-- **Obsidian-native conventions.** Wikilinks, daily pages, controlled vocabulary, graph view. You don't learn Rubber-Ducky — you use Obsidian, and Rubber-Ducky respects how Obsidian already works.
-- **CLI as Claude's contract.** A testable, deterministic command surface between Claude Code and the filesystem. Mechanical operations (create a page, update status, log an entry) take 50–200ms and cost zero tokens. Claude does the thinking; the CLI does the bookkeeping.
+## Demo
 
-See [Architecture](./docs/architecture.md) for why these three pillars and what each buys you.
+Two ~40-second walkthroughs of the same product in two different vaults — proof that the same verbs and the same vault shape work whatever the context.
 
-## Who is this for?
+<!-- DEMO GIFS — placeholder while assets are recorded.
 
-Engineers, researchers, and knowledge workers who already spend real time with an AI assistant and want that assistant to have a persistent, structured memory of their work — one that survives across sessions, integrates with the tools they already use (Jira, Asana, GitHub), and stays readable as plain markdown in Obsidian.
+Asset checklist (recorded after the verification smoke-test passes):
 
-If you want Claude to remember what you told it yesterday, know what's on your plate today, and keep the thread across a dozen context switches — this is for you. If you just want a nicer notes app, it's probably overkill.
+- `docs/demo/engineering-day.gif` — engineering vault: `good morning` brief → start auth bug task → recall yesterday's trace → close + draft update.
+- `docs/demo/engineering-day.md`  — full transcript.
+- `docs/demo/saturday-morning.gif` — boat vault: `good morning` brief → start fuel-filter task → recall procedure from last September → set future reminder → close + surface frequency pattern → capture follow-up.
+- `docs/demo/saturday-morning.md` — full transcript.
 
-## Quickstart
+Generic tool names in both (no specific ticket tracker / supplier / marina). Layout-agnostic.
+-->
 
-Prerequisites: [Node.js 18+](https://nodejs.org/), [Obsidian](https://obsidian.md/), and [Claude Code](https://claude.ai/claude-code) authenticated.
+| Engineering day (vault: `work`) | Saturday morning (vault: `boat`) |
+| :-----------------------------: | :------------------------------: |
+| _GIF coming soon_               | _GIF coming soon_                |
+
+## Install
+
+Prerequisites: [Node.js 18+](https://nodejs.org/) and [Claude Code](https://claude.ai/claude-code) authenticated. Obsidian is recommended for browsing the vault but not required.
 
 ```bash
 git clone https://github.com/brandtam/rubber-ducky.git
@@ -29,53 +39,77 @@ npm install
 npm run build
 npm link                          # makes `rubber-ducky` available globally
 
-rubber-ducky init my-work-log     # silent — creates a minimal workspace in seconds
+rubber-ducky init my-vault        # creates a fresh vault — works for anything
+cd my-vault
+claude                            # start Claude Code in the vault
 ```
+
+Inside Claude, type `help` to see what rubber-ducky can do, or just start talking — say `good morning`, describe a task you're starting, or paste raw material (a draft, an email, an article) and ask it to learn from it.
 
 To uninstall the global command later: `npm unlink -g rubber-ducky`.
 
-Open `my-work-log/` in Obsidian as a vault, then:
+## Supported surfaces
+
+The CLI-first architecture needs Claude to have shell access to the machine where `rubber-ducky` is installed. That works on:
+
+- **Claude Code CLI** — primary supported surface.
+- **Claude Code Desktop** (the "Code" mode in Anthropic's desktop app) — same runtime, fully supported.
+- **Obsidian + Terminal plugin** — an optional visual chrome over Claude Code. The vault is browsable in Obsidian's editor; `claude` runs in an in-Obsidian terminal pane. Type `help` once you're in Claude to see how to set this up.
+
+Not supported in v1: Claude Cowork mode (no host-machine shell access) or vault-only use without a Claude session.
+
+## Configuration
+
+Vault-level settings live in `settings.json` (JSONC) at the vault root, alongside `workspace.md`. They're mutated via CLI verbs, not hand-edits, so values stay validated and changes are audit-logged:
 
 ```bash
-cd my-work-log
-claude                            # start Claude Code in your workspace
+rubber-ducky settings get <path>            # read a setting (e.g. ingest.auto_on_wrap_up)
+rubber-ducky settings set <path> <value>    # write a setting (type-validated)
+rubber-ducky settings enable <feature>      # convenience for boolean-flip on
+rubber-ducky settings disable <feature>     # convenience for boolean-flip off
 ```
 
-Inside Claude Code:
+Skills surface these in natural language too — `"stop ingesting"` maps to `rubber-ducky settings disable ingest.auto_on_wrap_up`.
 
-```
-good morning                          # creates today's daily page and gives you a prioritized brief
-/start-project "Personal finances"    # create a project page; then /add-data-source wires up sources
-/connect asana                        # (optional, later) wire up an integration — Asana, Jira, GitHub,
-                                      # or any Printing Press *-pp-cli (Linear, Slack, Discord, …)
-```
+### Hybrid action confirmation
 
-Talk to Claude about your work throughout the day; it handles the bookkeeping. Integrations and per-project data sources are added on demand — a workspace with no integrations is a perfectly valid daily log.
+Operations split into two risk classes:
 
-For the full walkthrough see [Getting started](./docs/getting-started.md).
+- **Write-soft** (drafts, reads, local-vault writes) — auto-execute.
+- **Write-hard** (sends, posts, creates, updates touching external systems) — preview-then-confirm by default.
+
+Enforcement is CLI-level. Hard-action commands (`rubber-ducky push`, `comment`, `transition`) require `--confirm-token <tok>` and consume the token internally before invoking the backend; without a valid token the verb exits non-zero **and no external call is made**. Tokens come from `rubber-ducky confirm request`, which prompts the user with a structured preview (or auto-issues if `settings.confirm.<descriptor>` is `auto`). Higher-level skills (`/link`, `/release`, `/new-ticket`) compose the primitive verbs, so each external write inherits the same gate.
+
+Per-action overrides under `confirm.*` let power users say _"always auto-confirm Jira comments"_ or _"always preview Slack DMs."_
+
+## Integrations
+
+Integrations are added on demand, not pre-wired. When you ask rubber-ducky to act on an unwired service, `/connect` surfaces four options inline:
+
+1. **Official CLI** (recommended) — if the service ships one (`gh`, `jira-cli`, etc.), install it and rubber-ducky bridges to it.
+2. **Printing-press CLI** — generate a `<service>-pp-cli` from the API (requires Go).
+3. **MCP server** — point rubber-ducky at a service's MCP server if one fits your situation.
+4. **Hand-write** — you already have a custom CLI or script. Tell rubber-ducky what to call.
+
+You pick the mechanism that fits. The bridge doc at `.rubber-ducky/integrations/<name>.md` is what makes them all interchangeable.
 
 ## Documentation
 
 - **[Getting started](./docs/getting-started.md)** — install, create a workspace, first-day walkthrough.
-- **Integrations** — [Asana](./docs/integrations/asana.md) · [Jira](./docs/integrations/jira.md) · [GitHub](./docs/integrations/github.md) · [Printing Press CLIs](./docs/integrations/pp-cli.md) (Linear, Slack, Discord, …).
 - **[CLI reference](./docs/cli-reference.md)** — every `rubber-ducky` command with examples.
-- **[Skills reference](./docs/skills-reference.md)** — every Claude Code skill grouped by workflow. Most skills are workspace-scoped (productivity, memory ops); a smaller engineering set is repo-scoped and installs once per repo you check out under `<vault>/repos/`.
-- **[Architecture](./docs/architecture.md)** — the three-layer model, why REST over MCP, the CLI-vs-Claude split.
+- **[Skills reference](./docs/skills-reference.md)** — every Claude Code skill grouped by workflow.
+- **[Architecture](./docs/architecture.md)** — the three-layer model, why CLI-first, the Claude-vs-CLI split.
 - **[Contributing](./docs/contributing.md)** — add a backend, write a skill, testing conventions.
-
-Once a workspace exists, end-to-end **walkthroughs** ship into it under `examples/` — `personal-finances.md` (wiring up bank/credit/income data via PP) and `telegram-ingest.md` (ad-hoc capture via a Telegram bot). Open them in Obsidian, or ask Claude to walk you through one.
 
 ## Background
 
-The name comes from [rubber duck debugging](https://en.wikipedia.org/wiki/Rubber_duck_debugging). The project started after a shoulder surgery forced me off the keyboard — I was coding entirely through speech-to-text with Claude Code, narrating my work like talking to a rubber duck that actually talked back. It worked, but the context evaporated at the end of every session. That's when I discovered what Andrej Karpathy calls the [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern — using Obsidian as a persistent workspace that the AI maintains across sessions.
-
-I had such a good experience with the pattern that I decided to build a tool around it: CLI commands handle the mechanical work (creating pages, updating frontmatter, rebuilding indexes) at zero token cost, while Claude Code skills handle the intelligent work (morning briefs, end-of-day summaries, PRD authoring) using the workspace as context.
+The name comes from [rubber duck debugging](https://en.wikipedia.org/wiki/Rubber_duck_debugging). The project started after a shoulder surgery forced its author off the keyboard — coding entirely through speech-to-text, narrating work like talking to a rubber duck that actually talked back. The pattern worked, but the context evaporated at the end of every session. That's when Andrej Karpathy's [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern surfaced — use an Obsidian vault as persistent context the AI maintains across sessions — and rubber-ducky took shape around it.
 
 ## Acknowledgments
 
-Rubber-Ducky is a direct implementation of the [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern described by [Andrej Karpathy](https://github.com/karpathy). The core insight — that LLMs should maintain the wiki while humans curate sources and ask questions — shapes every design decision in this project.
+`rubber-ducky` is a direct implementation of the [LLM Wiki](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f) pattern described by [Andrej Karpathy](https://github.com/karpathy). The core insight — that LLMs should maintain the wiki while humans curate sources and ask questions — shapes every design decision in this project.
 
-Several of the Claude Code skills in this project were inspired by and adapted from [Matt Pocock's skills collection](https://github.com/mattpocock/skills) — a curated set of reusable agent commands for planning, development, and knowledge work. If you're building your own Claude Code workflows, his repo is a great place to start.
+Several of the Claude Code skills are inspired by and adapted from [Matt Pocock's skills collection](https://github.com/mattpocock/skills) — a curated set of reusable agent commands for planning, development, and knowledge work.
 
 ## License
 

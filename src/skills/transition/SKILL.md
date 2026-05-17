@@ -1,6 +1,8 @@
 ---
 name: transition
 description: "Transition skill — sync status across wiki and backend"
+risk_class: hard
+confirm_action: transition.apply
 ---
 
 # Transition
@@ -29,9 +31,9 @@ If the target status has no valid transition path from `current` in the backend 
 
 Some statuses are wiki-only and have no backend equivalent (e.g., `pending`, `deferred` in many backends). For those, transition the wiki only and note in the preview that the backend is unchanged.
 
-### Step 4 — Show write-back preview
+### Step 4 — Decide the transition route, then act
 
-Show a structured preview before any external write:
+Build the structured preview:
 
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -41,38 +43,49 @@ Task:    [[<task title>]]
 Wiki:    <current> → <target>
 Backend: <name> (<ref>) — <native-from> → <native-to>
          [or: wiki-only; backend unchanged]
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Confirm? (yes / no)
 ```
 
-**Nothing is written until the user says yes.**
+**Branch A — Wiki-only (no backend touched).** Soft write. Ask the
+user once: *"This transition won't touch any backend — proceed
+wiki-only?"* On `yes`, update the wiki status via
+`rubber-ducky frontmatter set`, then append an audit-log entry so the
+trail records the gate-bypass rationale:
 
-### Step 5 — Execute the transition
-
-After confirmation:
-
-1. If the task has a backend reference AND the backend supports the transition: use the backend's transition capability with the native status name from Step 3.
-2. Update the wiki task page status via CLI:
-   ```
-   rubber-ducky frontmatter set <task-file> status <target-status>
-   rubber-ducky frontmatter set <task-file> updated <now-iso>
-   ```
-3. If the target status is `done`, also set:
-   ```
-   rubber-ducky frontmatter set <task-file> closed <now-iso>
-   ```
-
-### Step 6 — Log the transition
-
-Append an audit entry to `wiki/log.md`:
+```bash
+rubber-ducky frontmatter set <task-file> status <target>
+rubber-ducky frontmatter set <task-file> updated "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+rubber-ducky log append "[transition] wiki-only ($CURRENT → $TARGET) — no backend touched, user confirmed"
 ```
-rubber-ducky log append "[write-back] transition → <backend> (<ref>): <from> → <to>"
+
+**Branch B — Backend-touching.** Hard write, fully gated by the CLI.
+Request a confirm-token and invoke `rubber-ducky transition`, which
+consumes the token, calls the backend, updates wiki status (and
+`closed` if target is `done`), and appends the audit-log line:
+
+```bash
+TOKEN=$(rubber-ducky --no-json confirm request \
+  --action <backend>.transition \
+  --preview "$PREVIEW_TEXT")
+
+rubber-ducky --json transition <task-file> \
+  --backend <backend> \
+  --to <target> \
+  --confirm-token "$TOKEN"
 ```
+
+A missing / expired / action-mismatched token causes the verb to exit
+non-zero **before** any external call, so an unconfirmed transition
+cannot land in the backend.
+
+### Step 5 — Verify the outcome
+
+The CLI's JSON output carries `previousStatus` / `newStatus`. Report
+both to the user. If `closed` was stamped (target was `done`), surface
+it.
 
 ## Rules
 
-- Backend transition fails → don't update wiki status (the user should know the external state is still old).
-- Backend has no valid path from current to target → present alternatives, don't force an invalid call.
-- Status is wiki-only (no backend mapping) → update wiki, leave backend untouched, note in preview.
+- Backend transition fails → wiki status stays unchanged (the CLI verb refuses to write the wiki side when the backend call errors).
+- Backend has no valid path from current to target → present alternatives in the preview, don't force an invalid call.
+- Wiki-only transition → require explicit confirmation before applying, and log the bypass with `[transition] wiki-only ...` so the trail records why no token was consumed.

@@ -1,6 +1,8 @@
 ---
 name: push
 description: "Push skill — draft, preview, push, back-link, audit"
+risk_class: hard
+confirm_action: push.create
 ---
 
 # Push
@@ -48,9 +50,13 @@ If the draft contains `NEEDS_INPUT` placeholders (fields the agent couldn't infe
 
 The "ship it" shortcut accepts whatever defaults the agent picked.
 
-### Step 5 — Show structured preview
+### Step 5 — Request a confirm-token and call the CLI gate
 
-Before any external write, show the full ticket as it will be created:
+This skill is `risk_class: hard`. The external write is performed
+exclusively via `rubber-ducky push`, which consumes the confirm-token
+internally — there is no way to bypass the gate.
+
+Build the structured preview as plain text:
 
 ```
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -64,37 +70,73 @@ Priority:    <priority>
 Labels:      <tags + repo label>
 Description:
   <first 200 chars>...
-
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Confirm? (yes / no / edit)
 ```
 
-**One confirmation covers the full push** — the create call, frontmatter update, and back-link comments. Don't re-ask partway through.
+Request the token (the CLI surfaces the preview and prompts the user
+unless `settings.confirm.<backend>.push` is `auto`):
 
-### Step 6 — Execute the push
+```bash
+TOKEN=$(rubber-ducky --no-json confirm request \
+  --action <backend>.push \
+  --preview "$PREVIEW_TEXT")
+```
 
-After confirmation, use the backend's push capability to create the ticket. Capture the new ref returned by the backend.
+If the command exits non-zero, the user declined or the call failed — stop
+here and tell the user the push did not happen. **One confirmation covers
+the full push** (the create call, frontmatter update, and back-link
+comments). Don't re-ask partway through.
 
-### Step 7 — Update wiki frontmatter
+### Step 6 — Execute the push via `rubber-ducky push`
 
-Update the task page:
-- `<backend>_ref` set to the new ticket's identifier
-- `pushed` set to the current ISO timestamp
-- If pushing to Jira: also set `jira_needed: yes` (overrides any prior value, since pushing implies "yes, Jira was needed")
+Invoke the CLI verb with the token. The verb consumes the token, calls
+the backend, stamps `<backend>_ref` / `pushed` / `updated` on the wiki
+task page, and appends the audit-log line. If the token is missing,
+expired, or bound to a different action, the verb exits non-zero **and
+no external call is made** — the gate is at the CLI layer, not in this
+markdown.
+
+```bash
+rubber-ducky --json push <task-file> \
+  --backend <backend> \
+  --confirm-token "$TOKEN"
+```
+
+Capture the new ref and URL from the JSON response. If the push fails
+(any non-zero exit), surface the error to the user; do not retry without
+a fresh token.
+
+### Step 7 — Wiki frontmatter is already updated by the CLI
+
+`rubber-ducky push` set `<backend>_ref`, `pushed`, and `updated`
+itself. For Jira pushes it also **forces** `jira_needed: yes`
+regardless of any prior value — the act of pushing settles the
+"was Jira needed?" question. No manual frontmatter edits needed.
 
 ### Step 8 — Post back-link comments if cross-referenced
 
-If the source task originated in one backend (e.g., an Asana intake) and was just pushed to another (e.g., Jira), post a one-line cross-reference comment:
-- On the source ticket: a comment with the new ticket's URL
-- On the new ticket: a comment with the source ticket's URL
+If the source task originated in one backend (e.g., an Asana intake)
+and was just pushed to another (e.g., Jira), post a one-line cross-
+reference comment on each side. Each comment is itself a hard write and
+needs its own gate — issue a fresh token for each and invoke
+`rubber-ducky comment`:
 
-This keeps the audit trail bidirectional. Comments are URL-only — no commentary.
+```bash
+TOKEN=$(rubber-ducky --no-json confirm request --action <source-backend>.comment --preview "Back-link to $NEW_REF")
+rubber-ducky --json comment <source-task-file> \
+  --backend <source-backend> \
+  --text "$NEW_URL" \
+  --confirm-token "$TOKEN"
+```
+
+Repeat for the new side. Comments are URL-only — no commentary.
 
 ### Step 9 — Audit log + index rebuild
 
+The `push` CLI already appended its own `[write-back] push → ...` line.
+You only need to rebuild the index:
+
 ```
-rubber-ducky log append "[write-back] push → <backend> (<ref>)"
 rubber-ducky index rebuild
 ```
 

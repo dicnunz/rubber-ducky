@@ -1,6 +1,7 @@
 ---
 name: lint
 description: "Workspace linter skill — health and consistency checks"
+risk_class: soft
 ---
 
 # Lint

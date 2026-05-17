@@ -1,6 +1,7 @@
 ---
 name: reconcile
 description: "Reconcile skill — surface wiki/backend differences"
+risk_class: soft
 ---
 
 # Reconcile

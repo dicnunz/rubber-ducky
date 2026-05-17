@@ -26,6 +26,10 @@ import { registerMergeCommand } from "./commands/merge.js";
 import { registerTriageCandidatesCommand } from "./commands/triage-candidates.js";
 import { registerPpCommand } from "./commands/pp.js";
 import { registerWorkspaceCommand } from "./commands/workspace.js";
+import { registerSettingsCommand } from "./commands/settings.js";
+import { registerConfirmCommand } from "./commands/confirm.js";
+import { registerContextCommand } from "./commands/context.js";
+import { registerWritebackCommands } from "./commands/writeback.js";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -36,7 +40,7 @@ export function createProgram(): Command {
 
   program
     .name("rubber-ducky")
-    .description("AI-assisted work log & second brain CLI")
+    .description("Your AI helper in Obsidian — scaffolds vaults Claude maintains across sessions.")
     .version(VERSION, "-v, --version")
     // Output conventions, agent-native by default. Auto-JSON when stdout is
     // not a TTY; --no-json overrides for the rare piped-but-human case.
@@ -70,6 +74,10 @@ export function createProgram(): Command {
   registerTriageCandidatesCommand(program);
   registerPpCommand(program);
   registerWorkspaceCommand(program);
+  registerSettingsCommand(program);
+  registerConfirmCommand(program);
+  registerContextCommand(program);
+  registerWritebackCommands(program);
 
   return program;
 }

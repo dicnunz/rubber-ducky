@@ -1,6 +1,7 @@
 ---
 name: pull-active
 description: "Pull-active skill — refresh active tasks from backends"
+risk_class: soft
 ---
 
 # Pull Active

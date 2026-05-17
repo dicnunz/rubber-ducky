@@ -5,14 +5,17 @@ import {
   generateWorkspaceMd,
   generateClaudeMd,
   generateClaudeSettings,
+  generateContextPageTemplates,
   generateGitignore,
   generateBackendSkills,
   generateReferenceFiles,
+  VAULT_SETTINGS_TEMPLATE,
   type BackendConfig,
   type IngestScope,
   type IntakeConfig,
   type RepoLabel,
 } from "./templates.js";
+import { SETTINGS_FILENAME } from "./settings.js";
 import { getBundledTemplates, getBundledObsidianConfig, getBundledExamples } from "./update.js";
 import { summarizeArray, type ArrayEnvelope } from "./output.js";
 
@@ -188,12 +191,28 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
     { name: "workspace.md", content: generateWorkspaceMd(templateOpts) },
     { name: "CLAUDE.md", content: generateClaudeMd(templateOpts) },
     { name: ".gitignore", content: generateGitignore() },
+    // Vault-level settings: confirm-policy, ingest controls, and any future
+    // vault-level knob. Generated at init so users never see a "settings
+    // missing" error and can immediately tune defaults. Inline comments in
+    // the template explain each key.
+    { name: SETTINGS_FILENAME, content: VAULT_SETTINGS_TEMPLATE },
   ];
 
   for (const file of coreFiles) {
     const filePath = path.join(targetDir, file.name);
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, file.content, "utf-8");
+  }
+
+  // Scaffold ongoing-context-capture pages. The `/ingest-writing` skill
+  // appends to these throughout the vault's lifetime; pre-creating them
+  // means the user (and the Agent) can see the schema from day one rather
+  // than discovering it lazily on first paste.
+  const contextPages = generateContextPageTemplates();
+  for (const page of contextPages) {
+    const pagePath = path.join(targetDir, page.relativePath);
+    fs.mkdirSync(path.dirname(pagePath), { recursive: true });
+    fs.writeFileSync(pagePath, page.content, "utf-8");
   }
 
   // Install bundled skills, references, and settings. No backends are
@@ -204,6 +223,7 @@ export async function createWorkspace(opts: WorkspaceOptions): Promise<Workspace
     workspacePath: targetDir,
     filesCreated: [
       ...coreFiles.map((f) => f.name),
+      ...contextPages.map((p) => p.relativePath),
       ...installed.bundled,
       ...installed.skills,
       ...installed.refs,
