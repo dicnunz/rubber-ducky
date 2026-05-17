@@ -10,7 +10,7 @@ A scaffolding tool that creates per-context **Workspaces** — Obsidian vaults t
 
 **Workspace**:
 One Obsidian vault that holds one context's wiki, schema, and config. A user typically has several (e.g. work, personal, shared). A shared **Workspace** is **turn-based async** — multiple people may write to it across time, but never concurrently. Sync is delegated to a file-sync layer (Dropbox, Obsidian Sync); git is for backup, not collaboration.
-_Avoid_: Vault (use only when speaking strictly about Obsidian), instance, project (in this codebase, "project" means something narrower — a page under `wiki/projects/`).
+_Avoid_: Vault — the README uses "vault" to meet Obsidian users where they are, but everywhere else (CLI output, error messages, generated wiki content, CLAUDE.md) use Workspace. Also avoid: instance, project (in this codebase, "project" means something narrower — a page under `wiki/projects/`).
 
 **Agent**:
 The AI assistant (Claude Code) that reads and writes the wiki within a single Workspace's session.

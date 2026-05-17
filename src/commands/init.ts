@@ -60,10 +60,10 @@ export function registerInitCommand(program: Command): void {
           "",
           chalk.bold("Next steps:"),
           `  1. ${chalk.cyan(`cd ${path.relative(process.cwd(), fullPath) || fullPath}`)}`,
-          `  2. ${chalk.cyan("claude")}`,
-          `  3. Type ${chalk.cyan("good morning")} to start your first day`,
+          `  2. ${chalk.cyan("claude")}  (from the terminal, or pointed here from Claude Code Desktop)`,
+          `  3. Say ${chalk.cyan("hi")} once you're in — I'll get you set up.`,
           "",
-          `To wire up an integration (Asana, Jira, GitHub, or any pp-CLI), run ${chalk.cyan("/connect <name>")} from inside Claude.`,
+          `To wire up an integration, run ${chalk.cyan("/connect <name>")} from inside Claude.`,
         ];
         console.log(lines.join("\n"));
       } catch (error) {

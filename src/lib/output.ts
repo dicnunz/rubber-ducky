@@ -148,3 +148,31 @@ export function resolveOutputOptions(
     humanReadable,
   };
 }
+
+/**
+ * Walk a commander Command up to the root and resolve global options from
+ * there. Subcommand modules that nest two or three levels deep would
+ * otherwise duplicate `cmd.parent?.parent?.parent?.opts()` chains —
+ * brittle to commander structure changes and silently broken when a
+ * level is added. Use this anywhere a leaf action needs the root-level
+ * `--json` / `--verbose` flags.
+ */
+interface CommanderLike {
+  parent?: CommanderLike | null;
+  opts?: () => Record<string, unknown>;
+}
+
+export function resolveOutputFromAnyDepth(
+  cmd: CommanderLike | null | undefined,
+): OutputOptions {
+  // Walk to the root by following `.parent` until null. The root is where
+  // the program-level flags (`--json`, `--verbose`) live, regardless of
+  // how deeply nested the leaf action is.
+  let cursor: CommanderLike | null | undefined = cmd;
+  while (cursor?.parent) {
+    cursor = cursor.parent;
+  }
+  const opts =
+    cursor && typeof cursor.opts === "function" ? cursor.opts() : {};
+  return resolveOutputOptions(opts);
+}

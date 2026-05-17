@@ -47,3 +47,5 @@ tmp/
 # the working tree silently.
 var-folders-*/
 private-var-folders-*/
+
+*external-inspiration

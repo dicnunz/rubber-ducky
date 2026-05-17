@@ -1,6 +1,7 @@
 ---
 name: query
 description: "Query skill — natural language work history search via work-historian agent"
+risk_class: soft
 ---
 
 # Query

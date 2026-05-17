@@ -1,6 +1,8 @@
 ---
 name: new-ticket
 description: "Create a new ticket from scratch — intake backend first, mirror downstream after"
+risk_class: hard
+confirm_action: new-ticket.create
 ---
 
 # New Ticket
@@ -140,37 +142,57 @@ Confirm? (yes / no / edit)
 
 Nothing is written before the user says yes.
 
-### Step 6 — Create the ticket in the primary backend
+### Step 6 — Create the wiki page locally, then push via the gated CLI
 
-On `yes`, use the appropriate backend MCP / API to create the ticket:
-- **Asana** → `mcp__asana__create_tasks` with `default_project:
-  <primary_project>`
-- **Jira** → backend client `createIssue` against `<primary_project>`
-- **GitHub** → `gh issue create --repo <primary_project>` (or PR via
-  matching flow)
+`/new-ticket` reverses the historical "create externally first, ingest
+second" flow: instead it creates the wiki task page locally and then
+calls `rubber-ducky push` to externalize it. This means the external
+create rides on the existing `push` gate — one CLI-enforced primitive,
+zero new write paths.
 
-Capture the new ticket's identifier and URL.
+1. **Create the wiki page locally** (no external write yet):
 
-**Backends with intake-form automations:** some workspaces have Smartsheet
-or similar tooling that rewrites fields after creation (status reset,
-identifier assignment). If the user's intake involves that, expect a brief
-delay and a possible field override; mention it in the confirmation summary
-so the user isn't surprised, and offer a follow-up `update_tasks` call if
-the override is the wrong shape.
+   ```bash
+   rubber-ducky page create task "<title>"
+   ```
 
-### Step 7 — Ingest to the wiki
+   The page lands at `wiki/tasks/<slug>.md` with the description and
+   any tags / priority you elicited in Steps 2–3 set in frontmatter.
 
-Run the appropriate ingest skill against the new ticket so the wiki gets a
-task page with the right frontmatter, daily-page entry, and `log.md` line:
+2. **Issue a confirm-token for the push.** The descriptor is
+   `<primary_backend>.push` so per-action overrides in
+   `settings.confirm.<primary_backend>.push` apply:
 
-- `/ingest-asana <permalink>` (Asana primary)
-- `/ingest-jira <key>` (Jira primary)
-- `/ingest-github <number>` (GitHub primary)
+   ```bash
+   TOKEN=$(rubber-ducky --no-json confirm request \
+     --action <primary_backend>.push \
+     --preview "$PREVIEW_TEXT")
+   ```
 
-The ingest skill handles the index rebuild and audit log — reuse its output;
-don't duplicate.
+3. **Push** — consumes the token, calls the backend, stamps
+   `<primary_backend>_ref` / `pushed` / `updated`, audit-logs:
 
-### Step 8 — Offer to mirror (if mirror_to is configured)
+   ```bash
+   rubber-ducky --json push wiki/tasks/<slug>.md \
+     --backend <primary_backend> \
+     --confirm-token "$TOKEN"
+   ```
+
+   A missing / expired / action-mismatched token causes `push` to exit
+   non-zero **before** any external call.
+
+Capture the new ticket's identifier and URL from `push`'s JSON output
+(`ref`, `url`).
+
+**Backends with intake-form automations:** some workspaces have
+Smartsheet or similar tooling that rewrites fields after creation
+(status reset, identifier assignment). If the user's intake involves
+that, expect a brief delay and a possible field override; mention it
+in the confirmation summary so the user isn't surprised, and offer a
+follow-up `update_tasks` call manually if the override is the wrong
+shape.
+
+### Step 7 — Offer to mirror (if mirror_to is configured)
 
 If `intake.mirror_to` is set in workspace.md, ask:
 
@@ -186,13 +208,17 @@ If `intake.mirror_to` is set in workspace.md, ask:
 
 If `mirror_to` is unset, skip this step entirely.
 
-### Step 9 — Audit log
+### Step 8 — Summary audit log
 
-```
+`push` already appended its own `[write-back] push → ...` line. Add a
+summary that names this as a `/new-ticket` invocation so future
+investigation can find it via grep:
+
+```bash
 rubber-ducky log append "[new-ticket] <primary_backend> (<ref>) — created via /new-ticket; mirror: <yes/no/later/none>"
 ```
 
-### Step 10 — Redirect to active task
+### Step 9 — Redirect to active task
 
 Read `active_task` on today's daily page; if set, end with a one-liner
 pointing back. Otherwise omit.

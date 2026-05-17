@@ -1,6 +1,8 @@
 ---
 name: link
 description: "Link skill — create same-backend relationships between tickets"
+risk_class: hard
+confirm_action: link.create
 ---
 
 # Link
@@ -42,9 +44,15 @@ If the tasks use different backends or have no backend reference, inform the use
 
 Read `workspace.md` to confirm the backend is configured.
 
-### Step 4 — Show write-back preview
+### Step 4 — Create the relationship via the gated primitives
 
-**MANDATORY**: Before executing ANY external write, show a structured preview:
+This skill is `risk_class: hard` and composes two primitive writes —
+one on each side of the link. Each write goes through the CLI gate
+(`rubber-ducky comment` for GitHub-style cross-reference comments;
+`rubber-ducky link` is not a v1 primitive yet for Jira / Asana, see
+"Linking on Jira and Asana" below for the documented gap).
+
+Build the preview as plain text:
 
 ```
 Action:  link
@@ -54,29 +62,43 @@ Target:  <ref-b>
 Type:    <relationship>
 ```
 
-Ask the user to confirm: "Create this link? (yes/no)"
+#### GitHub
 
-**Do NOT proceed without explicit confirmation.**
+The link is two cross-reference comments. Each comment is its own hard
+write — issue a fresh confirm-token and invoke `rubber-ducky comment`
+twice:
 
-### Step 5 — Create the relationship in the backend
+```bash
+TOKEN_A=$(rubber-ducky --no-json confirm request \
+  --action github.comment \
+  --preview "Link comment on $REF_A: Related: $RELATIONSHIP $REF_B")
+rubber-ducky --json comment <wiki-task-a> \
+  --backend github \
+  --text "Related: $RELATIONSHIP #$REF_B_NUMBER" \
+  --confirm-token "$TOKEN_A"
 
-Only after confirmation, use the appropriate backend API:
-
-**GitHub**: Add a cross-reference comment on both issues:
+TOKEN_B=$(rubber-ducky --no-json confirm request \
+  --action github.comment \
+  --preview "Link comment on $REF_B: Related: $INVERSE_RELATIONSHIP $REF_A")
+rubber-ducky --json comment <wiki-task-b> \
+  --backend github \
+  --text "Related: $INVERSE_RELATIONSHIP #$REF_A_NUMBER" \
+  --confirm-token "$TOKEN_B"
 ```
-gh issue comment <number-a> --body "Related: <relationship> #<number-b>"
-gh issue comment <number-b> --body "Related: <inverse-relationship> #<number-a>"
-```
 
-**Jira**: Use the Atlassian Remote MCP to create an issue link:
-- Link type: map relationship to Jira link type (blocks → Blocks, relates-to → Relates, duplicates → Duplicate)
-- Inward issue: ref-a
-- Outward issue: ref-b
+Both writes are CLI-enforced; an unconfirmed call cannot land a comment.
 
-**Asana**: Use the Asana MCP to set a dependency:
-- blocks/blocked-by → `addDependency` / `addDependent`
-- relates-to → add a comment on both tasks noting the relationship
-- duplicates → mark as duplicate if supported, otherwise comment
+#### Linking on Jira and Asana (acknowledged gap)
+
+Native issue-link types (Jira "Blocks", Asana dependencies, etc.) do
+not have a v1 `rubber-ducky link` primitive. For these backends, fall
+back to **two `rubber-ducky comment` calls** that note the relationship
+in body text — losing the native typed link in exchange for keeping
+every external write under the CLI gate. Surface this explicitly to
+the user before proceeding so they can choose: *"Jira/Asana don't have
+a CLI-gated typed-link primitive yet. I can mark the relationship via
+comments on both tickets, or you can run the native link manually
+through the UI. Which?"*
 
 ### Step 6 — Update both wiki task pages
 
@@ -97,10 +119,13 @@ Inverse mapping:
 - relates-to ↔ relates-to
 - duplicates ↔ duplicated-by
 
-### Step 7 — Log and rebuild
+### Step 7 — Summary audit log + rebuild
 
-1. Append an audit entry to `wiki/log.md`:
-   ```
-   rubber-ducky log append "[write-back] link → <backend> (<ref-a> <relationship> <ref-b>)"
-   ```
-2. Run `rubber-ducky index rebuild` to update the index
+Each underlying `rubber-ducky comment` already wrote its own
+`[write-back] comment → ...` line. Append a summary that ties the pair
+together, then rebuild the index:
+
+```bash
+rubber-ducky log append "[link] <backend> (<ref-a> <relationship> <ref-b>) — created via 2 gated comments"
+rubber-ducky index rebuild
+```

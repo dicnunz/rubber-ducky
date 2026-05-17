@@ -1,4 +1,141 @@
 import { stringify as yamlStringify } from "yaml";
+import { SETTINGS_TEMPLATE } from "./settings.js";
+
+/**
+ * Re-export of the JSONC template written at `rubber-ducky init`. Kept on
+ * the templates surface so workspace bootstrapping reaches for one module
+ * for all init-time content.
+ */
+export const VAULT_SETTINGS_TEMPLATE = SETTINGS_TEMPLATE;
+
+/**
+ * Ongoing-context-capture pages scaffolded at init time. The `/ingest-writing`
+ * skill appends to these — never overwrites — so the schema is intentionally
+ * minimal: just enough section structure to keep extractions findable.
+ */
+export interface ContextPageTemplate {
+  /** Path relative to the vault root (e.g. `wiki/voice.md`). */
+  relativePath: string;
+  content: string;
+}
+
+export function generateContextPageTemplates(): ContextPageTemplate[] {
+  return [
+    { relativePath: "wiki/voice.md", content: VOICE_PAGE_TEMPLATE },
+    { relativePath: "wiki/about.md", content: ABOUT_PAGE_TEMPLATE },
+    {
+      relativePath: "wiki/vocabulary.md",
+      content: VOCABULARY_PAGE_TEMPLATE,
+    },
+    {
+      relativePath: "wiki/preferences.md",
+      content: PREFERENCES_PAGE_TEMPLATE,
+    },
+  ];
+}
+
+const VOICE_PAGE_TEMPLATE = `---
+name: voice
+description: "Voice samples and extracted tone patterns. Append-only; never silently overwrite."
+---
+
+# Voice
+
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
+Samples of how the user writes and talks, plus tone patterns extracted from
+those samples. Skills that draft on the user's behalf (\`/push\`,
+\`/comment\`) read this page to match voice.
+
+## Samples
+
+<!-- Each entry: ### Source — YYYY-MM-DD followed by the raw text and a
+short note on why it was kept. Appended by \`/ingest-writing\`. -->
+
+## Extracted patterns
+
+<!-- Short, declarative observations about the user's tone (e.g.
+"Prefers active voice; rarely uses adverbs"). Updated as the corpus grows. -->
+`;
+
+const ABOUT_PAGE_TEMPLATE = `---
+name: about
+description: "Factual context about the user — role, team, projects, who-reports-to-whom."
+---
+
+# About
+
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
+Stable facts the Agent should know about the user. Append-only — superseded
+facts get marked as such, not deleted, so future drafts don't reassert old
+state.
+
+## Identity
+
+<!-- Role, employer, team, where the user sits in the org chart. -->
+
+## Projects
+
+<!-- Active projects, what each is about, why the user cares. -->
+
+## People
+
+<!-- Names, roles, relationships — peers, manager, reports, frequent
+collaborators. Source-attributed when added by \`/ingest-writing\`. -->
+`;
+
+const VOCABULARY_PAGE_TEMPLATE = `---
+name: vocabulary
+description: "Terms, acronyms, and internal-system names this workspace expects the Agent to know."
+---
+
+# Vocabulary
+
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
+Terms, acronyms, and internal-system names this workspace uses — the words you
+want the Agent to know and use consistently. Append-only.
+
+## Terms
+
+<!-- Each entry: **<term>** — definition. Source-attributed when added by
+\`/ingest-writing\`. -->
+
+## Acronyms
+
+<!-- Each entry: **<ACRONYM>** — expansion (one-line note on usage). -->
+
+## Internal system names
+
+<!-- Project codenames, internal tool names, anything an outsider wouldn't
+know but the user uses casually. -->
+`;
+
+const PREFERENCES_PAGE_TEMPLATE = `---
+name: preferences
+description: "Communication preferences, style rules, and pet peeves the Agent should respect."
+---
+
+# Preferences
+
+> This page is maintained by the Agent via \`/ingest-writing\`. You can edit it by hand if you want, but you don't have to.
+
+How the user wants the Agent to behave when drafting, replying, summarizing,
+or otherwise generating content. Append-only.
+
+## Style
+
+<!-- Tone, sentence length, formatting preferences. -->
+
+## Pet peeves
+
+<!-- Patterns to avoid (e.g. "Don't open every Slack message with 'Hey!'"). -->
+
+## Decision-making
+
+<!-- Heuristics the user wants the Agent to apply when faced with ambiguity. -->
+`;
 
 export interface BackendConfig {
   type: "github" | "jira" | "asana";
@@ -191,6 +328,18 @@ Use the \`rubber-ducky\` CLI commands listed below for all mechanical operations
 
 See @references/when-to-use-cli.md for the full rationale on what goes to CLI vs. what stays in Claude Code.
 
+## On a fresh session
+
+Before responding to the user on the first turn of a new conversation, run:
+
+\`\`\`bash
+rubber-ducky settings get onboard.completed
+\`\`\`
+
+If the value is \`false\`, invoke \`/onboard\` before anything else — that's the short first-run interview that seeds the context pages (\`wiki/voice.md\`, \`about.md\`, \`vocabulary.md\`, \`preferences.md\`). \`/onboard\` flips the flag itself when it completes, so this check is self-quieting after the first run. Whatever the user said on this first turn can wait until \`/onboard\` hands back.
+
+If the value is \`true\`, proceed normally.
+
 ## Workspace structure
 
 - \`workspace.md\` — Workspace configuration (YAML frontmatter)
@@ -292,9 +441,25 @@ This compounds in value over time: it's how future-you reconstructs *why* a deci
 
 \`raw/\` is the immutable bottom of the three-layer model (raw → wiki → schema). Never modify, rename, or delete files in \`raw/\` once ingested. If a screenshot or attachment was wrong, ingest a new one and supersede the wiki page; leave the raw artifact in place.
 
-### Write-back safety
+### Write-back safety (hybrid confirmation)
 
-Any operation that writes to an external system (push to Jira/Asana/GitHub, comment, transition) **must** preview the change and require explicit user confirmation before executing. The \`/push\`, \`/comment\`, and \`/transition\` skills enforce this — do not bypass.
+Operations split into two risk classes:
+
+- **Write-soft** — drafts, reads, writes landing in the local workspace. Auto-executes.
+- **Write-hard** — sends, posts, creates, updates touching external systems. Gated at the **CLI layer**, not by skill convention.
+
+The hard-action gate:
+
+- \`rubber-ducky push | comment | transition\` are the only verbs that perform external writes. Each requires \`--confirm-token <tok>\` and consumes the token before calling the backend; without a valid token the verb exits non-zero and no external call is made.
+- \`rubber-ducky confirm request --action <backend>.<verb> --preview <text>\` issues a token. The CLI shows the preview and prompts the user — unless \`settings.confirm.<backend>.<verb>\` is \`auto\`, in which case the token is auto-issued.
+- Skills \`/push\`, \`/comment\`, \`/transition\` (plus the composers \`/link\`, \`/release\`, \`/new-ticket\`) orchestrate the request → token → write sequence.
+
+Per-action overrides:
+
+- \`rubber-ducky settings get confirm\` — read the current policy tree.
+- \`rubber-ducky settings set confirm.<backend>.<verb> auto\` (or \`preview\`) — flip a single action.
+
+Every issue/consume pair is audit-logged to \`wiki/log.md\`.
 
 ### Memory vs wiki boundary
 

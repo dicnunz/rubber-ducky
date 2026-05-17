@@ -10,7 +10,7 @@ export function registerTriageCandidatesCommand(program: Command): void {
   program
     .command("triage-candidates")
     .description(
-      "Scan an Asana page for Jira key mentions present in the vault"
+      "Scan an Asana page for Jira key mentions present in the workspace"
     )
     .argument("<page-path>", "Path to the Asana page file (relative to workspace root or absolute)")
     .action(
