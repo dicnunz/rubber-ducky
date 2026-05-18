@@ -1,5 +1,6 @@
 import { stringify as yamlStringify } from "yaml";
 import { SETTINGS_TEMPLATE } from "./settings.js";
+import type { NamingSource, NamingCase } from "./naming.js";
 
 /**
  * Re-export of the JSONC template written at `rubber-ducky init`. Kept on
@@ -145,8 +146,8 @@ export interface BackendConfig {
   workspace_id?: string;
   project_gid?: string;
   identifier_field?: string;
-  naming_source?: "identifier" | "title" | "gid";
-  naming_case?: "preserve" | "lower" | "upper";
+  naming_source?: NamingSource;
+  naming_case?: NamingCase;
   /**
    * Regex (as string) matching this backend's ticket reference format.
    * Used by linter to validate task `ref` values and by ingest commands to

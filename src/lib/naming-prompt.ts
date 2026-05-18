@@ -12,20 +12,26 @@
 import * as clack from "@clack/prompts";
 import chalk from "chalk";
 import type { AsanaClient, AsanaCustomFieldSetting } from "./asana-client.js";
-import { previewNames, type NamingInput, type NamingScheme } from "./naming.js";
+import {
+  previewNames,
+  type NamingInput,
+  type NamingScheme,
+  type NamingSource,
+  type NamingCase,
+} from "./naming.js";
 import { updateWorkspaceBackend } from "./workspace.js";
 import type { BackendConfig } from "./templates.js";
 
-// Sentinel values used as the picker's "value" for the two non-custom-field
+// Sentinel values used as the picker's "value" for the non-custom-field
 // sources. Kept as exported constants so callers that need to pre-select or
 // pattern-match don't drift against stringly-typed literals.
 export const SOURCE_TITLE = "__title__";
 export const SOURCE_GID = "__gid__";
-const SOURCE_SEPARATOR = "__sep__";
+export const SOURCE_IDENTIFIER_TITLE = "__id_title__";
 
 export interface NamingPromptResult {
-  naming_source: "identifier" | "title" | "gid";
-  naming_case: "preserve" | "lower" | "upper";
+  naming_source: NamingSource;
+  naming_case: NamingCase;
   identifier_field: string | undefined;
 }
 
@@ -34,12 +40,17 @@ export interface NamingPromptOptions {
   projectGid: string;
   /**
    * Pre-select a value in the source picker. Accepts a custom field name
-   * (e.g. "TIK"), `SOURCE_TITLE`, or `SOURCE_GID`. Used by the legacy
-   * migration path and the dedicated reconfigure command so the user's
-   * existing choice is the default.
+   * (e.g. "TIK"), `SOURCE_TITLE`, `SOURCE_GID`, or `SOURCE_IDENTIFIER_TITLE`.
+   * Used by the legacy migration path and the dedicated reconfigure command
+   * so the user's existing choice is the default.
    */
   preselectedSource?: string;
-  preselectedCase?: "preserve" | "lower" | "upper";
+  preselectedCase?: NamingCase;
+  /**
+   * Pre-select the inner custom-field picker that appears after choosing
+   * `SOURCE_IDENTIFIER_TITLE`. Ignored for the other source values.
+   */
+  preselectedIdentifierField?: string;
 }
 
 /**
@@ -52,6 +63,7 @@ export function backendConfigToPickerSource(
 ): string | undefined {
   if (config.naming_source === "title") return SOURCE_TITLE;
   if (config.naming_source === "gid") return SOURCE_GID;
+  if (config.naming_source === "identifier-title") return SOURCE_IDENTIFIER_TITLE;
   if (config.identifier_field) return config.identifier_field;
   return undefined;
 }
@@ -93,35 +105,55 @@ function sortFields(fields: AsanaCustomFieldSetting[]): AsanaCustomFieldSetting[
   return [...idFields, ...otherFields];
 }
 
-function buildSourceOptions(fields: AsanaCustomFieldSetting[]): Array<{
+interface PickerChoice {
   value: string;
   label: string;
   hint?: string;
-}> {
-  const sorted = sortFields(fields);
-  const fieldOptions = sorted.map((f) => ({
+}
+
+/**
+ * Render a project's custom fields as picker choices, ID fields first.
+ * Shared between the top-level source picker and the inner field picker
+ * fired by the `identifier-title` source so the two cannot drift on sort
+ * order or hint formatting.
+ */
+function buildCustomFieldChoices(
+  fields: AsanaCustomFieldSetting[],
+): PickerChoice[] {
+  return sortFields(fields).map((f) => ({
     value: f.custom_field.name,
     label: f.custom_field.name,
     hint: isIdCustomField(f)
       ? `ID field — prefix: ${f.custom_field.id_prefix}`
       : f.custom_field.resource_subtype,
   }));
+}
 
-  const separator = fieldOptions.length > 0
-    ? [{ value: SOURCE_SEPARATOR, label: "───────────────────", hint: "" }]
+function buildSourceOptions(fields: AsanaCustomFieldSetting[]): PickerChoice[] {
+  const fieldOptions = buildCustomFieldChoices(fields);
+
+  // The combo source only makes sense when at least one custom field exists
+  // to supply the identifier portion.
+  const comboOption = fieldOptions.length > 0
+    ? [{
+        value: SOURCE_IDENTIFIER_TITLE,
+        label: "Custom field + title",
+        hint: "e.g. TIK-4647 Some Title.md",
+      }]
     : [];
 
   return [
     ...fieldOptions,
-    ...separator,
     { value: SOURCE_TITLE, label: "Task title", hint: "slugified, always lowercase" },
     { value: SOURCE_GID, label: "Asana GID", hint: "numeric, stable unique ID" },
+    ...comboOption,
   ];
 }
 
 function resolveScheme(
   sourceValue: string,
   casingValue?: string,
+  identifierFieldOverride?: string,
 ): { scheme: NamingScheme; identifierField: string | undefined } {
   if (sourceValue === SOURCE_TITLE) {
     return {
@@ -133,6 +165,15 @@ function resolveScheme(
     return {
       scheme: { source: "gid", case: "lower" },
       identifierField: undefined,
+    };
+  }
+  if (sourceValue === SOURCE_IDENTIFIER_TITLE) {
+    return {
+      scheme: {
+        source: "identifier-title",
+        case: (casingValue as "preserve" | "lower") ?? "lower",
+      },
+      identifierField: identifierFieldOverride,
     };
   }
   return {
@@ -157,7 +198,13 @@ function resolveIdentifierForPreview(
 export async function runNamingPrompt(
   opts: NamingPromptOptions,
 ): Promise<NamingPromptResult> {
-  const { client, projectGid, preselectedSource, preselectedCase } = opts;
+  const {
+    client,
+    projectGid,
+    preselectedSource,
+    preselectedCase,
+    preselectedIdentifierField,
+  } = opts;
 
   // Fetch custom fields for the source picker
   const customFieldSettings = await client.getCustomFieldSettings(projectGid);
@@ -168,16 +215,15 @@ export async function runNamingPrompt(
 
   while (true) {
     const options = buildSourceOptions(customFieldSettings);
-    const selectableOptions = options.filter((o) => o.value !== SOURCE_SEPARATOR);
 
     const sourceInitial =
-      preselectedSource && selectableOptions.some((o) => o.value === preselectedSource)
+      preselectedSource && options.some((o) => o.value === preselectedSource)
         ? preselectedSource
         : undefined;
 
     const sourceValue = await clack.select({
       message: "How should task filenames be generated?",
-      options: selectableOptions,
+      options,
       initialValue: sourceInitial,
     });
 
@@ -187,9 +233,36 @@ export async function runNamingPrompt(
     }
 
     let casingValue: string | undefined;
-    const isCustomField = sourceValue !== SOURCE_TITLE && sourceValue !== SOURCE_GID;
+    let comboIdentifierField: string | undefined;
 
-    if (isCustomField) {
+    // The combo source needs a second pick: which custom field supplies
+    // the identifier portion.
+    if (sourceValue === SOURCE_IDENTIFIER_TITLE) {
+      const fieldChoices = buildCustomFieldChoices(customFieldSettings);
+
+      const fieldInitial =
+        preselectedIdentifierField &&
+        fieldChoices.some((o) => o.value === preselectedIdentifierField)
+          ? preselectedIdentifierField
+          : undefined;
+
+      const fieldChoice = await clack.select({
+        message: "Which custom field provides the ticket ID?",
+        options: fieldChoices,
+        initialValue: fieldInitial,
+      });
+
+      if (clack.isCancel(fieldChoice)) {
+        clack.cancel("Setup cancelled.");
+        process.exit(0);
+      }
+      comboIdentifierField = fieldChoice as string;
+    }
+
+    const needsCasing =
+      sourceValue !== SOURCE_TITLE && sourceValue !== SOURCE_GID;
+
+    if (needsCasing) {
       casingValue = (await clack.select({
         message: "Filename casing:",
         options: [
@@ -209,6 +282,7 @@ export async function runNamingPrompt(
     const { scheme, identifierField } = resolveScheme(
       sourceValue as string,
       casingValue,
+      comboIdentifierField,
     );
 
     // Step 3: Preview

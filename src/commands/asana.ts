@@ -36,6 +36,7 @@ export async function configureNaming(
     projectGid: asanaBackend.project_gid,
     preselectedSource: backendConfigToPickerSource(asanaBackend),
     preselectedCase: asanaBackend.naming_case,
+    preselectedIdentifierField: asanaBackend.identifier_field,
   });
 
   persistNamingResult(workspaceRoot, result);

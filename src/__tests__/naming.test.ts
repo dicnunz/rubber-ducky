@@ -99,6 +99,100 @@ describe("applyNamingScheme", () => {
     });
   });
 
+  describe("source: identifier-title", () => {
+    it("joins identifier (preserve) + space + title with preserved case", () => {
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(baseInput, scheme)).toBe(
+        "RINGO-4643 Fix the login bug",
+      );
+    });
+
+    it("joins identifier (lower) + space + title with preserved case", () => {
+      const scheme: NamingScheme = { source: "identifier-title", case: "lower" };
+      expect(applyNamingScheme(baseInput, scheme)).toBe(
+        "ringo-4643 Fix the login bug",
+      );
+    });
+
+    it("joins identifier (upper) + space + title with preserved case", () => {
+      const scheme: NamingScheme = { source: "identifier-title", case: "upper" };
+      expect(applyNamingScheme(baseInput, scheme)).toBe(
+        "RINGO-4643 Fix the login bug",
+      );
+    });
+
+    it("preserves capitalization in the title portion", () => {
+      const input: NamingInput = {
+        ...baseInput,
+        title: "Investigate Sync Failure",
+      };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe(
+        "RINGO-4643 Investigate Sync Failure",
+      );
+    });
+
+    it("replaces filesystem-illegal title chars with hyphens", () => {
+      const input: NamingInput = {
+        ...baseInput,
+        title: 'Bug: foo/bar?',
+      };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe(
+        "RINGO-4643 Bug- foo-bar",
+      );
+    });
+
+    it("collapses runs of whitespace in the title to a single space", () => {
+      const input: NamingInput = {
+        ...baseInput,
+        title: "Fix   the    login\tbug",
+      };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe(
+        "RINGO-4643 Fix the login bug",
+      );
+    });
+
+    it("falls back to title-only when identifier is null", () => {
+      const input: NamingInput = { ...baseInput, identifier: null };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe("Fix the login bug");
+    });
+
+    it("falls back to title-only when identifier is empty string", () => {
+      const input: NamingInput = { ...baseInput, identifier: "" };
+      const scheme: NamingScheme = { source: "identifier-title", case: "lower" };
+      expect(applyNamingScheme(input, scheme)).toBe("Fix the login bug");
+    });
+
+    it("falls back to gid when identifier is null AND title sanitizes to empty", () => {
+      const input: NamingInput = {
+        ...baseInput,
+        identifier: null,
+        title: "",
+      };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe("1234567890");
+    });
+
+    it("falls back to gid when identifier slugifies to empty AND title is empty", () => {
+      const input: NamingInput = {
+        ...baseInput,
+        identifier: "🎉🎊",
+        title: "",
+      };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe("1234567890");
+    });
+
+    it("returns identifier alone when title is empty but identifier is valid", () => {
+      const input: NamingInput = { ...baseInput, title: "" };
+      const scheme: NamingScheme = { source: "identifier-title", case: "preserve" };
+      expect(applyNamingScheme(input, scheme)).toBe("RINGO-4643");
+    });
+  });
+
   describe("source: gid", () => {
     it("returns raw GID regardless of case setting", () => {
       const scheme: NamingScheme = { source: "gid", case: "lower" };
