@@ -356,7 +356,10 @@ rubber-ducky backend configure asana --workspace-id 111 --project-gid 222
 # Non-interactive: set Asana naming
 rubber-ducky backend configure asana --naming-source title --naming-case lower
 rubber-ducky backend configure asana --naming-source identifier --identifier-field "Ticket ID"
+rubber-ducky backend configure asana --naming-source identifier-title --identifier-field "Ticket ID" --naming-case preserve
 ```
+
+The `identifier-title` source combines the custom-field identifier and the task title in a single filename, e.g. `TIK-4647 Some Title.md`. The identifier portion respects `--naming-case`; the title portion preserves its original casing and word spacing.
 
 **Flags by backend:**
 
@@ -366,9 +369,9 @@ rubber-ducky backend configure asana --naming-source identifier --identifier-fie
 | `--project-key <key>` | jira | Set the default project key in `workspace.md` |
 | `--project-gid <gid>` | asana | Set the default project GID |
 | `--workspace-id <gid>` | asana | Set the workspace GID |
-| `--naming-source <source>` | asana | `identifier`, `title`, or `gid` |
+| `--naming-source <source>` | asana | `identifier`, `title`, `gid`, or `identifier-title` |
 | `--naming-case <case>` | asana | `preserve` or `lower` |
-| `--identifier-field <name>` | asana | Required when `--naming-source identifier` |
+| `--identifier-field <name>` | asana | Required when `--naming-source identifier` or `identifier-title` |
 | `--repos <list>` | github | Replace the tracked repo list (comma-separated `owner/repo`); empty value clears |
 | `--add-repo <list>` | github | Append one or more `owner/repo` (comma-separated); dedupes |
 | `--remove-repo <list>` | github | Remove one or more `owner/repo` from the list |

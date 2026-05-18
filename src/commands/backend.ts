@@ -16,6 +16,7 @@ import {
 } from "../lib/backend-discovery.js";
 import { createAsanaClient } from "../lib/asana-client.js";
 import { createJiraClient } from "../lib/jira-client.js";
+import { NAMING_SOURCES, type NamingSource } from "../lib/naming.js";
 
 /**
  * Single source of truth for the "you have no backends, here's how to add
@@ -44,10 +45,10 @@ function validateAsanaFieldUpdate(
 ): Record<string, unknown> | Error {
   if (
     opts.namingSource !== undefined &&
-    !["identifier", "title", "gid"].includes(opts.namingSource)
+    !(NAMING_SOURCES as readonly string[]).includes(opts.namingSource)
   ) {
     return new Error(
-      `--naming-source must be one of: identifier, title, gid (got '${opts.namingSource}')`
+      `--naming-source must be one of: ${NAMING_SOURCES.join(", ")} (got '${opts.namingSource}')`
     );
   }
   if (
@@ -58,9 +59,12 @@ function validateAsanaFieldUpdate(
       `--naming-case must be one of: preserve, lower (got '${opts.namingCase}')`
     );
   }
-  if (opts.namingSource === "identifier" && opts.identifierField === undefined) {
+  if (
+    (opts.namingSource === "identifier" || opts.namingSource === "identifier-title") &&
+    opts.identifierField === undefined
+  ) {
     return new Error(
-      "--naming-source=identifier also requires --identifier-field <name> (e.g. --identifier-field 'Ticket ID')."
+      `--naming-source=${opts.namingSource} also requires --identifier-field <name> (e.g. --identifier-field 'Ticket ID').`
     );
   }
 
@@ -235,7 +239,7 @@ export function registerBackendCommand(program: Command): void {
     .option("--project-key <key>", "Jira: set the default project_key in workspace.md")
     .option("--project-gid <gid>", "Asana: set the default project_gid in workspace.md")
     .option("--workspace-id <gid>", "Asana: set the workspace_id in workspace.md")
-    .option("--naming-source <source>", "Asana: set naming_source (identifier|title|gid)")
+    .option("--naming-source <source>", `Asana: set naming_source (${NAMING_SOURCES.join("|")})`)
     .option("--naming-case <case>", "Asana: set naming_case (preserve|lower)")
     .option("--identifier-field <name>", "Asana: set identifier_field name (used when naming-source=identifier)")
     .option("--repos <list>", "GitHub: replace tracked repos (comma-separated owner/repo)")

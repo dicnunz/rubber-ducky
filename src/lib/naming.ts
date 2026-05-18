@@ -6,7 +6,7 @@
  * for "what does this task's filename look like under this scheme?"
  */
 
-import { slugify, slugifyPreserveCase } from "./page.js";
+import { slugify, slugifyPreserveCase, sanitizeTitleForFilename } from "./page.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -18,9 +18,25 @@ export interface NamingInput {
   identifier: string | null;
 }
 
+/**
+ * Canonical list of every supported naming source. Doubles as the runtime
+ * validator for `--naming-source` so the type union and the CLI allowlist
+ * cannot drift apart.
+ */
+export const NAMING_SOURCES = [
+  "identifier",
+  "title",
+  "gid",
+  "identifier-title",
+] as const;
+
+export type NamingSource = (typeof NAMING_SOURCES)[number];
+
+export type NamingCase = "preserve" | "lower" | "upper";
+
 export interface NamingScheme {
-  source: "identifier" | "title" | "gid";
-  case: "preserve" | "lower" | "upper";
+  source: NamingSource;
+  case: NamingCase;
 }
 
 // ---------------------------------------------------------------------------
@@ -60,6 +76,23 @@ export function applyNamingScheme(
         result = slugify(input.identifier);
       }
       return result || input.gid;
+    }
+
+    case "identifier-title": {
+      const titlePart = sanitizeTitleForFilename(input.title);
+      if (!input.identifier) {
+        return titlePart || input.gid;
+      }
+      let idPart: string;
+      if (scheme.case === "preserve") {
+        idPart = slugifyPreserveCase(input.identifier);
+      } else if (scheme.case === "upper") {
+        idPart = slugifyPreserveCase(input.identifier).toUpperCase();
+      } else {
+        idPart = slugify(input.identifier);
+      }
+      if (!idPart) return titlePart || input.gid;
+      return titlePart ? `${idPart} ${titlePart}` : idPart;
     }
   }
 }

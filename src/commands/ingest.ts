@@ -29,7 +29,7 @@ import { createJiraClient } from "../lib/jira-client.js";
 import { ingestJiraIssue, ingestJiraProject } from "../lib/jira-ingest.js";
 import { createThrottleNotifier } from "../lib/http/throttle-notifier.js";
 import { runNamingPrompt, persistNamingResult } from "../lib/naming-prompt.js";
-import { inferLegacyScheme } from "../lib/naming.js";
+import { inferLegacyScheme, type NamingSource, type NamingCase } from "../lib/naming.js";
 import type { BackendConfig } from "../lib/templates.js";
 
 // Local adapter: existing call sites pass `(msg, jsonMode, code?)` — keep
@@ -52,8 +52,8 @@ export interface EnsureNamingConfigOptions {
 }
 
 export interface NamingConfig {
-  namingSource: "identifier" | "title" | "gid";
-  namingCase: "preserve" | "lower" | "upper";
+  namingSource: NamingSource;
+  namingCase: NamingCase;
   identifierField: string | undefined;
 }
 
@@ -163,8 +163,8 @@ export function registerIngestCommand(program: Command): void {
 
           // Ensure naming config is set before any file creation
           const projectGid = defaultProjectGid ?? (ref ? parseAsanaRef(ref)?.gid : undefined);
-          let namingSource: "identifier" | "title" | "gid" | undefined = asanaBackend?.naming_source;
-          let namingCase: "preserve" | "lower" | "upper" | undefined = asanaBackend?.naming_case;
+          let namingSource: NamingSource | undefined = asanaBackend?.naming_source;
+          let namingCase: NamingCase | undefined = asanaBackend?.naming_case;
           let identifierField: string | undefined = asanaBackend?.identifier_field;
 
           if (!namingSource && asanaBackend && projectGid) {

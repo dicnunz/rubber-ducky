@@ -3,6 +3,7 @@ import chalk from "chalk";
 import { createAsanaClient, type AsanaClient } from "./asana-client.js";
 import { createJiraClient } from "./jira-client.js";
 import { runNamingPrompt } from "./naming-prompt.js";
+import type { NamingSource, NamingCase } from "./naming.js";
 
 export interface AsanaIdField {
   name: string;
@@ -43,8 +44,8 @@ export interface JiraDiscoveryResult {
 export interface AsanaDiscoveryResult {
   workspace_id: string;
   project_gid: string;
-  naming_source: "identifier" | "title" | "gid";
-  naming_case: "preserve" | "lower" | "upper";
+  naming_source: NamingSource;
+  naming_case: NamingCase;
   identifier_field?: string;
 }
 

@@ -16,7 +16,13 @@ import type {
 } from "./asana-client.js";
 import { VALID_STATUSES, type Status } from "./backend.js";
 import { asanaTaskToPage, extractTaskGid, mapAsanaToStatus, parseTaskRef } from "./asana-backend.js";
-import { applyNamingScheme, type NamingScheme, type NamingInput } from "./naming.js";
+import {
+  applyNamingScheme,
+  type NamingScheme,
+  type NamingInput,
+  type NamingSource,
+  type NamingCase,
+} from "./naming.js";
 import { loadMapping, translateStatus, type StatusMapping } from "./status-mapping.js";
 import {
   type IngestResult,
@@ -46,8 +52,8 @@ export interface IngestAsanaOptions {
   workspaceRoot: string;
   statusMapping?: Record<string, Status>;
   identifierField?: string;
-  namingSource?: "identifier" | "title" | "gid";
-  namingCase?: "preserve" | "lower" | "upper";
+  namingSource?: NamingSource;
+  namingCase?: NamingCase;
   /**
    * Asana workspace GID — required to resolve custom ID refs
    * (e.g. "TIK-4647") via the workspace-scoped lookup endpoint.
@@ -73,8 +79,8 @@ export interface BulkIngestOptions {
   workspaceRoot: string;
   statusMapping?: Record<string, Status>;
   identifierField?: string;
-  namingSource?: "identifier" | "title" | "gid";
-  namingCase?: "preserve" | "lower" | "upper";
+  namingSource?: NamingSource;
+  namingCase?: NamingCase;
   /** Asana workspace GID — required to resolve custom ID single-task refs. */
   workspaceGid?: string;
   defaultProjectGid?: string;

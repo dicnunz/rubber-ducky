@@ -111,6 +111,27 @@ describe("configureNaming", () => {
     expect(asana.naming_case).toBe("lower");
   });
 
+  it("writes naming fields for identifier-title source", async () => {
+    const targetDir = path.join(tmpDir, "ws-combo");
+    await setupWorkspaceWithBackends(targetDir, [
+        { type: "asana", workspace_id: "ws-123", project_gid: "proj-456" },
+      ]);
+
+    mockRunNamingPrompt.mockResolvedValueOnce({
+      naming_source: "identifier-title",
+      naming_case: "preserve",
+      identifier_field: "TIK",
+    });
+
+    await configureNaming(targetDir, "fake-token");
+
+    const fm = readFrontmatter(targetDir);
+    const asana = (fm.backends as BackendConfig[])[0];
+    expect(asana.naming_source).toBe("identifier-title");
+    expect(asana.naming_case).toBe("preserve");
+    expect(asana.identifier_field).toBe("TIK");
+  });
+
   it("preserves existing backend fields", async () => {
     const targetDir = path.join(tmpDir, "ws4");
     await setupWorkspaceWithBackends(targetDir, [

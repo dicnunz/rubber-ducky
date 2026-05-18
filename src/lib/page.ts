@@ -70,6 +70,25 @@ export function slugifyPreserveCase(text: string): string {
 }
 
 /**
+ * Filename-safe sanitizer that preserves casing AND spaces.
+ * Used for the title portion of the `identifier-title` naming source so that
+ * filenames like `TIK-4647 Investigate sync failure.md` remain readable.
+ *
+ * Replaces filesystem-illegal characters with `-`, collapses runs of
+ * whitespace to a single space, and trims leading/trailing whitespace and
+ * hyphens.
+ */
+export function sanitizeTitleForFilename(text: string): string {
+  return text
+    // Collapse whitespace BEFORE the illegal-char pass — otherwise `\t` would
+    // be caught by the control-char class and turned into `-` instead of
+    // folding into a space.
+    .replace(/\s+/g, " ")
+    .replace(/[\\/:*?"<>|\x00-\x1f]+/g, "-")
+    .replace(/^[\s-]+|[\s-]+$/g, "");
+}
+
+/**
  * Generate a task page with correct frontmatter and body sections.
  */
 export function generateTaskPage(

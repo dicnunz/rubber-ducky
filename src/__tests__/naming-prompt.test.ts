@@ -1,6 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { AsanaClient, AsanaCustomFieldSetting, AsanaTask } from "../lib/asana-client.js";
-import { runNamingPrompt, type NamingPromptResult } from "../lib/naming-prompt.js";
+import {
+  runNamingPrompt,
+  backendConfigToPickerSource,
+  SOURCE_TITLE,
+  SOURCE_GID,
+  SOURCE_IDENTIFIER_TITLE,
+  type NamingPromptResult,
+} from "../lib/naming-prompt.js";
 
 // Mock @clack/prompts
 vi.mock("@clack/prompts", () => ({
@@ -336,5 +343,137 @@ describe("runNamingPrompt", () => {
 
     const sourceCall = mockSelect.mock.calls[0][0] as { initialValue?: string };
     expect(sourceCall.initialValue).toBe("__title__");
+  });
+
+  describe("identifier-title source", () => {
+    it("offers the Custom field + title row when at least one custom field exists", async () => {
+      const tasks = makeTasks();
+      const client = makeClient({ customFields: ID_TYPE_FIELDS, tasks });
+
+      mockSelect.mockResolvedValueOnce("__title__");
+      mockConfirm.mockResolvedValueOnce(true);
+
+      await runNamingPrompt({ client, projectGid: "proj-123" });
+
+      const firstCall = mockSelect.mock.calls[0][0] as {
+        options: Array<{ value: string; label: string }>;
+      };
+      const values = firstCall.options.map((o) => o.value);
+      expect(values).toContain("__id_title__");
+    });
+
+    it("hides the Custom field + title row when no custom fields exist", async () => {
+      const tasks = makeTasks();
+      const client = makeClient({ customFields: [], tasks });
+
+      mockSelect.mockResolvedValueOnce("__title__");
+      mockConfirm.mockResolvedValueOnce(true);
+
+      await runNamingPrompt({ client, projectGid: "proj-123" });
+
+      const firstCall = mockSelect.mock.calls[0][0] as {
+        options: Array<{ value: string }>;
+      };
+      const values = firstCall.options.map((o) => o.value);
+      expect(values).not.toContain("__id_title__");
+    });
+
+    it("prompts for which field then casing when combo source is chosen", async () => {
+      const tasks = makeTasks();
+      const client = makeClient({ customFields: ID_TYPE_FIELDS, tasks });
+
+      // 1st: pick combo. 2nd: pick TIK field. 3rd: pick preserve casing.
+      mockSelect
+        .mockResolvedValueOnce("__id_title__")
+        .mockResolvedValueOnce("TIK")
+        .mockResolvedValueOnce("preserve");
+      mockConfirm.mockResolvedValueOnce(true);
+
+      const result = await runNamingPrompt({
+        client,
+        projectGid: "proj-123",
+      });
+
+      expect(result).toEqual({
+        naming_source: "identifier-title",
+        naming_case: "preserve",
+        identifier_field: "TIK",
+      });
+      expect(mockSelect).toHaveBeenCalledTimes(3);
+
+      // Second select message should ask which field
+      const fieldCall = mockSelect.mock.calls[1][0] as { message: string };
+      expect(fieldCall.message).toMatch(/which custom field/i);
+    });
+
+    it("returns identifier-title with lower case", async () => {
+      const tasks = makeTasks();
+      const client = makeClient({ customFields: ID_TYPE_FIELDS, tasks });
+
+      mockSelect
+        .mockResolvedValueOnce("__id_title__")
+        .mockResolvedValueOnce("TIK")
+        .mockResolvedValueOnce("lower");
+      mockConfirm.mockResolvedValueOnce(true);
+
+      const result = await runNamingPrompt({
+        client,
+        projectGid: "proj-123",
+      });
+
+      expect(result).toEqual({
+        naming_source: "identifier-title",
+        naming_case: "lower",
+        identifier_field: "TIK",
+      });
+    });
+
+    it("backendConfigToPickerSource maps identifier-title to the combo sentinel", () => {
+      expect(
+        backendConfigToPickerSource({
+          naming_source: "identifier-title",
+          identifier_field: "TIK",
+        }),
+      ).toBe(SOURCE_IDENTIFIER_TITLE);
+    });
+
+    it("backendConfigToPickerSource keeps existing source mappings intact", () => {
+      expect(backendConfigToPickerSource({ naming_source: "title" })).toBe(SOURCE_TITLE);
+      expect(backendConfigToPickerSource({ naming_source: "gid" })).toBe(SOURCE_GID);
+      expect(
+        backendConfigToPickerSource({
+          naming_source: "identifier",
+          identifier_field: "TIK",
+        }),
+      ).toBe("TIK");
+    });
+
+    it("pre-selects the inner field picker with preselectedIdentifierField", async () => {
+      const tasks = makeTasks();
+      const client = makeClient({ customFields: ID_TYPE_FIELDS, tasks });
+
+      mockSelect
+        .mockResolvedValueOnce("__id_title__")
+        .mockResolvedValueOnce("TIK")
+        .mockResolvedValueOnce("preserve");
+      mockConfirm.mockResolvedValueOnce(true);
+
+      await runNamingPrompt({
+        client,
+        projectGid: "proj-123",
+        preselectedSource: "__id_title__",
+        preselectedIdentifierField: "TIK",
+        preselectedCase: "preserve",
+      });
+
+      const sourceCall = mockSelect.mock.calls[0][0] as { initialValue?: string };
+      expect(sourceCall.initialValue).toBe("__id_title__");
+
+      const fieldCall = mockSelect.mock.calls[1][0] as { initialValue?: string };
+      expect(fieldCall.initialValue).toBe("TIK");
+
+      const casingCall = mockSelect.mock.calls[2][0] as { initialValue?: string };
+      expect(casingCall.initialValue).toBe("preserve");
+    });
   });
 });
