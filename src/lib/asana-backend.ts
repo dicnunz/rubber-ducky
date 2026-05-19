@@ -144,6 +144,7 @@ export function asanaTaskToPage(
     jira_needed: null,
     asana_status_raw: sectionName ?? (task.completed ? "completed" : null),
     jira_status_raw: null,
+    jira_issue_type: null,
     comment_count: comments.length,
     description: task.notes ?? "",
     comments,
@@ -154,6 +155,47 @@ export interface AsanaBackendOptions {
   client: AsanaClient;
   workspaceId?: string;
   statusMapping?: Record<string, Status>;
+  /** Asana project to route new tasks into. When set, `push()` includes
+   * `projects: [projectGid]` in the create payload so the task lands on the
+   * configured intake board and triggers project field rules. */
+  projectGid?: string;
+  /** Section within `projectGid` where new tasks should be placed. When set,
+   * `push()` calls `POST /sections/{gid}/addTask` after creation. */
+  intakeSectionGid?: string;
+  /** Default assignee for newly-pushed tasks. The literal "me" resolves
+   * server-side via the access token; a numeric GID is also accepted. */
+  defaultAssignee?: string;
+  /** Display-name → user-GID lookup used to translate wiki frontmatter
+   * `assignee:` values at push time. */
+  teamMembers?: Record<string, string>;
+  /** Logger for non-fatal push-time warnings (e.g. unresolved assignee).
+   * Defaults to `console.warn` so a missing logger doesn't swallow signal. */
+  logger?: { warn: (msg: string) => void };
+}
+
+/**
+ * Resolve a wiki task's `assignee` string to an Asana assignee value
+ * (either a user GID or the literal "me", both accepted by the API).
+ * Returns null when the value cannot be resolved — push proceeds without
+ * an assignee rather than failing.
+ */
+export function resolveAssignee(
+  assignee: string | null | undefined,
+  defaultAssignee: string | undefined,
+  teamMembers: Record<string, string> | undefined,
+): string | null {
+  if (!assignee) {
+    return defaultAssignee ?? null;
+  }
+  const trimmed = assignee.trim();
+  if (trimmed.toLowerCase() === "me") {
+    return "me";
+  }
+  if (teamMembers) {
+    const gid = teamMembers[trimmed];
+    if (gid) return gid;
+  }
+  return null;
 }
 
 /**
@@ -164,7 +206,16 @@ export interface AsanaBackendOptions {
  * Inject `client` for testing with mocked responses.
  */
 export function createAsanaBackend(options: AsanaBackendOptions): Backend {
-  const { client, workspaceId, statusMapping } = options;
+  const {
+    client,
+    workspaceId,
+    statusMapping,
+    projectGid,
+    intakeSectionGid,
+    defaultAssignee,
+    teamMembers,
+  } = options;
+  const logger = options.logger ?? { warn: (msg: string) => console.warn(msg) };
 
   return {
     name: "asana",
@@ -229,14 +280,37 @@ export function createAsanaBackend(options: AsanaBackendOptions): Backend {
         completed: mapStatusToAsanaCompleted(taskPage.status),
       };
 
-      if (workspaceId) {
+      // Asana requires either `projects` or `workspace` on create. Prefer
+      // `projects` when configured so the task lands on the intake board
+      // and project field rules (auto-IDs, default status) fire.
+      if (projectGid) {
+        params.projects = [projectGid];
+      } else if (workspaceId) {
         params.workspace = workspaceId;
       }
       if (taskPage.due) {
         params.due_on = taskPage.due;
       }
 
+      const assignee = resolveAssignee(
+        taskPage.assignee,
+        defaultAssignee,
+        teamMembers,
+      );
+      if (assignee) {
+        params.assignee = assignee;
+      } else if (taskPage.assignee) {
+        logger.warn(
+          `assignee "${taskPage.assignee}" not found in team_members; ` +
+          `pushing task without assignee. Add them via \`rubber-ducky backend configure asana\`.`,
+        );
+      }
+
       const result = await client.createTask(params);
+
+      if (intakeSectionGid) {
+        await client.addTaskToSection(intakeSectionGid, result.gid);
+      }
 
       return {
         success: true,

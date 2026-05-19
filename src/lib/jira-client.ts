@@ -18,6 +18,7 @@ export interface JiraIssue {
     status: { name: string };
     priority: { name: string } | null;
     assignee: { displayName: string } | null;
+    issuetype: { name: string } | null;
     labels: string[];
     created: string;
     updated: string;

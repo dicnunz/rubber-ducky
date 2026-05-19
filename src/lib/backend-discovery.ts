@@ -47,6 +47,9 @@ export interface AsanaDiscoveryResult {
   naming_source: NamingSource;
   naming_case: NamingCase;
   identifier_field?: string;
+  intake_section_gid?: string;
+  default_assignee?: string;
+  team_members?: Record<string, string>;
 }
 
 /**
@@ -106,8 +109,9 @@ export async function discoverAsanaConfig(opts: {
 
   const spinner = clack.spinner();
   spinner.start("Connecting to Asana...");
+  let me;
   try {
-    const me = await client.getMe();
+    me = await client.getMe();
     spinner.stop(`Connected as ${chalk.cyan(me.name)} (${me.email})`);
   } catch {
     spinner.stop("Could not connect to Asana.");
@@ -156,6 +160,74 @@ export async function discoverAsanaConfig(opts: {
 
   const projectGid = selectedProject as string;
 
+  // Intake section: where newly-pushed tasks land within the project.
+  let intakeSectionGid: string | undefined;
+  const sections = await client.getSections(projectGid);
+  if (sections.length === 0) {
+    clack.log.warn(
+      "No sections found in this project. New tasks will land at the project root.",
+    );
+  } else {
+    const selectedSection = await clack.select({
+      message: "Select the section where new tickets should land (intake):",
+      options: sections.map((s) => ({ value: s.gid, label: s.name })),
+    });
+    if (clack.isCancel(selectedSection)) {
+      clack.cancel("Configuration cancelled.");
+      return null;
+    }
+    intakeSectionGid = selectedSection as string;
+  }
+
+  // Default assignee: prompt the operator to default new tasks to themselves.
+  let defaultAssignee: string | undefined;
+  const useSelfAsDefault = await clack.confirm({
+    message: `Default new tickets to you (${chalk.cyan(me.name)})?`,
+    initialValue: true,
+  });
+  if (clack.isCancel(useSelfAsDefault)) {
+    clack.cancel("Configuration cancelled.");
+    return null;
+  }
+  if (useSelfAsDefault) {
+    // Persist the literal "me" — Asana resolves it server-side per token,
+    // so the config stays portable when shared across teammates' machines.
+    defaultAssignee = "me";
+  }
+
+  // Team members: name → GID lookup so wiki frontmatter `assignee: <name>`
+  // can be translated to an Asana user GID at push time.
+  let teamMembers: Record<string, string> | undefined;
+  const projectUsers = await client.getProjectUsers(projectGid);
+  const teammates = projectUsers.filter((u) => u.gid !== me.gid);
+  if (teammates.length > 0) {
+    const selectedTeammates = await clack.multiselect({
+      message:
+        "Which teammates do you assign tickets to? (space to toggle, enter to confirm)",
+      options: teammates.map((u) => ({
+        value: u.gid,
+        label: u.email ? `${u.name} (${u.email})` : u.name,
+      })),
+      required: false,
+    });
+    if (clack.isCancel(selectedTeammates)) {
+      clack.cancel("Configuration cancelled.");
+      return null;
+    }
+    const selectedGids = selectedTeammates as string[];
+    const map: Record<string, string> = {};
+    // Always include the configured user so wiki tasks naming yourself resolve.
+    map[me.name] = me.gid;
+    for (const gid of selectedGids) {
+      const user = teammates.find((u) => u.gid === gid);
+      if (user) map[user.name] = user.gid;
+    }
+    teamMembers = map;
+  } else {
+    // Still record the operator so `assignee: <self name>` resolves.
+    teamMembers = { [me.name]: me.gid };
+  }
+
   const namingResult = await runNamingPrompt({
     client,
     projectGid,
@@ -169,5 +241,8 @@ export async function discoverAsanaConfig(opts: {
     ...(namingResult.identifier_field
       ? { identifier_field: namingResult.identifier_field }
       : {}),
+    ...(intakeSectionGid ? { intake_section_gid: intakeSectionGid } : {}),
+    ...(defaultAssignee ? { default_assignee: defaultAssignee } : {}),
+    ...(teamMembers ? { team_members: teamMembers } : {}),
   };
 }

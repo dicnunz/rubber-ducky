@@ -103,6 +103,7 @@ export function jiraIssueToPage(
     jira_needed: null,
     asana_status_raw: null,
     jira_status_raw: issue.fields.status.name,
+    jira_issue_type: issue.fields.issuetype?.name ?? null,
     comment_count: comments.length,
     description: issue.fields.description ?? "",
     comments: formattedComments,
@@ -181,11 +182,17 @@ export function createJiraBackend(options: JiraBackendOptions): Backend {
         );
       }
 
+      // Issue type defaults to "Task" — the near-universal choice across
+      // Jira projects. Per-page override lives in the wiki page's
+      // `jira_issue_type:` frontmatter (Bug, Story, etc.); the field is the
+      // source of truth so the decision stays version-controlled with the
+      // page. No config-level default and no createmeta discovery: pages
+      // that need a non-Task type say so explicitly in their frontmatter.
       const result = await client.createIssue({
         project: { key: projectKey },
         summary: taskPage.title,
         description: taskPage.description,
-        issuetype: { name: "Task" },
+        issuetype: { name: taskPage.jira_issue_type ?? "Task" },
         labels: taskPage.tags,
       });
 

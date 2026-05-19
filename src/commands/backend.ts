@@ -595,6 +595,15 @@ export function registerBackendCommand(program: Command): void {
         ...(result!.identifier_field
           ? { identifier_field: result!.identifier_field }
           : {}),
+        ...(result!.intake_section_gid
+          ? { intake_section_gid: result!.intake_section_gid }
+          : {}),
+        ...(result!.default_assignee
+          ? { default_assignee: result!.default_assignee }
+          : {}),
+        ...(result!.team_members
+          ? { team_members: result!.team_members }
+          : {}),
       });
       clack.outro(chalk.green(`Saved project_gid=${result!.project_gid} to workspace.md.`));
     });

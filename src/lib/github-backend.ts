@@ -116,6 +116,7 @@ export function createGitHubBackend(options?: {
         jira_needed: null,
         asana_status_raw: null,
         jira_status_raw: null,
+        jira_issue_type: null,
         comment_count: data.comments.length,
         description: data.body ?? "",
         comments: data.comments.map(

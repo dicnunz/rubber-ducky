@@ -77,6 +77,14 @@ export interface TaskPage {
   jira_needed: "yes" | "no" | null;
   asana_status_raw: string | null;
   jira_status_raw: string | null;
+  /**
+   * Jira issue type to use when this page is pushed (`Task`, `Bug`, `Story`,
+   * etc.). Per-page override — backends fall back to a sensible default
+   * (`Task`) when absent. Jira-specific because the field has no analog in
+   * Asana or GitHub; lives on the generic shape next to other `jira_*`
+   * fields to keep wiki frontmatter parsing in one place.
+   */
+  jira_issue_type: string | null;
   comment_count: number;
   description: string;
   comments: string[];
@@ -274,6 +282,14 @@ export function getBackend(
       return createAsanaBackend({
         client,
         workspaceId: config.workspace_id,
+        ...(config.project_gid ? { projectGid: config.project_gid } : {}),
+        ...(config.intake_section_gid
+          ? { intakeSectionGid: config.intake_section_gid }
+          : {}),
+        ...(config.default_assignee
+          ? { defaultAssignee: config.default_assignee }
+          : {}),
+        ...(config.team_members ? { teamMembers: config.team_members } : {}),
       });
     }
     default:
