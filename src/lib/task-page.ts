@@ -86,6 +86,7 @@ export function loadTaskPage(
     jira_needed: normalizeYesNo(data.jira_needed),
     asana_status_raw: optionalString(data.asana_status_raw),
     jira_status_raw: optionalString(data.jira_status_raw),
+    jira_issue_type: optionalString(data.jira_issue_type),
     comment_count: typeof data.comment_count === "number" ? data.comment_count : 0,
     description,
     comments,

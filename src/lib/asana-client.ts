@@ -126,6 +126,11 @@ export interface AsanaProject {
   name: string;
 }
 
+export interface AsanaSection {
+  gid: string;
+  name: string;
+}
+
 export interface AsanaCustomFieldSetting {
   gid: string;
   custom_field: {
@@ -160,6 +165,9 @@ export interface AsanaClient {
   createStory(taskGid: string, text: string): Promise<AsanaCreateStoryResult>;
   getWorkspaces(): Promise<AsanaWorkspace[]>;
   getProjects(workspaceGid: string): Promise<AsanaProject[]>;
+  getSections(projectGid: string): Promise<AsanaSection[]>;
+  getProjectUsers(projectGid: string): Promise<AsanaUser[]>;
+  addTaskToSection(sectionGid: string, taskGid: string): Promise<void>;
   getCustomFieldSettings(projectGid: string): Promise<AsanaCustomFieldSetting[]>;
 }
 
@@ -328,6 +336,26 @@ export function createAsanaClient(options: AsanaClientOptions): AsanaClient {
       return request<AsanaProject[]>(
         `/workspaces/${workspaceGid}/projects?opt_fields=gid,name`
       );
+    },
+
+    async getSections(projectGid: string): Promise<AsanaSection[]> {
+      return request<AsanaSection[]>(
+        `/projects/${projectGid}/sections?opt_fields=gid,name`
+      );
+    },
+
+    async getProjectUsers(projectGid: string): Promise<AsanaUser[]> {
+      return requestPaginated<AsanaUser>(
+        `/projects/${projectGid}/users?opt_fields=gid,name,email&limit=100`
+      );
+    },
+
+    async addTaskToSection(sectionGid: string, taskGid: string): Promise<void> {
+      await request<unknown>(`/sections/${sectionGid}/addTask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: { task: taskGid } }),
+      });
     },
 
     async getCustomFieldSettings(projectGid: string): Promise<AsanaCustomFieldSetting[]> {

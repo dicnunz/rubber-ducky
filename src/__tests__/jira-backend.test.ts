@@ -32,6 +32,7 @@ function makeTaskPage(overrides?: Partial<TaskPage>): TaskPage {
     jira_needed: null,
     asana_status_raw: null,
     jira_status_raw: null,
+    jira_issue_type: null,
     comment_count: 0,
     description: "",
     comments: [],
@@ -524,6 +525,56 @@ describe("Jira backend", () => {
       await expect(backend.push(taskPage)).rejects.toThrow(
         "Cannot push: no Jira project key configured"
       );
+    });
+
+    it("defaults issuetype to 'Task' when the page has no override", async () => {
+      let capturedFields: Record<string, unknown> | undefined;
+      const client = makeMockClient({
+        createIssue: async (fields) => {
+          capturedFields = fields;
+          return {
+            key: "PROJ-101",
+            id: "12347",
+            self: "https://myorg.atlassian.net/rest/api/3/issue/12347",
+          };
+        },
+      });
+
+      const backend = createJiraBackend({
+        client,
+        serverUrl: "https://myorg.atlassian.net",
+        projectKey: "PROJ",
+      });
+      const taskPage = makeTaskPage({ jira_issue_type: null });
+
+      await backend.push(taskPage);
+
+      expect(capturedFields!.issuetype).toEqual({ name: "Task" });
+    });
+
+    it("honors the wiki page's jira_issue_type override", async () => {
+      let capturedFields: Record<string, unknown> | undefined;
+      const client = makeMockClient({
+        createIssue: async (fields) => {
+          capturedFields = fields;
+          return {
+            key: "PROJ-102",
+            id: "12348",
+            self: "https://myorg.atlassian.net/rest/api/3/issue/12348",
+          };
+        },
+      });
+
+      const backend = createJiraBackend({
+        client,
+        serverUrl: "https://myorg.atlassian.net",
+        projectKey: "PROJ",
+      });
+      const taskPage = makeTaskPage({ jira_issue_type: "Bug" });
+
+      await backend.push(taskPage);
+
+      expect(capturedFields!.issuetype).toEqual({ name: "Bug" });
     });
   });
 

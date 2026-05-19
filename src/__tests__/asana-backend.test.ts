@@ -11,6 +11,7 @@ import {
   mapStatusToAsanaCompleted,
   checkAsanaConnectivityRest,
   parseTaskRef,
+  resolveAssignee,
 } from "../lib/asana-backend.js";
 import type { AsanaClient } from "../lib/asana-client.js";
 
@@ -536,6 +537,163 @@ describe("Asana backend", () => {
       await backend.push(taskPage);
 
       expect(capturedParams[0].due_on).toBe("2024-03-15");
+    });
+
+    it("routes new tasks into the configured project (not just workspace)", async () => {
+      const capturedParams: Record<string, unknown>[] = [];
+      const client = makeMockClient({
+        createTask: async (params) => {
+          capturedParams.push(params);
+          return {
+            gid: "6666",
+            permalink_url: "https://app.asana.com/0/project/6666",
+          };
+        },
+      });
+
+      const backend = createAsanaBackend({
+        client,
+        workspaceId: "ws123",
+        projectGid: "proj456",
+      });
+
+      await backend.push(makeTaskPage({ title: "Routed task" }));
+
+      expect(capturedParams[0].projects).toEqual(["proj456"]);
+      // When projects is set, workspace must NOT also be sent — Asana derives
+      // the workspace from the project membership.
+      expect(capturedParams[0].workspace).toBeUndefined();
+    });
+
+    it("adds the created task to the configured intake section", async () => {
+      const sectionCalls: { sectionGid: string; taskGid: string }[] = [];
+      const client = makeMockClient({
+        createTask: async () => ({
+          gid: "5555",
+          permalink_url: "https://app.asana.com/0/project/5555",
+        }),
+        addTaskToSection: async (sectionGid, taskGid) => {
+          sectionCalls.push({ sectionGid, taskGid });
+        },
+      });
+
+      const backend = createAsanaBackend({
+        client,
+        projectGid: "proj456",
+        intakeSectionGid: "sec789",
+      });
+
+      await backend.push(makeTaskPage({ title: "Section-placed task" }));
+
+      expect(sectionCalls).toEqual([{ sectionGid: "sec789", taskGid: "5555" }]);
+    });
+
+    it("applies default_assignee when wiki frontmatter has no assignee", async () => {
+      const capturedParams: Record<string, unknown>[] = [];
+      const client = makeMockClient({
+        createTask: async (params) => {
+          capturedParams.push(params);
+          return {
+            gid: "4444",
+            permalink_url: "https://app.asana.com/0/project/4444",
+          };
+        },
+      });
+
+      const backend = createAsanaBackend({
+        client,
+        projectGid: "proj456",
+        defaultAssignee: "me",
+      });
+
+      await backend.push(makeTaskPage({ title: "Unassigned in wiki", assignee: null }));
+
+      expect(capturedParams[0].assignee).toBe("me");
+    });
+
+    it("resolves wiki assignee through team_members to a user GID", async () => {
+      const capturedParams: Record<string, unknown>[] = [];
+      const client = makeMockClient({
+        createTask: async (params) => {
+          capturedParams.push(params);
+          return {
+            gid: "3333",
+            permalink_url: "https://app.asana.com/0/project/3333",
+          };
+        },
+      });
+
+      const backend = createAsanaBackend({
+        client,
+        projectGid: "proj456",
+        defaultAssignee: "me",
+        teamMembers: { "Alice Smith": "user-gid-alice" },
+      });
+
+      await backend.push(
+        makeTaskPage({ title: "For Alice", assignee: "Alice Smith" }),
+      );
+
+      expect(capturedParams[0].assignee).toBe("user-gid-alice");
+    });
+
+    it("warns and pushes without assignee when wiki name is unknown", async () => {
+      const capturedParams: Record<string, unknown>[] = [];
+      const warnings: string[] = [];
+      const client = makeMockClient({
+        createTask: async (params) => {
+          capturedParams.push(params);
+          return {
+            gid: "2222",
+            permalink_url: "https://app.asana.com/0/project/2222",
+          };
+        },
+      });
+
+      const backend = createAsanaBackend({
+        client,
+        projectGid: "proj456",
+        defaultAssignee: "me",
+        teamMembers: { "Alice Smith": "user-gid-alice" },
+        logger: { warn: (msg) => warnings.push(msg) },
+      });
+
+      const result = await backend.push(
+        makeTaskPage({ title: "Mystery assignee", assignee: "Unknown Person" }),
+      );
+
+      expect(result.success).toBe(true);
+      expect(capturedParams[0].assignee).toBeUndefined();
+      expect(warnings).toHaveLength(1);
+      expect(warnings[0]).toContain("Unknown Person");
+    });
+  });
+
+  describe("resolveAssignee", () => {
+    it("returns default_assignee when wiki assignee is unset", () => {
+      expect(resolveAssignee(null, "me", undefined)).toBe("me");
+      expect(resolveAssignee(undefined, "me", {})).toBe("me");
+    });
+
+    it("returns null when neither wiki assignee nor default is set", () => {
+      expect(resolveAssignee(null, undefined, undefined)).toBe(null);
+    });
+
+    it("maps the literal 'me' (any case) to 'me'", () => {
+      expect(resolveAssignee("me", undefined, undefined)).toBe("me");
+      expect(resolveAssignee("ME", undefined, undefined)).toBe("me");
+    });
+
+    it("looks up the wiki name in team_members", () => {
+      expect(
+        resolveAssignee("Alice Smith", "me", { "Alice Smith": "gid-alice" }),
+      ).toBe("gid-alice");
+    });
+
+    it("returns null when the wiki name is not in team_members", () => {
+      expect(
+        resolveAssignee("Bob Unknown", "me", { "Alice Smith": "gid-alice" }),
+      ).toBe(null);
     });
   });
 

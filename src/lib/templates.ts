@@ -157,6 +157,20 @@ export interface BackendConfig {
    * If absent, a sensible default per backend type is used.
    */
   ref_pattern?: string;
+  /** Asana: section within `project_gid` where newly-pushed tasks land. */
+  intake_section_gid?: string;
+  /**
+   * Asana: default assignee for newly-pushed tasks. The literal string "me"
+   * resolves server-side to the access-token owner — portable across users.
+   * A numeric user GID is also accepted.
+   */
+  default_assignee?: string;
+  /**
+   * Asana: display-name → user-GID lookup table used to translate
+   * `assignee:` values from wiki task frontmatter into Asana user GIDs at
+   * push time. Populated interactively during `backend configure asana`.
+   */
+  team_members?: Record<string, string>;
 }
 
 export type IngestScope = "mine" | "all" | "ask";
@@ -215,7 +229,7 @@ function pruneEmpty<T extends Record<string, unknown>>(obj: T): Partial<T> {
 
 export function generateWorkspaceMd(opts: TemplateOptions): string {
   const backends = (opts.backends ?? []).map((b) => {
-    const entry: Record<string, string | string[]> = {
+    const entry: Record<string, string | string[] | Record<string, string>> = {
       type: b.type,
     };
     if (b.repos && b.repos.length > 0) entry.repos = b.repos;
@@ -223,6 +237,11 @@ export function generateWorkspaceMd(opts: TemplateOptions): string {
     if (b.project_key) entry.project_key = b.project_key;
     if (b.workspace_id) entry.workspace_id = b.workspace_id;
     if (b.project_gid) entry.project_gid = b.project_gid;
+    if (b.intake_section_gid) entry.intake_section_gid = b.intake_section_gid;
+    if (b.default_assignee) entry.default_assignee = b.default_assignee;
+    if (b.team_members && Object.keys(b.team_members).length > 0) {
+      entry.team_members = b.team_members;
+    }
     if (b.identifier_field) entry.identifier_field = b.identifier_field;
     if (b.naming_source) entry.naming_source = b.naming_source;
     if (b.naming_case) entry.naming_case = b.naming_case;

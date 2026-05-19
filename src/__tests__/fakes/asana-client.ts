@@ -19,6 +19,7 @@ import type {
   AsanaCreateTaskResult,
   AsanaCustomFieldSetting,
   AsanaProject,
+  AsanaSection,
   AsanaStory,
   AsanaTask,
   AsanaUser,
@@ -214,6 +215,18 @@ export class FakeAsanaClient implements AsanaClient {
 
   async getProjects(_workspaceGid: string): Promise<AsanaProject[]> {
     return [];
+  }
+
+  async getSections(_projectGid: string): Promise<AsanaSection[]> {
+    return [];
+  }
+
+  async getProjectUsers(_projectGid: string): Promise<AsanaUser[]> {
+    return [];
+  }
+
+  async addTaskToSection(_sectionGid: string, _taskGid: string): Promise<void> {
+    // no-op by default; tests that care about the call should spy via vi.spyOn
   }
 
   async getCustomFieldSettings(_projectGid: string): Promise<AsanaCustomFieldSetting[]> {
