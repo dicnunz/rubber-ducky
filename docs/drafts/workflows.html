@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Rubber-Ducky · Workflows at the wiki ↔ backend seam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --paper:        #f4ecd9;
+    --paper-warm:   #efe5cf;
+    --paper-deep:   #e8dcc0;
+    --ink:          #181311;
+    --ink-soft:     #2d2620;
+    --ink-mute:     #7a6c58;
+    --rule:         #d8caa8;
+    --accent:       #b04220;       /* rust */
+    --accent-deep:  #7a2c14;
+    --accent-soft:  #fde3d2;
+    --sage:         #4d5c3e;
+    --sage-soft:    #dee5cf;
+    --amber:        #a06713;
+    --amber-soft:   #f1dfb5;
+    --shadow:       0 1px 0 rgba(24,19,17,0.04);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: 'Source Serif 4', Georgia, serif;
+    font-optical-sizing: auto;
+    font-size: 17px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-image:
+      radial-gradient(ellipse at top left, rgba(176,66,32,0.04), transparent 60%),
+      radial-gradient(ellipse at bottom right, rgba(77,92,62,0.05), transparent 55%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.094 0 0 0 0 0.075 0 0 0 0 0.067 0 0 0 0 0.045 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  .shell {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 72px 56px 160px;
+    position: relative;
+  }
+  .shell::before {
+    content: "";
+    position: absolute;
+    left: 24px; top: 72px; bottom: 160px;
+    width: 1px; background: var(--rule);
+  }
+  @media (max-width: 720px) {
+    .shell { padding: 40px 22px 100px; }
+    .shell::before { display: none; }
+  }
+
+  /* ─── Masthead ─────────────────────────────────── */
+
+  .masthead {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 24px;
+    align-items: end;
+    padding-bottom: 28px;
+    border-bottom: 1px solid var(--rule);
+    margin-bottom: 56px;
+  }
+  .eyebrow {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin: 0 0 18px;
+  }
+  h1.title {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 144, "wght" 400, "SOFT" 30;
+    font-size: clamp(40px, 6vw, 72px);
+    line-height: 0.95;
+    letter-spacing: -0.025em;
+    margin: 0;
+  }
+  h1.title em {
+    font-style: italic;
+    font-variation-settings: "opsz" 144, "wght" 320;
+    color: var(--accent);
+  }
+  .masthead .meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mute);
+    line-height: 1.8;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .masthead .meta b { color: var(--ink); font-weight: 500; }
+  @media (max-width: 720px) {
+    .masthead { grid-template-columns: 1fr; }
+    .masthead .meta { text-align: left; }
+  }
+
+  /* ─── Lede ─────────────────────────────────── */
+
+  .lede {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 18, "wght" 380;
+    font-size: 22px;
+    line-height: 1.45;
+    max-width: 720px;
+    margin: 0 0 18px;
+    color: var(--ink-soft);
+  }
+  .lede + .lede {
+    font-size: 17px;
+    color: var(--ink-mute);
+    font-family: 'Source Serif 4', serif;
+    margin-bottom: 64px;
+  }
+
+  /* ─── Pull-quote (the principle) ─────────────────────────────────── */
+
+  .principle {
+    margin: 0 0 88px;
+    padding: 56px 0;
+    border-top: 4px solid var(--ink);
+    border-bottom: 1px solid var(--ink);
+    position: relative;
+  }
+  .principle::before {
+    content: "ADR 0005";
+    position: absolute;
+    top: -10px;
+    left: 0;
+    background: var(--paper);
+    padding-right: 14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    color: var(--ink-mute);
+    font-weight: 500;
+  }
+  .principle h2 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 96, "wght" 380;
+    font-size: clamp(28px, 4vw, 44px);
+    line-height: 1.1;
+    margin: 0 0 32px;
+    letter-spacing: -0.015em;
+    max-width: 820px;
+  }
+  .principle h2 em {
+    font-style: italic;
+    color: var(--accent);
+    font-variation-settings: "opsz" 96, "wght" 340;
+  }
+  .principle-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 56px;
+    align-items: center;
+  }
+  @media (max-width: 800px) { .principle-grid { grid-template-columns: 1fr; gap: 32px; } }
+  .principle-text p { color: var(--ink-soft); max-width: 480px; margin: 0 0 14px; }
+  .principle-text p:last-child { color: var(--ink-mute); font-size: 15px; }
+
+  /* SVG diagrams */
+  .diagram { width: 100%; height: auto; }
+  .diagram .label-mono { font-family: 'JetBrains Mono', monospace; font-size: 11px; fill: var(--ink); }
+  .diagram .label-sm { font-family: 'JetBrains Mono', monospace; font-size: 9px; fill: var(--ink-mute); letter-spacing: 0.1em; text-transform: uppercase; }
+  .diagram .label-italic { font-family: 'Fraunces', serif; font-style: italic; font-size: 13px; fill: var(--accent); }
+
+  /* ─── Section frames ─────────────────────────────────── */
+
+  section.frame {
+    margin: 0 0 104px;
+  }
+  section.frame > h3 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 60, "wght" 420;
+    font-size: clamp(28px, 3.4vw, 42px);
+    line-height: 1.1;
+    margin: 0 0 8px;
+    letter-spacing: -0.015em;
+  }
+  section.frame > h3 em {
+    font-style: italic; color: var(--accent);
+    font-variation-settings: "opsz" 60, "wght" 360;
+  }
+  section.frame > .deck {
+    color: var(--ink-mute);
+    max-width: 720px;
+    margin: 0 0 36px;
+  }
+
+  /* ─── Cast section ─────────────────────────────────── */
+
+  section.cast {
+    background: var(--paper-warm);
+    border: 1px solid var(--rule);
+    padding: 36px 40px;
+    margin: 0 0 96px;
+    position: relative;
+  }
+  section.cast::before {
+    content: "Who's involved";
+    position: absolute;
+    top: -10px; left: 24px;
+    background: var(--paper);
+    padding: 0 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .cast-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 28px 36px;
+  }
+  .cast-item { font-size: 14.5px; line-height: 1.5; }
+  .cast-item h4 {
+    margin: 0 0 6px;
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 24, "wght" 500;
+    font-size: 18px;
+    letter-spacing: -0.005em;
+  }
+  .cast-item h4 .role {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-left: 6px;
+    font-weight: 400;
+  }
+  .cast-item p { margin: 0; color: var(--ink-soft); }
+
+  /* ─── Ritual cycle ─────────────────────────────────── */
+
+  section.ritual {
+    background: var(--paper-warm);
+    padding: 56px 48px;
+    border: 1px solid var(--rule);
+    margin: 0 0 104px;
+    position: relative;
+  }
+  section.ritual::before {
+    content: "The twice-daily ritual";
+    position: absolute;
+    top: -10px; left: 24px;
+    background: var(--paper);
+    padding: 0 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+  }
+  .ritual-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    gap: 48px;
+    align-items: center;
+  }
+  @media (max-width: 820px) { .ritual-grid { grid-template-columns: 1fr; } }
+  .ritual h3 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 60, "wght" 420;
+    font-size: 32px;
+    line-height: 1.1;
+    letter-spacing: -0.015em;
+    margin: 0 0 16px;
+  }
+  .ritual p { color: var(--ink-soft); margin: 0 0 12px; max-width: 480px; }
+
+  /* ─── Stories ─────────────────────────────────── */
+
+  article.story {
+    margin: 0 0 104px;
+    display: grid;
+    grid-template-columns: 88px 1fr;
+    gap: 24px;
+  }
+  article.story.feature {
+    border: 1px solid var(--ink);
+    background: var(--paper-warm);
+    padding: 40px 40px 32px;
+    margin-left: -8px; margin-right: -8px;
+  }
+  @media (max-width: 720px) {
+    article.story.feature { margin-left: 0; margin-right: 0; padding: 28px 24px; }
+  }
+
+  article.story .num {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 144, "wght" 240;
+    font-style: italic;
+    font-size: 96px;
+    line-height: 0.9;
+    color: var(--accent);
+    letter-spacing: -0.03em;
+  }
+  article.story.feature .num { color: var(--accent-deep); }
+  article.story h2 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 60, "wght" 450;
+    font-size: clamp(28px, 3.2vw, 38px);
+    line-height: 1.1;
+    margin: 14px 0 4px;
+    letter-spacing: -0.015em;
+  }
+  article.story .kicker {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin: 0 0 22px;
+  }
+  article.story.feature .kicker { color: var(--accent); }
+
+  blockquote.persona {
+    font-family: 'Fraunces', serif;
+    font-style: italic;
+    font-variation-settings: "opsz" 36, "wght" 380;
+    font-size: 22px;
+    line-height: 1.4;
+    color: var(--ink-soft);
+    margin: 0 0 28px;
+    padding: 0 0 0 18px;
+    border-left: 2px solid var(--accent);
+    max-width: 640px;
+  }
+  blockquote.persona cite {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-style: normal;
+    font-size: 10.5px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-top: 12px;
+  }
+
+  /* Box-flow diagram */
+  .flow {
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    padding: 28px 28px;
+    margin: 0 0 28px;
+    overflow-x: auto;
+  }
+  article.story.feature .flow { background: var(--paper); }
+  .flow-row {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    flex-wrap: nowrap;
+    min-width: max-content;
+    margin-bottom: 14px;
+  }
+  .flow-row:last-child { margin-bottom: 0; }
+  .node {
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    min-width: 88px;
+    text-align: center;
+    color: var(--ink);
+    box-shadow: var(--shadow);
+    white-space: nowrap;
+  }
+  .node.wiki  { background: #f7eecf; border-color: var(--ink); }
+  .node.asana { background: var(--accent-soft); border-color: var(--accent-deep); }
+  .node.jira  { background: var(--sage-soft); border-color: var(--sage); }
+  .node.other { background: var(--paper); border-style: dashed; color: var(--ink-mute); }
+  .node small {
+    display: block;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin-bottom: 2px;
+    font-weight: 500;
+  }
+  .arrow {
+    flex: 0 0 auto;
+    padding: 0 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mute);
+    text-align: center;
+    min-width: 96px;
+    position: relative;
+  }
+  .arrow::before {
+    content: "";
+    display: block;
+    height: 1px;
+    background: var(--ink-mute);
+    margin: 8px 0 4px;
+    position: relative;
+  }
+  .arrow::after {
+    content: "▶";
+    position: absolute;
+    right: 6px; top: 0;
+    color: var(--ink-mute);
+    font-size: 9px;
+    transform: translateY(2px);
+  }
+  .arrow.dashed::before {
+    background: repeating-linear-gradient(90deg, var(--ink-mute) 0 4px, transparent 4px 8px);
+  }
+  .arrow.locked::before { background: var(--accent); height: 1.5px; }
+  .arrow.locked::after { color: var(--accent); }
+  .arrow.locked { color: var(--accent); }
+
+  /* Verbs in play & gaps */
+  .strata {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-bottom: 8px;
+  }
+  @media (max-width: 720px) { .strata { grid-template-columns: 1fr; } }
+  .strata h5 {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    margin: 0 0 12px;
+    color: var(--ink-mute);
+  }
+  .strata h5.locked { color: var(--accent); }
+  .strata ul {
+    margin: 0; padding: 0; list-style: none; font-size: 15px;
+  }
+  .strata li {
+    margin-bottom: 10px;
+    padding-left: 18px;
+    position: relative;
+    color: var(--ink-soft);
+  }
+  .strata li::before {
+    content: "→";
+    position: absolute; left: 0;
+    color: var(--ink-mute);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+  }
+  .strata.today li::before { color: var(--sage); }
+  .strata.locked li::before { content: "✦"; color: var(--accent); font-size: 11px; }
+  .strata code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    background: var(--paper-warm);
+    border: 1px solid var(--rule);
+    padding: 1px 6px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  article.story.feature .strata code { background: var(--paper); }
+
+  /* ─── Four moves ─────────────────────────────────── */
+
+  .moves-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0;
+    border: 1px solid var(--ink);
+    background: var(--paper);
+  }
+  @media (max-width: 720px) { .moves-grid { grid-template-columns: 1fr; } }
+  .move {
+    padding: 32px 32px 28px;
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+    position: relative;
+  }
+  .moves-grid .move:nth-child(2) { border-right: none; }
+  .moves-grid .move:nth-child(3), .moves-grid .move:nth-child(4) { border-bottom: none; }
+  @media (max-width: 720px) {
+    .move { border-right: none; }
+    .moves-grid .move:nth-child(3) { border-bottom: 1px solid var(--rule); }
+  }
+  .move-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    margin: 0 0 6px;
+  }
+  .move h4 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 36, "wght" 460;
+    font-size: 24px;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    margin: 0 0 18px;
+    color: var(--ink);
+  }
+  .move-svg { margin-bottom: 14px; }
+  .move-cmd {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+  .move-cmd .cmd { background: var(--paper-warm); border: 1px solid var(--rule); padding: 1px 5px; }
+  .move-note {
+    margin-top: 12px;
+    font-size: 13.5px;
+    color: var(--ink-mute);
+    line-height: 1.5;
+  }
+
+  /* ─── Composition diagram ─────────────────────────────────── */
+
+  .composition {
+    background: var(--paper-warm);
+    border: 1px solid var(--rule);
+    padding: 36px;
+    margin: 0 0 32px;
+  }
+
+  /* ─── Locked decisions table ─────────────────────────────────── */
+
+  table.locks {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+  }
+  table.locks th, table.locks td {
+    text-align: left;
+    padding: 14px 12px 14px 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  table.locks th {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    padding-bottom: 16px;
+  }
+  table.locks td.q {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    width: 50px;
+    white-space: nowrap;
+  }
+  table.locks td.topic {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 24, "wght" 480;
+    font-size: 16px;
+    width: 240px;
+  }
+  table.locks td.answer { color: var(--ink-soft); }
+  table.locks td.answer code {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12.5px;
+    background: var(--paper-warm);
+    border: 1px solid var(--rule);
+    padding: 1px 5px;
+  }
+
+  /* ─── Inventory tables ─────────────────────────────────── */
+
+  table.verbs {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+  }
+  table.verbs th, table.verbs td {
+    text-align: left;
+    padding: 12px 12px 12px 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+  table.verbs th {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--ink-mute);
+    padding-bottom: 14px;
+  }
+  table.verbs td.verb { font-family: 'JetBrains Mono', monospace; font-size: 13px; white-space: nowrap; width: 220px; }
+  table.verbs td.dir  { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: var(--ink-mute); width: 130px; white-space: nowrap; }
+  table.verbs tr.locked td.verb { color: var(--accent); }
+  table.verbs tr.locked td.verb::after {
+    content: " · locked";
+    color: var(--ink-mute);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  table.verbs tr.missing td.verb { color: var(--amber); }
+  table.verbs tr.missing td.verb::after {
+    content: " · open";
+    color: var(--ink-mute);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+  table.verbs td.desc { color: var(--ink-soft); }
+
+  /* ─── References ─────────────────────────────────── */
+
+  .references {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 0;
+    border: 1px solid var(--rule);
+    background: var(--paper-warm);
+  }
+  .ref {
+    padding: 24px 28px;
+    border-right: 1px solid var(--rule);
+    border-bottom: 1px solid var(--rule);
+  }
+  .ref:last-child { border-right: none; }
+  .ref .num {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .ref h4 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 24, "wght" 440;
+    font-size: 17px;
+    line-height: 1.25;
+    margin: 0 0 6px;
+    letter-spacing: -0.005em;
+  }
+  .ref p { margin: 0; font-size: 13.5px; color: var(--ink-mute); line-height: 1.5; }
+
+  /* ─── Pull-quote / questions ─────────────────────────────────── */
+
+  section.questions {
+    margin-top: 96px;
+    border-top: 1px solid var(--rule);
+    padding-top: 56px;
+  }
+  section.questions h3 {
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 72, "wght" 420;
+    font-style: italic;
+    font-size: 36px;
+    margin: 0 0 32px;
+    color: var(--accent);
+    letter-spacing: -0.015em;
+  }
+  ol.questions {
+    margin: 0; padding: 0; list-style: none;
+    counter-reset: q;
+  }
+  ol.questions li {
+    counter-increment: q;
+    padding: 22px 0 22px 56px;
+    border-bottom: 1px solid var(--rule);
+    position: relative;
+    font-family: 'Fraunces', serif;
+    font-variation-settings: "opsz" 24, "wght" 380;
+    font-size: 19px;
+    line-height: 1.45;
+  }
+  ol.questions li::before {
+    content: "Q" counter(q);
+    position: absolute;
+    left: 0; top: 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  ol.questions li small {
+    display: block;
+    font-family: 'Source Serif 4', serif;
+    font-size: 14px;
+    color: var(--ink-mute);
+    margin-top: 6px;
+    font-style: normal;
+    line-height: 1.5;
+  }
+
+  /* ─── Footer ─────────────────────────────────── */
+
+  footer.colophon {
+    margin-top: 88px;
+    padding-top: 36px;
+    border-top: 1px solid var(--rule);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--ink-mute);
+    letter-spacing: 0.06em;
+    line-height: 1.8;
+  }
+  footer.colophon b { color: var(--ink); font-weight: 500; }
+
+  /* Inline code helper */
+  code.inline {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    background: var(--paper-warm);
+    padding: 1px 6px;
+    border: 1px solid var(--rule);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Rubber-Ducky · How the wiki and backends stay in sync</p>
+      <h1 class="title">The wiki is the source of truth. <em>Reconciliation is the workflow that makes it true.</em></h1>
+    </div>
+    <div class="meta">
+      <div><b>Author</b>&nbsp;&nbsp;Brandt</div>
+      <div><b>Date</b>&nbsp;&nbsp;2026-05-19</div>
+      <div><b>Status</b>&nbsp;&nbsp;Working draft</div>
+      <div><b>Refs</b>&nbsp;&nbsp;issue #111 · ADRs 0004–0005</div>
+    </div>
+  </header>
+
+  <p class="lede"><em>Pull</em> is a primitive — one CLI verb, one backend per call, one direction (backend → wiki). The thing the User actually does twice a day is <em>reconciliation</em>: an N-way drift check across the wiki and every linked backend, with the User picking the winner per disagreement.</p>
+  <p class="lede">This walks through the principle, the daily cycle, six stories, the four resolution moves, the verbs in play, and what's still open.</p>
+
+  <!-- ───────────────────────────────────────── PRINCIPLE ───────────────────────────── -->
+
+  <section class="principle">
+    <h2>The wiki is canonical. Backends are <em>surfaces where other people can touch the work without touching the wiki.</em></h2>
+
+    <div class="principle-grid">
+      <div class="principle-text">
+        <p>Tickets live in many places. Asana receives the intake. Jira tracks engineering. Slack carries discussion. The wiki is where <em>you</em> think and where the Agent remembers.</p>
+        <p>Other actors — teammates, automation, bots — move tickets in those backends without touching the wiki. Drift accumulates. The wiki can only stay the source of truth if reconciliation closes the gap.</p>
+        <p>That's not optional cleanup. The wiki stays the source of truth only as long as reconciliation actually runs — morning and evening, every day.</p>
+      </div>
+
+      <div class="principle-diagram">
+        <svg class="diagram" viewBox="0 0 360 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Wiki at center, backends as side surfaces where drift originates">
+          <defs>
+            <marker id="arr-mute" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#7a6c58"/>
+            </marker>
+            <marker id="arr-rust" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#b04220"/>
+            </marker>
+          </defs>
+
+          <!-- center: wiki -->
+          <circle cx="180" cy="140" r="56" fill="#f7eecf" stroke="#181311" stroke-width="2"/>
+          <text x="180" y="135" text-anchor="middle" class="label-mono" style="font-weight:500" fill="#181311">WIKI</text>
+          <text x="180" y="152" text-anchor="middle" class="label-sm">source of truth</text>
+
+          <!-- satellites -->
+          <rect x="20" y="40" width="86" height="46" fill="#fde3d2" stroke="#7a2c14"/>
+          <text x="63" y="58" text-anchor="middle" class="label-sm">Asana</text>
+          <text x="63" y="74" text-anchor="middle" class="label-mono" style="font-size:10px">teammates</text>
+
+          <rect x="254" y="40" width="86" height="46" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="297" y="58" text-anchor="middle" class="label-sm">Jira</text>
+          <text x="297" y="74" text-anchor="middle" class="label-mono" style="font-size:10px">automation</text>
+
+          <rect x="20" y="200" width="86" height="46" fill="#f4ecd9" stroke="#d8caa8" stroke-dasharray="3 3"/>
+          <text x="63" y="218" text-anchor="middle" class="label-sm">Slack</text>
+          <text x="63" y="234" text-anchor="middle" class="label-mono" style="font-size:10px; fill:#7a6c58">bridge-doc</text>
+
+          <rect x="254" y="200" width="86" height="46" fill="#f4ecd9" stroke="#d8caa8" stroke-dasharray="3 3"/>
+          <text x="297" y="218" text-anchor="middle" class="label-sm">Email</text>
+          <text x="297" y="234" text-anchor="middle" class="label-mono" style="font-size:10px; fill:#7a6c58">bridge-doc</text>
+
+          <!-- inbound drift arrows -->
+          <path d="M 106 70 Q 140 100 130 115" fill="none" stroke="#b04220" stroke-width="1.5" marker-end="url(#arr-rust)"/>
+          <path d="M 254 70 Q 220 100 230 115" fill="none" stroke="#b04220" stroke-width="1.5" marker-end="url(#arr-rust)"/>
+
+          <text x="124" y="92" class="label-italic">drift</text>
+          <text x="218" y="92" class="label-italic">drift</text>
+
+          <!-- circular reconciliation arrow around wiki -->
+          <path d="M 180 196 A 70 70 0 1 1 181 196" fill="none" stroke="#181311" stroke-width="1" stroke-dasharray="2 4"/>
+          <text x="180" y="222" text-anchor="middle" class="label-sm" style="letter-spacing:0.16em">reconciliation</text>
+
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────── CAST ───────────────────────────── -->
+
+  <section class="cast">
+    <div class="cast-grid">
+      <div class="cast-item">
+        <h4>The Wiki<span class="role">memory · truth</span></h4>
+        <p>Plain markdown + YAML frontmatter. The Agent's typed memory. The single canonical record of work.</p>
+      </div>
+      <div class="cast-item">
+        <h4>Asana<span class="role">one backend</span></h4>
+        <p>A common intake source — work files in, teammates touch tickets independently. One of several backends, not the only one. Story 1 shows the full intake picture.</p>
+      </div>
+      <div class="cast-item">
+        <h4>Jira<span class="role">one backend</span></h4>
+        <p>Engineering-tracked work, often downstream of triage. Workflow automation runs status transitions without touching the wiki.</p>
+      </div>
+      <div class="cast-item">
+        <h4>Other surfaces<span class="role">in &amp; out</span></h4>
+        <p>Slack, email, GitHub, screenshots, voice. Inbound: a screenshot becomes a wiki page; an email gets ingested. Outbound: a wiki page becomes a Slack message. Bridge-doc territory per ADR 0002.</p>
+      </div>
+      <div class="cast-item">
+        <h4>The User<span class="role">operator</span></h4>
+        <p>Talks to the Agent. Picks resolutions when drift surfaces. Never types CLI verbs — Skills do.</p>
+      </div>
+      <div class="cast-item">
+        <h4>The Agent<span class="role">orchestrator</span></h4>
+        <p>Claude Code, reading the wiki, invoking Skills, dispatching CLI primitives. Surfaces drift; never decides for the User.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────── RITUAL CYCLE ───────────────────────────── -->
+
+  <section class="ritual">
+    <div class="ritual-grid">
+      <div>
+        <h3>Morning. Evening. Repeat.</h3>
+        <p>The reconciliation cycle is a closed loop. Work happens during the day. Other actors touch backend tickets. Drift accumulates silently. The evening ritual surfaces it; the next morning's ritual catches what landed overnight.</p>
+        <p>The loop only stays closed because reconciliation actually runs. Skip a day and the wiki starts drifting from reality. Skip a week and the "source of truth" claim quietly breaks.</p>
+      </div>
+
+      <div>
+        <svg class="diagram" viewBox="0 0 420 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Twice-daily reconciliation cycle">
+          <defs>
+            <marker id="arr-cyc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#181311"/>
+            </marker>
+          </defs>
+
+          <!-- nodes around a clock face -->
+          <g>
+            <rect x="160" y="20" width="100" height="44" fill="#f7eecf" stroke="#181311"/>
+            <text x="210" y="38" text-anchor="middle" class="label-sm">06:00</text>
+            <text x="210" y="54" text-anchor="middle" class="label-mono">morning ritual</text>
+          </g>
+
+          <g>
+            <rect x="320" y="155" width="84" height="44" fill="#fde3d2" stroke="#7a2c14"/>
+            <text x="362" y="173" text-anchor="middle" class="label-sm">drift seen</text>
+            <text x="362" y="189" text-anchor="middle" class="label-mono">N tickets</text>
+          </g>
+
+          <g>
+            <rect x="160" y="296" width="100" height="44" fill="#dee5cf" stroke="#4d5c3e"/>
+            <text x="210" y="314" text-anchor="middle" class="label-sm">18:00</text>
+            <text x="210" y="330" text-anchor="middle" class="label-mono">evening ritual</text>
+          </g>
+
+          <g>
+            <rect x="16" y="155" width="92" height="44" fill="#f4ecd9" stroke="#181311"/>
+            <text x="62" y="173" text-anchor="middle" class="label-sm">work day</text>
+            <text x="62" y="189" text-anchor="middle" class="label-mono">drift forms</text>
+          </g>
+
+          <!-- center: aligned/diverging state pill -->
+          <circle cx="210" cy="180" r="44" fill="#efe5cf" stroke="#d8caa8"/>
+          <text x="210" y="178" text-anchor="middle" class="label-italic" style="font-size:14px">aligned</text>
+          <text x="210" y="196" text-anchor="middle" class="label-sm">briefly</text>
+
+          <!-- arrows clockwise -->
+          <path d="M 260 50 Q 340 90 340 155" fill="none" stroke="#181311" stroke-width="1.2" marker-end="url(#arr-cyc)"/>
+          <path d="M 340 200 Q 340 270 260 318" fill="none" stroke="#181311" stroke-width="1.2" marker-end="url(#arr-cyc)"/>
+          <path d="M 160 318 Q 80 270 80 200" fill="none" stroke="#181311" stroke-width="1.2" marker-end="url(#arr-cyc)"/>
+          <path d="M 80 155 Q 80 90 160 50" fill="none" stroke="#181311" stroke-width="1.2" marker-end="url(#arr-cyc)"/>
+
+          <!-- arrow labels -->
+          <text x="320" y="106" class="label-mono" style="font-size:10px">detect</text>
+          <text x="350" y="266" class="label-mono" style="font-size:10px">resolve</text>
+          <text x="40" y="266" class="label-mono" style="font-size:10px">detect</text>
+          <text x="40" y="106" class="label-mono" style="font-size:10px">resolve</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────── STORY 1 ───────────────────────────── -->
+
+  <article class="story">
+    <div class="num">1</div>
+    <div>
+      <p class="kicker">Into the wiki · many paths in, one canonical record</p>
+      <h2>How work gets into the wiki.</h2>
+      <blockquote class="persona">
+        Asana tickets land. Slack screenshots get dragged in. Emails get forwarded. Meetings produce action items. Sometimes I just have a thought — "I need a ticket for this" — and need to put it somewhere. All of it ends up in the wiki, same shape, same canonical record. The wiki doesn't care where the work came from.
+        <cite>The wiki is portable; it isn't tied to any single source</cite>
+      </blockquote>
+
+      <div class="flow" style="padding:32px 24px;">
+        <svg class="diagram" viewBox="0 0 560 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Many intake paths converging on the wiki">
+          <defs>
+            <marker id="in-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#181311"/>
+            </marker>
+          </defs>
+
+          <!-- Wiki anchor on right -->
+          <rect x="400" y="156" width="140" height="68" fill="#f7eecf" stroke="#181311" stroke-width="2"/>
+          <text x="470" y="182" text-anchor="middle" class="label-sm">wiki/tasks/</text>
+          <text x="470" y="206" text-anchor="middle" class="label-mono" style="font-size:14px; font-weight:600">WIKI</text>
+
+          <!-- Sources, top to bottom — each box has source label on top, verb hint below -->
+          <g>
+            <rect x="20" y="10" width="200" height="44" fill="#fde3d2" stroke="#7a2c14"/>
+            <text x="32" y="29" class="label-mono" style="font-size:12px">Asana ticket</text>
+            <text x="32" y="44" class="label-sm" style="font-size:9px">ingest asana</text>
+          </g>
+          <g>
+            <rect x="20" y="62" width="200" height="44" fill="#dee5cf" stroke="#4d5c3e"/>
+            <text x="32" y="81" class="label-mono" style="font-size:12px">Jira issue</text>
+            <text x="32" y="96" class="label-sm" style="font-size:9px">ingest jira</text>
+          </g>
+          <g>
+            <rect x="20" y="114" width="200" height="44" fill="#f4ecd9" stroke="#181311"/>
+            <text x="32" y="133" class="label-mono" style="font-size:12px">Slack screenshot</text>
+            <text x="32" y="148" class="label-sm" style="font-size:9px">screenshot</text>
+          </g>
+          <g>
+            <rect x="20" y="166" width="200" height="44" fill="#f4ecd9" stroke="#181311"/>
+            <text x="32" y="185" class="label-mono" style="font-size:12px">Email / forward</text>
+            <text x="32" y="200" class="label-sm" style="font-size:9px">paste · capture</text>
+          </g>
+          <g>
+            <rect x="20" y="218" width="200" height="44" fill="#f4ecd9" stroke="#181311"/>
+            <text x="32" y="237" class="label-mono" style="font-size:12px">Meeting</text>
+            <text x="32" y="252" class="label-sm" style="font-size:9px">/meeting-note</text>
+          </g>
+          <g>
+            <rect x="20" y="270" width="200" height="44" fill="#f4ecd9" stroke="#181311"/>
+            <text x="32" y="289" class="label-mono" style="font-size:12px">Thought / brainstorm</text>
+            <text x="32" y="304" class="label-sm" style="font-size:9px">/new-ticket</text>
+          </g>
+          <g>
+            <rect x="20" y="322" width="200" height="44" fill="#f4ecd9" stroke="#181311" stroke-dasharray="3 3"/>
+            <text x="32" y="341" class="label-mono" style="font-size:12px; fill:#7a6c58">Direct edit (Obsidian)</text>
+            <text x="32" y="356" class="label-sm" style="font-size:9px">no CLI</text>
+          </g>
+
+          <!-- Fan-in arrows from each source's right edge to wiki left edge -->
+          <line x1="220" y1="32"  x2="400" y2="172" stroke="#181311" stroke-width="1" marker-end="url(#in-arr)"/>
+          <line x1="220" y1="84"  x2="400" y2="180" stroke="#181311" stroke-width="1" marker-end="url(#in-arr)"/>
+          <line x1="220" y1="136" x2="400" y2="186" stroke="#181311" stroke-width="1" marker-end="url(#in-arr)"/>
+          <line x1="220" y1="188" x2="400" y2="190" stroke="#181311" stroke-width="1" marker-end="url(#in-arr)"/>
+          <line x1="220" y1="240" x2="400" y2="194" stroke="#181311" stroke-width="1" marker-end="url(#in-arr)"/>
+          <line x1="220" y1="292" x2="400" y2="200" stroke="#181311" stroke-width="1" marker-end="url(#in-arr)"/>
+          <line x1="220" y1="344" x2="400" y2="208" stroke="#181311" stroke-width="1" stroke-dasharray="3 3" marker-end="url(#in-arr)"/>
+        </svg>
+      </div>
+
+      <div class="strata">
+        <div class="today">
+          <h5>Today's verbs and skills</h5>
+          <ul>
+            <li><code>rubber-ducky ingest asana|jira &lt;ref&gt;</code> — formal backend ingest</li>
+            <li><code>rubber-ducky screenshot &lt;path&gt;</code> — ingest a Slack/error image as a wiki page</li>
+            <li><code>/new-ticket</code> — originate from a thought; can mirror to a backend after</li>
+            <li><code>/meeting-note</code> — scaffold a meeting page with action items linked back</li>
+            <li><code>asap</code> / <code>remind</code> / <code>idea</code> — lightweight capture verbs for things you don't want to lose</li>
+            <li>Direct edit in Obsidian — write a new page, no CLI involved</li>
+          </ul>
+        </div>
+        <div class="strata locked">
+          <h5 class="locked">The point</h5>
+          <ul>
+            <li>Rubber-ducky is portable — not tied to Asana, not tied to any single source</li>
+            <li>The wiki is the canonical record; how the work arrived is incidental</li>
+            <li>Bridge-doc integrations (ADR 0002) extend intake without core changes — new sources don't require new code</li>
+            <li>Stories 4 and 5 (pull, reconcile) only apply to round-trip backends. One-way intake (screenshot, email, thought) has no drift concern.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ───────────────────────────────────────── STORY 2 ───────────────────────────── -->
+
+  <article class="story">
+    <div class="num">2</div>
+    <div>
+      <p class="kicker">Triage · wiki → downstream</p>
+      <h2>Deciding what kind of work this is.</h2>
+      <blockquote class="persona">
+        I read the new page. Three branches: it's engineering work and needs a Jira ticket; it's a question for someone and needs an email or Slack message; or it doesn't need anything outside the wiki and stays put.
+        <cite>One inbound source, several possible downstream surfaces</cite>
+      </blockquote>
+
+      <div class="flow">
+        <div class="flow-row">
+          <div class="node wiki"><small>wiki/tasks/</small>page</div>
+          <div class="arrow"><span>/triage</span></div>
+          <div class="node jira"><small>Jira</small>new ticket</div>
+        </div>
+        <div class="flow-row">
+          <div class="node wiki" style="visibility:hidden">.</div>
+          <div class="arrow dashed"><span>compose</span></div>
+          <div class="node other"><small>Slack / email</small>message</div>
+        </div>
+        <div class="flow-row">
+          <div class="node wiki" style="visibility:hidden">.</div>
+          <div class="arrow dashed"><span>stay</span></div>
+          <div class="node wiki"><small>wiki/tasks/</small>same page, just tagged</div>
+        </div>
+      </div>
+
+      <div class="strata">
+        <div class="today">
+          <h5>Today's verbs</h5>
+          <ul>
+            <li><code>/triage</code> skill — (p) push to Jira, (n) not-needed, (s) skip</li>
+            <li><code>rubber-ducky push jira &lt;file&gt;</code> creates ticket, stamps <code>jira_ref</code></li>
+            <li><code>jira_needed</code> frontmatter field tracks the triage decision</li>
+          </ul>
+        </div>
+        <div class="strata gaps">
+          <h5 style="color:var(--amber)">Still open</h5>
+          <ul>
+            <li>"Compose Slack / email" has no verb (bridge-doc territory)</li>
+            <li>The downstream backlink question — story 6 picks this up</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ───────────────────────────────────────── STORY 3 ───────────────────────────── -->
+
+  <article class="story">
+    <div class="num">3</div>
+    <div>
+      <p class="kicker">Lifecycle · wiki → backends, one at a time</p>
+      <h2>Status moves through the work.</h2>
+      <blockquote class="persona">
+        I start working. The page moves <em>backlog → in-progress → in-review → done</em>. If this work has a Jira ticket and an Asana ticket, both should match — and I want to know if they don't.
+        <cite>Status fan-out: one wiki write, N backend syncs</cite>
+      </blockquote>
+
+      <div class="flow">
+        <div class="flow-row">
+          <div class="node wiki"><small>wiki/tasks/</small>status: in-progress</div>
+          <div class="arrow"><span>transition --backend asana</span></div>
+          <div class="node asana"><small>Asana</small>section: In Progress</div>
+        </div>
+        <div class="flow-row">
+          <div class="node wiki" style="visibility:hidden">.</div>
+          <div class="arrow"><span>transition --backend jira</span></div>
+          <div class="node jira"><small>Jira</small>status: In Progress</div>
+        </div>
+      </div>
+
+      <div class="strata">
+        <div class="today">
+          <h5>Confirmed in code</h5>
+          <ul>
+            <li><code>transition</code> is per-backend, not fan-out — <code>writeback.ts:371</code></li>
+            <li>"Accept wiki" reconciliation = N transition calls (skill loops)</li>
+            <li>Per-backend status mapping in <code>wiki/status-mapping.md</code></li>
+          </ul>
+        </div>
+        <div class="strata gaps">
+          <h5 style="color:var(--amber)">Still open</h5>
+          <ul>
+            <li>Should there be a <code>transition --all-backends</code> shortcut, or does the skill always loop?</li>
+            <li>"Push everything done at end of day" — bulk transition skill or N invocations?</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ───────────────────────────────────────── STORY 4 ───────────────────────────── -->
+
+  <article class="story">
+    <div class="num">4</div>
+    <div>
+      <p class="kicker">Pull · primitive verb, one backend at a time</p>
+      <h2>The pull primitive.</h2>
+      <blockquote class="persona">
+        I want a verb that says: this wiki page has an Asana counterpart; the Asana state is right; make my wiki match. One backend, one direction, no policy.
+        <cite>Backend → wiki, scalar metadata only, body untouched</cite>
+      </blockquote>
+
+      <div class="flow">
+        <div class="flow-row">
+          <div class="node asana"><small>Asana</small>current state</div>
+          <div class="arrow locked"><span>pull asana</span></div>
+          <div class="node wiki"><small>wiki/tasks/</small>frontmatter updated</div>
+        </div>
+        <div class="flow-row">
+          <div class="node asana" style="visibility:hidden">.</div>
+          <div class="arrow dashed"><span>--dry-run</span></div>
+          <div class="node other"><small>console</small>delta report only</div>
+        </div>
+      </div>
+
+      <div class="strata">
+        <div class="today">
+          <h5>Locked</h5>
+          <ul>
+            <li>Separate verb <code>pull</code> (Q1) · name "pull" everywhere internally (Q2)</li>
+            <li>Legacy Backends only (asana / jira / github) — Q3</li>
+            <li>8-field allow-list (Q4): status, *_status_raw, assignee, due, priority, closed, comment_count</li>
+            <li>Skip <code>tags</code> · skip body — description drift is detected but never written (Q10)</li>
+            <li>Wiki-side scopes only (Q7): <code>&lt;ref&gt;</code>, <code>--all</code>, <code>--active</code></li>
+            <li><code>updated</code> = last sync time (ADR 0004)</li>
+            <li><code>--dry-run</code> emits pairwise deltas; skill assembles 3-way (Q9)</li>
+          </ul>
+        </div>
+        <div class="strata locked">
+          <h5 class="locked">What pull is NOT</h5>
+          <ul>
+            <li>Not a multi-backend operation. One call, one backend.</li>
+            <li>Not a body editor. Description and comments are surfaced as drift, never overwritten.</li>
+            <li>Not a policy engine. The User picks the winner; pull just applies.</li>
+            <li>Not a substitute for ingest. New page? Error and point at ingest.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ───────────────────────────────────────── STORY 5 (FEATURE) ───────────────────────────── -->
+
+  <article class="story feature">
+    <div class="num">5</div>
+    <div>
+      <p class="kicker">Reconciliation · the actual workflow</p>
+      <h2>The morning ritual. The thing I do twice a day.</h2>
+      <blockquote class="persona">
+        I open Claude Code. The Agent says: "Six tickets drifted overnight. Two have Jira moved to review while wiki and Asana are still in-progress; one has Asana marked complete; three have new comments on Asana since you last looked." For each: which one wins?
+        <cite>Multi-backend drift detection, four resolution moves per drift</cite>
+      </blockquote>
+
+      <div class="flow">
+        <div class="flow-row" style="gap:0">
+          <div class="node wiki"><small>wiki/tasks/X.md</small>status: in-progress</div>
+          <div class="arrow dashed" style="min-width:60px"><span>diff</span></div>
+          <div class="node asana"><small>Asana live</small>In Progress</div>
+        </div>
+        <div class="flow-row" style="gap:0; margin-top:10px;">
+          <div class="node wiki" style="visibility:hidden">.</div>
+          <div class="arrow dashed" style="min-width:60px"><span>diff</span></div>
+          <div class="node jira"><small>Jira live</small><span style="color:var(--accent)">In Review</span></div>
+        </div>
+        <div class="flow-row" style="margin-top:20px; gap:0;">
+          <div class="node other" style="min-width:220px"><small>/reconcile (skill)</small>3-way view assembled · drift surfaced</div>
+          <div class="arrow"><span>User picks</span></div>
+          <div class="node" style="background:var(--paper-warm); border:1px solid var(--ink)"><small>resolution move</small>one of four</div>
+        </div>
+      </div>
+
+      <div class="strata">
+        <div class="today">
+          <h5>How the skill composes primitives</h5>
+          <ul>
+            <li><code>pull &lt;backend&gt; --active --dry-run --json</code> once per linked backend</li>
+            <li>TypeScript merges pairwise deltas into a 3-way view</li>
+            <li>Agent surfaces drift in natural language to the User</li>
+            <li>User picks one of the four moves per drift</li>
+            <li>Skill dispatches <code>pull</code> and/or <code>transition</code> CLI calls</li>
+          </ul>
+        </div>
+        <div class="strata locked">
+          <h5 class="locked">Why this matters (ADR 0005)</h5>
+          <ul>
+            <li>Without reconciliation, "wiki is source of truth" silently becomes false</li>
+            <li>The User mediates every resolution — no autonomous policy decisions</li>
+            <li>Drift never gets silently buried — no skip-with-memory</li>
+            <li>Description drift is reported; manual merge is the only resolution</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ───────────────────────────────────────── STORY 6 ───────────────────────────── -->
+
+  <article class="story">
+    <div class="num">6</div>
+    <div>
+      <p class="kicker">Linkage · three-way backlinks</p>
+      <h2>Linked records find each other.</h2>
+      <blockquote class="persona">
+        After triage there are three records of one piece of work: the Asana task, the wiki page, the Jira ticket. Someone in Jira should be able to find the Asana task. Someone in Asana should see we created a Jira ticket. The wiki already knows both.
+        <cite>Three nodes, three edges — only two exist today</cite>
+      </blockquote>
+
+      <div class="flow">
+        <div class="flow-row" style="justify-content:center; gap:0;">
+          <div class="node asana"><small>Asana</small>task<br><small style="text-transform:none;letter-spacing:0;font-size:10px;color:var(--ink-mute)">"see: JIRA-123"?</small></div>
+          <div class="arrow dashed"><span>backlink?<br><small style="text-transform:none;letter-spacing:0;font-size:9.5px;color:var(--ink-mute)">via comment?</small></span></div>
+          <div class="node jira"><small>Jira</small>issue<br><small style="text-transform:none;letter-spacing:0;font-size:10px;color:var(--ink-mute)">"see: Asana ..."?</small></div>
+        </div>
+        <div class="flow-row" style="justify-content:center; gap:0; margin-top:18px;">
+          <div class="node wiki"><small>wiki/tasks/&lt;page&gt;.md</small>asana_ref: ✓ &nbsp; jira_ref: ✓</div>
+        </div>
+      </div>
+
+      <div class="strata">
+        <div class="today">
+          <h5>Today's verbs</h5>
+          <ul>
+            <li>Push stamps <code>jira_ref</code> into the wiki frontmatter — wiki sees both</li>
+            <li>Asana ↔ Jira backlinks: <em>unclear</em>, needs code check</li>
+            <li><code>/link</code> skill is same-backend (blocks, blocked-by), not cross-backend</li>
+          </ul>
+        </div>
+        <div class="strata gaps">
+          <h5 style="color:var(--amber)">Still open</h5>
+          <ul>
+            <li>Comment-based backlinks? Custom field?</li>
+            <li>Separate feature from <code>pull</code>; flagged here so it lands somewhere</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ───────────────────────────────────────── FOUR MOVES ───────────────────────────── -->
+
+  <section class="frame">
+    <h3>The four resolution moves.</h3>
+    <p class="deck">When drift is surfaced for a ticket with both <code class="inline">asana_ref</code> and <code class="inline">jira_ref</code>, the User picks one of these. The skill composes CLI primitives to apply the choice. No fifth move — per-field hybrids (accept Jira's status but Asana's assignee) are exactly the merge complexity ADR 0003 deleted from this repo.</p>
+
+    <div class="moves-grid">
+
+      <div class="move">
+        <p class="move-label">Move 1</p>
+        <h4>Accept Asana</h4>
+        <svg class="diagram move-svg" viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="m1-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#b04220"/>
+            </marker>
+          </defs>
+          <rect x="6" y="34" width="76" height="32" fill="#fde3d2" stroke="#7a2c14"/>
+          <text x="44" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">ASANA</text>
+          <rect x="122" y="34" width="76" height="32" fill="#f7eecf" stroke="#181311"/>
+          <text x="160" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">WIKI</text>
+          <rect x="238" y="34" width="76" height="32" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="276" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">JIRA</text>
+          <path d="M 82 50 L 116 50" stroke="#b04220" stroke-width="1.8" marker-end="url(#m1-arr)"/>
+          <path d="M 198 50 L 232 50" stroke="#b04220" stroke-width="1.8" marker-end="url(#m1-arr)"/>
+          <text x="99" y="40" text-anchor="middle" class="label-mono" style="font-size:9px; fill:#b04220">pull</text>
+          <text x="215" y="40" text-anchor="middle" class="label-mono" style="font-size:9px; fill:#b04220">transition</text>
+        </svg>
+        <p class="move-cmd"><span class="cmd">pull asana &lt;file&gt;</span> &nbsp;then&nbsp; <span class="cmd">transition --backend jira</span></p>
+        <p class="move-note">Asana wins. Wiki takes its values. Jira gets pushed to match.</p>
+      </div>
+
+      <div class="move">
+        <p class="move-label">Move 2</p>
+        <h4>Accept Jira</h4>
+        <svg class="diagram move-svg" viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="m2-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#4d5c3e"/>
+            </marker>
+          </defs>
+          <rect x="6" y="34" width="76" height="32" fill="#fde3d2" stroke="#7a2c14"/>
+          <text x="44" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">ASANA</text>
+          <rect x="122" y="34" width="76" height="32" fill="#f7eecf" stroke="#181311"/>
+          <text x="160" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">WIKI</text>
+          <rect x="238" y="34" width="76" height="32" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="276" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">JIRA</text>
+          <path d="M 232 50 L 198 50" stroke="#4d5c3e" stroke-width="1.8" marker-end="url(#m2-arr)"/>
+          <path d="M 116 50 L 82 50"   stroke="#4d5c3e" stroke-width="1.8" marker-end="url(#m2-arr)"/>
+          <text x="215" y="40" text-anchor="middle" class="label-mono" style="font-size:9px; fill:#4d5c3e">pull</text>
+          <text x="99" y="40" text-anchor="middle" class="label-mono" style="font-size:9px; fill:#4d5c3e">transition</text>
+        </svg>
+        <p class="move-cmd"><span class="cmd">pull jira &lt;file&gt;</span> &nbsp;then&nbsp; <span class="cmd">transition --backend asana</span></p>
+        <p class="move-note">Jira wins. Wiki takes its values. Asana gets pushed to match.</p>
+      </div>
+
+      <div class="move">
+        <p class="move-label">Move 3</p>
+        <h4>Accept Wiki</h4>
+        <svg class="diagram move-svg" viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="m3-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#181311"/>
+            </marker>
+          </defs>
+          <rect x="6" y="34" width="76" height="32" fill="#fde3d2" stroke="#7a2c14"/>
+          <text x="44" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">ASANA</text>
+          <rect x="122" y="34" width="76" height="32" fill="#f7eecf" stroke="#181311" stroke-width="2"/>
+          <text x="160" y="54" text-anchor="middle" class="label-mono" style="font-weight:600">WIKI</text>
+          <rect x="238" y="34" width="76" height="32" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="276" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">JIRA</text>
+          <path d="M 116 50 L 82 50"   stroke="#181311" stroke-width="1.8" marker-end="url(#m3-arr)"/>
+          <path d="M 198 50 L 232 50" stroke="#181311" stroke-width="1.8" marker-end="url(#m3-arr)"/>
+          <text x="99" y="40" text-anchor="middle" class="label-mono" style="font-size:9px">transition</text>
+          <text x="215" y="40" text-anchor="middle" class="label-mono" style="font-size:9px">transition</text>
+        </svg>
+        <p class="move-cmd"><span class="cmd">transition --backend asana</span> &nbsp;and&nbsp; <span class="cmd">transition --backend jira</span></p>
+        <p class="move-note">Wiki was right. Both backends get pushed. No pull needed.</p>
+      </div>
+
+      <div class="move">
+        <p class="move-label">Move 4</p>
+        <h4>Skip</h4>
+        <svg class="diagram move-svg" viewBox="0 0 320 100" xmlns="http://www.w3.org/2000/svg">
+          <rect x="6" y="34" width="76" height="32" fill="#fde3d2" stroke="#7a2c14"/>
+          <text x="44" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">ASANA</text>
+          <rect x="122" y="34" width="76" height="32" fill="#f7eecf" stroke="#181311"/>
+          <text x="160" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">WIKI</text>
+          <rect x="238" y="34" width="76" height="32" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="276" y="54" text-anchor="middle" class="label-mono" style="font-weight:500">JIRA</text>
+          <line x1="82" y1="50" x2="116" y2="50" stroke="#7a6c58" stroke-dasharray="2 3" stroke-width="1"/>
+          <line x1="198" y1="50" x2="232" y2="50" stroke="#7a6c58" stroke-dasharray="2 3" stroke-width="1"/>
+          <text x="160" y="84" text-anchor="middle" class="label-italic" style="font-size:11px">re-surfaces next ritual</text>
+        </svg>
+        <p class="move-cmd"><span class="cmd">(no CLI call)</span></p>
+        <p class="move-note">Not today. Drift stays in place, comes back at the next ritual. No skip-memory (ADR 0005).</p>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────── COMPOSITION ───────────────────────────── -->
+
+  <section class="frame">
+    <h3>How CLI verbs compose into Skills.</h3>
+    <p class="deck">CLI verbs are single-purpose. Skills wire them together into workflows. The diagram below traces the connections — bold edges show the path through <code class="inline">/reconcile</code>.</p>
+
+    <div class="composition">
+      <svg class="diagram" viewBox="0 0 920 360" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="CLI primitives compose into Skills">
+        <defs>
+          <marker id="comp-arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="#181311"/>
+          </marker>
+        </defs>
+
+        <!-- Layers -->
+        <text x="20" y="42" class="label-sm" style="font-size:10px">CLI primitives</text>
+        <text x="20" y="190" class="label-sm" style="font-size:10px">Skills</text>
+        <text x="20" y="338" class="label-sm" style="font-size:10px">User intent</text>
+
+        <!-- CLI row -->
+        <g>
+          <rect x="100" y="20" width="100" height="44" fill="#f7eecf" stroke="#181311"/>
+          <text x="150" y="46" text-anchor="middle" class="label-mono">ingest</text>
+
+          <rect x="220" y="20" width="100" height="44" fill="#f7eecf" stroke="#181311"/>
+          <text x="270" y="46" text-anchor="middle" class="label-mono">push</text>
+
+          <rect x="340" y="20" width="100" height="44" fill="#fde3d2" stroke="#b04220" stroke-width="2"/>
+          <text x="390" y="40" text-anchor="middle" class="label-mono" style="font-weight:600">pull</text>
+          <text x="390" y="56" text-anchor="middle" class="label-sm" style="font-size:8px; letter-spacing:0.12em">new · locked</text>
+
+          <rect x="460" y="20" width="120" height="44" fill="#f7eecf" stroke="#181311"/>
+          <text x="520" y="46" text-anchor="middle" class="label-mono">transition</text>
+
+          <rect x="600" y="20" width="100" height="44" fill="#f7eecf" stroke="#181311"/>
+          <text x="650" y="46" text-anchor="middle" class="label-mono">comment</text>
+
+          <rect x="720" y="20" width="180" height="44" fill="#fde3d2" stroke="#b04220" stroke-width="2"/>
+          <text x="810" y="40" text-anchor="middle" class="label-mono" style="font-weight:600">pull --dry-run</text>
+          <text x="810" y="56" text-anchor="middle" class="label-sm" style="font-size:8px; letter-spacing:0.12em">new · locked</text>
+        </g>
+
+        <!-- Skill row -->
+        <g>
+          <rect x="60" y="168" width="140" height="44" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="130" y="194" text-anchor="middle" class="label-mono">/triage</text>
+
+          <rect x="240" y="168" width="180" height="44" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="330" y="194" text-anchor="middle" class="label-mono">/transition · /close</text>
+
+          <rect x="460" y="168" width="180" height="44" fill="#dee5cf" stroke="#4d5c3e" stroke-width="2"/>
+          <text x="550" y="188" text-anchor="middle" class="label-mono" style="font-weight:600">/reconcile</text>
+          <text x="550" y="204" text-anchor="middle" class="label-sm" style="font-size:8px; letter-spacing:0.12em">the daily one</text>
+
+          <rect x="680" y="168" width="220" height="44" fill="#dee5cf" stroke="#4d5c3e"/>
+          <text x="790" y="194" text-anchor="middle" class="label-mono">/good-morning · /wrap-up</text>
+        </g>
+
+        <!-- Intent row -->
+        <g>
+          <rect x="60" y="316" width="220" height="44" fill="#efe5cf" stroke="#d8caa8"/>
+          <text x="170" y="336" text-anchor="middle" class="label-italic" style="font-size:14px">"this needs a Jira ticket"</text>
+          <text x="170" y="350" text-anchor="middle" class="label-sm">decision moment</text>
+
+          <rect x="300" y="316" width="220" height="44" fill="#efe5cf" stroke="#d8caa8"/>
+          <text x="410" y="336" text-anchor="middle" class="label-italic" style="font-size:14px">"I'm done for the day"</text>
+          <text x="410" y="350" text-anchor="middle" class="label-sm">routine</text>
+
+          <rect x="540" y="316" width="220" height="44" fill="#efe5cf" stroke="#d8caa8"/>
+          <text x="650" y="336" text-anchor="middle" class="label-italic" style="font-size:14px">"what changed overnight?"</text>
+          <text x="650" y="350" text-anchor="middle" class="label-sm">ritual</text>
+        </g>
+
+        <!-- Connection lines: CLI → Skills -->
+        <path d="M 270 64 L 130 168" stroke="#181311" stroke-width="0.8" fill="none"/>
+        <path d="M 390 64 L 550 168" stroke="#b04220" stroke-width="1.2" fill="none"/>
+        <path d="M 520 64 L 330 168" stroke="#181311" stroke-width="0.8" fill="none"/>
+        <path d="M 520 64 L 550 168" stroke="#181311" stroke-width="0.8" fill="none"/>
+        <path d="M 810 64 L 550 168" stroke="#b04220" stroke-width="1.2" fill="none"/>
+        <path d="M 390 64 L 790 168" stroke="#b04220" stroke-width="0.8" fill="none" stroke-dasharray="2 3"/>
+        <path d="M 520 64 L 790 168" stroke="#181311" stroke-width="0.8" fill="none" stroke-dasharray="2 3"/>
+
+        <!-- Skills → intent -->
+        <path d="M 130 212 L 170 316" stroke="#181311" stroke-width="0.8" fill="none"/>
+        <path d="M 330 212 L 410 316" stroke="#181311" stroke-width="0.8" fill="none"/>
+        <path d="M 550 212 L 650 316" stroke="#181311" stroke-width="1.2" fill="none"/>
+        <path d="M 790 212 L 650 316" stroke="#181311" stroke-width="0.8" fill="none"/>
+      </svg>
+
+      <p style="font-size:13px; color:var(--ink-mute); margin-top:18px; max-width:720px;">Rust-bordered nodes are new in this work. Bold edges trace the reconciliation path: <code class="inline" style="font-size:12px">pull --dry-run</code> + <code class="inline" style="font-size:12px">pull</code> + <code class="inline" style="font-size:12px">transition</code> feed <code class="inline" style="font-size:12px">/reconcile</code>, which the morning ritual invokes.</p>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────── LOCKED DECISIONS ───────────────────────────── -->
+
+  <section class="frame">
+    <h3>Locked decisions.</h3>
+    <p class="deck">The constraints the implementation has to honor. Ten items, each resolved through discussion and recorded here.</p>
+
+    <table class="locks">
+      <thead>
+        <tr><th>#</th><th>Topic</th><th>Resolution</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="q">Q1</td><td class="topic">Verb shape</td><td class="answer">Separate verb <code>rubber-ducky pull</code>; <em>not</em> a flag on <code>ingest</code>.</td></tr>
+        <tr><td class="q">Q2</td><td class="topic">Name consistency</td><td class="answer">"Pull" everywhere: CLI verb, module names (<code>src/lib/pull.ts</code>), types (<code>PullResult</code>), fields (<code>pulled</code>), activity log lines.</td></tr>
+        <tr><td class="q">Q3</td><td class="topic">Scope vs ADR 0002</td><td class="answer">Legacy hand-rolled Backends only (asana / jira / github). Bridge-doc integrations handle their own pull via Skills + CLI per the bridge doc.</td></tr>
+        <tr><td class="q">Q4</td><td class="topic">Pullable fields</td><td class="answer"><code>status</code>, <code>asana_status_raw</code>, <code>jira_status_raw</code>, <code>assignee</code>, <code>due</code>, <code>priority</code>, <code>closed</code>, <code>comment_count</code>. Skip <code>tags</code> (workspace-managed after ingest).</td></tr>
+        <tr><td class="q">Q5</td><td class="topic"><code>updated</code> semantics</td><td class="answer">Last sync time. Jira changes from backend mtime to "now we touched it" for parity. <em>See ADR 0004.</em></td></tr>
+        <tr><td class="q">Q6</td><td class="topic">Body preservation</td><td class="answer">Description, comments, attachments, see-also preserved verbatim. Activity log gets one append line per pull.</td></tr>
+        <tr><td class="q">Q7</td><td class="topic">Pull scopes</td><td class="answer">Wiki-side only: <code>&lt;ref&gt;</code>, <code>--all</code>, <code>--active</code>. No <code>project:</code>, <code>section:</code>, or <code>--mine</code> on pull — those are ingest's shape.</td></tr>
+        <tr><td class="q">Q8</td><td class="topic">Resolution moves</td><td class="answer">Four moves: accept Asana / accept Jira / accept Wiki / skip. No skip-with-memory — drift re-surfaces next ritual.</td></tr>
+        <tr><td class="q">Q9</td><td class="topic">3-way assembly</td><td class="answer"><code>pull &lt;backend&gt; --dry-run</code> emits pairwise deltas. Skill calls once per backend per file, merges in TypeScript to build the 3-way view.</td></tr>
+        <tr><td class="q">Q10</td><td class="topic">Description drift</td><td class="answer">Detect via length/hash diff in <code>--dry-run</code> output. Never auto-write. Resolution = manual side-by-side merge.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ───────────────────────────────────────── VERB INVENTORY ───────────────────────────── -->
+
+  <section class="frame">
+    <h3>Verb inventory.</h3>
+    <p class="deck">Where the CLI verbs stand. Each does one thing.</p>
+
+    <table class="verbs">
+      <thead>
+        <tr><th>Verb</th><th>Direction</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="verb">ingest</td>
+          <td class="dir">backend → wiki</td>
+          <td class="desc">Create wiki page from a formal backend item (Asana, Jira). Skips if page exists. Bulk by project / section / --mine.</td>
+        </tr>
+        <tr>
+          <td class="verb">screenshot</td>
+          <td class="dir">image → wiki</td>
+          <td class="desc">Ingest a screenshot (Slack DM, error, dashboard) as a wiki page with the image attached. One-way intake.</td>
+        </tr>
+        <tr>
+          <td class="verb">asap · remind · idea</td>
+          <td class="dir">thought → wiki</td>
+          <td class="desc">Lightweight capture verbs. Drop a sentence in; it lands somewhere durable; you don't lose it before triage.</td>
+        </tr>
+        <tr>
+          <td class="verb">push</td>
+          <td class="dir">wiki → backend</td>
+          <td class="desc">Create new backend item from wiki page. Stamps backend ref back to wiki frontmatter.</td>
+        </tr>
+        <tr class="locked">
+          <td class="verb">pull</td>
+          <td class="dir">backend → wiki</td>
+          <td class="desc">Apply backend state to existing wiki page's frontmatter (8 fields). Body untouched. <code>--dry-run</code> reports without writing.</td>
+        </tr>
+        <tr>
+          <td class="verb">transition</td>
+          <td class="dir">wiki → backend</td>
+          <td class="desc">Change backend status. Per-backend (one call, one backend). Stamps wiki status in return.</td>
+        </tr>
+        <tr>
+          <td class="verb">comment</td>
+          <td class="dir">wiki → backend</td>
+          <td class="desc">Post a comment to the backend item. Idempotent via marker search.</td>
+        </tr>
+        <tr class="missing">
+          <td class="verb">(backlink)</td>
+          <td class="dir">backend ↔ backend</td>
+          <td class="desc">Make Asana and Jira aware of each other for one wiki page. Story 6's open question.</td>
+        </tr>
+        <tr class="missing">
+          <td class="verb">(compose)</td>
+          <td class="dir">wiki → message</td>
+          <td class="desc">Draft Slack / email from a wiki page. Bridge-doc territory per ADR 0002, not a core verb.</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ───────────────────────────────────────── SKILL INVENTORY ───────────────────────────── -->
+
+  <section class="frame">
+    <h3>Skill inventory.</h3>
+    <p class="deck">The conversational layer over verbs. <code class="inline">/reconcile</code> is the one that runs twice a day.</p>
+
+    <table class="verbs">
+      <thead>
+        <tr><th>Skill</th><th>Story</th><th>What it does</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="verb">/new-ticket</td><td class="dir">story 1</td><td class="desc">Originate work from a thought. Creates the intake-backend ticket first, ingests the resulting page, optionally mirrors downstream.</td></tr>
+        <tr><td class="verb">/meeting-note</td><td class="dir">story 1</td><td class="desc">Scaffold a meeting page with structured action items, attendees, and cross-links to related tasks.</td></tr>
+        <tr><td class="verb">/triage</td><td class="dir">story 2</td><td class="desc">Walks the User through "push to Jira / mark not-needed / skip" on a wiki page.</td></tr>
+        <tr><td class="verb">/transition</td><td class="dir">story 3</td><td class="desc">Move a task through the status lifecycle. Per-backend transition calls.</td></tr>
+        <tr class="locked"><td class="verb">/reconcile</td><td class="dir">story 5</td><td class="desc">The morning ritual. Sweeps active tasks; calls <code>pull --dry-run</code> per linked backend; assembles 3-way view; presents drift; routes the User's chosen resolution.</td></tr>
+        <tr><td class="verb">/pull-active</td><td class="dir">story 4</td><td class="desc">Likely collapses into <code>/reconcile</code> — same primitive, slightly narrower scope (active tasks only). Open: keep as alias or remove?</td></tr>
+        <tr><td class="verb">/good-morning, /wrap-up</td><td class="dir">story 5</td><td class="desc">Routine bookends. Both likely invoke <code>/reconcile</code> as part of their flow.</td></tr>
+        <tr><td class="verb">/link</td><td class="dir">story 6</td><td class="desc">Same-backend relationship markers (blocks, blocked-by). Not the cross-backend backlink question.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ───────────────────────────────────────── ADR REFERENCES ───────────────────────────── -->
+
+  <section class="frame">
+    <h3>ADRs touched by this work.</h3>
+    <p class="deck">Two new ADRs came out of this work. Three existing ones provide constraints.</p>
+
+    <div class="references">
+      <div class="ref">
+        <div class="num">ADR 0001</div>
+        <h4>Sharing is turn-based async only.</h4>
+        <p>Shared workspaces never concurrent — file-sync delegated. Constrains reconciliation: no live collaboration races to worry about.</p>
+      </div>
+      <div class="ref">
+        <div class="num">ADR 0002</div>
+        <h4>Integrations = bridge-doc + any CLI (provisional).</h4>
+        <p>New integrations land as bridge-doc, not a fourth typed Backend. Pull is scoped to the three legacy Backends (Q3).</p>
+      </div>
+      <div class="ref">
+        <div class="num">ADR 0003</div>
+        <h4>Removed the Asana × Jira merge subsystem.</h4>
+        <p>1,800 lines of body-merge complexity deleted. The four-move limit and the no-per-field-hybrid rule (Q8) honor this.</p>
+      </div>
+      <div class="ref" style="background:var(--accent-soft);">
+        <div class="num">ADR 0004 · new</div>
+        <h4><code>updated</code> means last sync time.</h4>
+        <p>Standardizes Asana and Jira on the same semantic. Jira ingest behavior changes from backend mtime to wiki-touch time.</p>
+      </div>
+      <div class="ref" style="background:var(--accent-soft);">
+        <div class="num">ADR 0005 · new</div>
+        <h4>Wiki is canonical; reconciliation makes it true.</h4>
+        <p>The foundational principle this whole design rests on. Drift detection is first-class; resolution is user-mediated; no autonomous policy.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────────────────────── OPEN QUESTIONS ───────────────────────────── -->
+
+  <section class="questions">
+    <h3>Still open.</h3>
+    <ol class="questions">
+      <li>
+        How does <code class="inline">/reconcile</code> integrate with <code class="inline">/good-morning</code> and <code class="inline">/wrap-up</code>?
+        <small>Three options: separate skill the routines invoke; merged into the routines; standalone with a wrapper. Affects how the twice-daily ritual is presented in the conversation.</small>
+      </li>
+      <li>
+        What's the configuration shape of <code class="inline">--active</code>?
+        <small>Hard-coded status set (in-progress / in-review / pending / blocked) or configurable in <code>workspace.md</code>? Workspaces may have custom lifecycle states.</small>
+      </li>
+      <li>
+        Does <code class="inline">/pull-active</code> survive as a skill, or collapse into <code class="inline">/reconcile</code>?
+        <small>Same primitive, narrower view. Keeping it as an alias is cheap; removing reduces skill count.</small>
+      </li>
+      <li>
+        How should Asana ↔ Jira backlinks actually get created? (Story 6.)
+        <small>Comment-with-URL on each side? Custom field? Separate feature; flagged here so it lands somewhere.</small>
+      </li>
+      <li>
+        Is there a verb missing for "bulk transition everything in-review to done"?
+        <small>Story 3 mentioned "push everything done." Today: N transition calls per page. Skill territory or a real bulk verb?</small>
+      </li>
+      <li>
+        What's the exact shape of <code class="inline">PullDelta</code> on the evolved <code class="inline">PullResult</code>?
+        <small>Discriminated by field name? Typed by <code>keyof TaskPage</code>? Affects how the skill consumes <code>--dry-run</code> JSON.</small>
+      </li>
+    </ol>
+  </section>
+
+  <footer class="colophon">
+    <b>rubber-ducky</b> · <b>workflows.html</b><br>
+    Set in Fraunces and Source Serif 4. Code in JetBrains Mono. Paper #f4ecd9. Ink #181311. Rust #b04220. Sage #4d5c3e.
+  </footer>
+
+</div>
+</body>
+</html>
