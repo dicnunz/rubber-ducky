@@ -126,8 +126,7 @@ Every external write goes through a safety layer that previews the action, requi
 |---|---|---|
 | Push | `/push` | Create a GitHub issue from a local wiki task page. Fills title, body, labels, assignee. |
 | Comment | `/comment` | Add a comment to an existing GitHub issue or PR from the wiki. |
-| Pull | `/pull-active` | Refresh active wiki tasks from their GitHub sources. |
-| Reconcile | `/reconcile` | Surface status drift and new comments between wiki and GitHub. |
+| Reconcile | `/reconcile` | Refresh active wiki tasks from GitHub, surface drift, and walk you through resolution. GitHub has no `pull` capability today, so GitHub-only tasks are reported as capability-skipped. |
 
 ## Troubleshooting
 

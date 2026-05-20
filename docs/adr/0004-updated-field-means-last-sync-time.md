@@ -1,6 +1,6 @@
 # `updated` frontmatter field means last sync time
 
-The `updated` field on a task page records **the last time the wiki page touched the backend** — i.e. the timestamp of the most recent ingest or pull. It does *not* mean "the backend item's modified-at" and it does *not* mean "the last time any field on this page changed" (including local edits). Skills like `/pull-active` and `/reconcile` reason about *staleness of sync*, which is what this semantic answers.
+The `updated` field on a task page records **the last time the wiki page touched the backend** — i.e. the timestamp of the most recent ingest or pull. It does *not* mean "the backend item's modified-at" and it does *not* mean "the last time any field on this page changed" (including local edits). Skills like `/reconcile` reason about *staleness of sync*, which is what this semantic answers.
 
 ## Considered alternatives
 

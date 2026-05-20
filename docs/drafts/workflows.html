@@ -1544,8 +1544,7 @@
         <tr><td class="verb">/triage</td><td class="dir">story 2</td><td class="desc">Walks the User through "push to Jira / mark not-needed / skip" on a wiki page.</td></tr>
         <tr><td class="verb">/transition</td><td class="dir">story 3</td><td class="desc">Move a task through the status lifecycle. Per-backend transition calls.</td></tr>
         <tr class="locked"><td class="verb">/reconcile</td><td class="dir">story 5</td><td class="desc">The morning ritual. Sweeps active tasks; calls <code>pull --dry-run</code> per linked backend; assembles 3-way view; presents drift; routes the User's chosen resolution.</td></tr>
-        <tr><td class="verb">/pull-active</td><td class="dir">story 4</td><td class="desc">Likely collapses into <code>/reconcile</code> — same primitive, slightly narrower scope (active tasks only). Open: keep as alias or remove?</td></tr>
-        <tr><td class="verb">/good-morning, /wrap-up</td><td class="dir">story 5</td><td class="desc">Routine bookends. Both likely invoke <code>/reconcile</code> as part of their flow.</td></tr>
+        <tr class="locked"><td class="verb">/good-morning, /wrap-up</td><td class="dir">story 5</td><td class="desc">Routine bookends. Both invoke <code>/reconcile</code> as part of their flow — morning sweeps before new work starts; wrap-up sweeps after the day's local writes are recorded. <code>/pull-active</code> retired into <code>/reconcile</code>.</td></tr>
         <tr><td class="verb">/link</td><td class="dir">story 6</td><td class="desc">Same-backend relationship markers (blocks, blocked-by). Not the cross-backend backlink question.</td></tr>
       </tbody>
     </table>
@@ -1592,16 +1591,8 @@
     <h3>Still open.</h3>
     <ol class="questions">
       <li>
-        How does <code class="inline">/reconcile</code> integrate with <code class="inline">/good-morning</code> and <code class="inline">/wrap-up</code>?
-        <small>Three options: separate skill the routines invoke; merged into the routines; standalone with a wrapper. Affects how the twice-daily ritual is presented in the conversation.</small>
-      </li>
-      <li>
         What's the configuration shape of <code class="inline">--active</code>?
         <small>Hard-coded status set (in-progress / in-review / pending / blocked) or configurable in <code>workspace.md</code>? Workspaces may have custom lifecycle states.</small>
-      </li>
-      <li>
-        Does <code class="inline">/pull-active</code> survive as a skill, or collapse into <code class="inline">/reconcile</code>?
-        <small>Same primitive, narrower view. Keeping it as an alias is cheap; removing reduces skill count.</small>
       </li>
       <li>
         How should Asana ↔ Jira backlinks actually get created? (Story 6.)

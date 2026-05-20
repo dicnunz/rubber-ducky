@@ -71,10 +71,9 @@ verbs.
 - **"connect <service>"** → `/connect` — wire up an external system. Surfaces
   four options inline (official CLI / pp-CLI / MCP / hand-written) and
   lets you pick.
-- **"pull active from <backend>"** → `/pull-active` — refresh in-progress
-  tasks from their backends.
-- **"reconcile with <backend>"** → `/reconcile` — surface drift between the
-  wiki and a backend.
+- **"reconcile" / "check drift" / "are we in sync" / "pull active from <backend>"** → `/reconcile` —
+  refresh active tasks, surface drift between wiki and each backend, and
+  walk the User through resolution one ticket at a time.
 
 ### Pushing work out
 

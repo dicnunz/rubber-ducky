@@ -40,7 +40,7 @@ Agent({
 
 ### Step 1b — Refresh from backends (when configured)
 
-If backends are configured and the user wants accurate end-of-day state, run `/pull-active` (or invoke its underlying CLIs) to refresh task status from the backends. This catches any external transitions that happened during the day. Optional — skip if the user is wrapping up offline.
+If backends are configured and the user wants accurate end-of-day state, run `/reconcile` to refresh task status from the backends and surface drift. This catches any external transitions that happened during the day. Optional — skip if the user is wrapping up offline.
 
 ### Step 2 — Identify tasks touched today
 
