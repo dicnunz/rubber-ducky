@@ -29,6 +29,7 @@ import { registerSettingsCommand } from "./commands/settings.js";
 import { registerConfirmCommand } from "./commands/confirm.js";
 import { registerContextCommand } from "./commands/context.js";
 import { registerWritebackCommands } from "./commands/writeback.js";
+import { registerPullCommand } from "./commands/pull.js";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
@@ -76,6 +77,7 @@ export function createProgram(): Command {
   registerConfirmCommand(program);
   registerContextCommand(program);
   registerWritebackCommands(program);
+  registerPullCommand(program);
 
   return program;
 }
