@@ -127,7 +127,10 @@ describe("findOtherBackendForBacklink", () => {
         asana_ref: ASANA_URL,
         jira_ref: null,
       }),
-    ).toEqual({ type: "asana", url: ASANA_URL });
+    ).toEqual({
+      other: { type: "asana", url: ASANA_URL },
+      createdType: "jira",
+    });
   });
 
   it("returns the Jira sibling when pushing to Asana on a page with jira_ref", () => {
@@ -136,7 +139,10 @@ describe("findOtherBackendForBacklink", () => {
         asana_ref: null,
         jira_ref: JIRA_URL,
       }),
-    ).toEqual({ type: "jira", url: JIRA_URL });
+    ).toEqual({
+      other: { type: "jira", url: JIRA_URL },
+      createdType: "asana",
+    });
   });
 
   it("returns null when only one ref exists (the push that just stamped it has no sibling to link)", () => {

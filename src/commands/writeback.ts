@@ -130,7 +130,7 @@ function registerPushCommand(program: Command): void {
           );
         }
 
-        const { backend, config } = resolveAndCheckBackend(
+        const { backend } = resolveAndCheckBackend(
           workspaceRoot,
           opts.backend,
           "push",
@@ -174,9 +174,6 @@ function registerPushCommand(program: Command): void {
           updates,
           `push ${result.url} succeeded`,
         );
-
-        // Discriminator for callers that branch on backend type.
-        void config;
 
         // Cross-backend backlinks: if this page already had a ref on
         // the OTHER backend, post a comment on each side pointing at
@@ -735,13 +732,9 @@ async function tryPostBacklinks(args: {
   createdUrl: string;
   taskPage: TaskPage;
 }): Promise<string[]> {
-  const other = findOtherBackendForBacklink(args.createdBackend, args.taskPage);
-  if (!other) return [];
-
-  if (args.createdBackend !== "asana" && args.createdBackend !== "jira") {
-    return [];
-  }
-  const createdType: "asana" | "jira" = args.createdBackend;
+  const match = findOtherBackendForBacklink(args.createdBackend, args.taskPage);
+  if (!match) return [];
+  const { other, createdType } = match;
 
   try {
     const existingSide = resolveBacklinkSide(

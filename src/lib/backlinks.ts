@@ -75,12 +75,23 @@ export function backlinkMarker(otherUrl: string): string {
   return `rubber-ducky-backlink:${otherUrl}`;
 }
 
+/** One side of the Asana <-> Jira pair, identified by backend type and item URL. */
+export interface BacklinkPeer {
+  type: "asana" | "jira";
+  url: string;
+}
+
 /**
  * Decide whether a freshly-completed push has a sibling backend ref
- * worth linking to. Returns the other-side `(type, url)` or null when
- * the page only carries the just-pushed ref — the "only one ref at
- * push time" branch of the acceptance criteria, where no backlink is
- * attempted at all.
+ * worth linking to. Returns both sides as narrowed `("asana" | "jira")`
+ * peers, or null when the page only carries the just-pushed ref — the
+ * "only one ref at push time" branch of the acceptance criteria, where
+ * no backlink is attempted at all.
+ *
+ * Returning `createdType` as a narrowed union (not the caller's
+ * `string`) lets the call site skip its own type-narrowing guard: if
+ * the result is non-null, both sides are known to be in the
+ * Asana/Jira matrix.
  *
  * Scope is deliberately Asana <-> Jira: those are the two backends the
  * issue calls out, and both implement `comment` + `findCommentByMarker`
@@ -91,12 +102,18 @@ export function backlinkMarker(otherUrl: string): string {
 export function findOtherBackendForBacklink(
   createdBackend: string,
   taskPage: Pick<TaskPage, "asana_ref" | "jira_ref">,
-): { type: "asana" | "jira"; url: string } | null {
+): { other: BacklinkPeer; createdType: "asana" | "jira" } | null {
   if (createdBackend === "jira" && taskPage.asana_ref) {
-    return { type: "asana", url: taskPage.asana_ref };
+    return {
+      other: { type: "asana", url: taskPage.asana_ref },
+      createdType: "jira",
+    };
   }
   if (createdBackend === "asana" && taskPage.jira_ref) {
-    return { type: "jira", url: taskPage.jira_ref };
+    return {
+      other: { type: "jira", url: taskPage.jira_ref },
+      createdType: "asana",
+    };
   }
   return null;
 }
