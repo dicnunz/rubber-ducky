@@ -14,6 +14,7 @@ import {
   requireCredentials,
   VALID_STATUSES,
   type Status,
+  type TaskPage,
 } from "../lib/backend.js";
 import type { BackendConfig } from "../lib/templates.js";
 import {
@@ -27,6 +28,11 @@ import {
   type ConfirmTokenRecord,
 } from "../lib/confirm.js";
 import { logWriteAction } from "../lib/writeback.js";
+import {
+  postBacklinks,
+  findOtherBackendForBacklink,
+  type BacklinkSide,
+} from "../lib/backlinks.js";
 import { appendLog } from "../lib/wiki.js";
 import {
   ExitCode,
@@ -172,6 +178,20 @@ function registerPushCommand(program: Command): void {
         // Discriminator for callers that branch on backend type.
         void config;
 
+        // Cross-backend backlinks: if this page already had a ref on
+        // the OTHER backend, post a comment on each side pointing at
+        // its sibling. Best-effort — the remote ticket creation
+        // already succeeded, so a failure here is a stderr warning,
+        // never a non-zero exit (which would invite a duplicate-push
+        // retry). The marker check inside `postBacklinks` makes the
+        // retry idempotent if the user does rerun.
+        const backlinkWarnings = await tryPostBacklinks({
+          workspaceRoot,
+          createdBackend: opts.backend,
+          createdUrl: result.url,
+          taskPage,
+        });
+
         if (out.json) {
           console.log(
             formatOutput(
@@ -186,6 +206,9 @@ function registerPushCommand(program: Command): void {
                 ...(frontmatterWarning
                   ? { frontmatterWarning }
                   : {}),
+                ...(backlinkWarnings.length > 0
+                  ? { backlinkWarnings }
+                  : {}),
               },
               out,
             ),
@@ -196,6 +219,7 @@ function registerPushCommand(program: Command): void {
           );
           if (audit.warning) clack.log.warn(audit.warning);
           if (frontmatterWarning) clack.log.warn(frontmatterWarning);
+          for (const warning of backlinkWarnings) clack.log.warn(warning);
         }
       } catch (error) {
         handleWritebackError(error, out);
@@ -667,6 +691,98 @@ export function bestEffortAuditLog<T extends { entry: string }>(
       `The remote write succeeded; drift detection on the wiki log will miss this entry.`;
     process.stderr.write(`warning: ${warning}\n`);
     return { warning };
+  }
+}
+
+/**
+ * Resolve the human label and Backend instance for a given backend
+ * type. Throws inside the caller's try/catch so backlink failures stay
+ * best-effort — never reaches the user as a non-zero exit.
+ */
+function resolveBacklinkSide(
+  workspaceRoot: string,
+  backendType: "asana" | "jira",
+  url: string,
+): BacklinkSide {
+  const workspace = loadWorkspaceConfig(workspaceRoot);
+  const config = workspace.backends.find((b) => b.type === backendType);
+  if (!config) {
+    throw new Error(
+      `Backend "${backendType}" is not configured in this workspace`,
+    );
+  }
+  const credentials = requireCredentials(config);
+  const backend = getBackend(config, credentialsToOptions(credentials));
+  return {
+    backend,
+    label: backendType === "asana" ? "Asana" : "Jira",
+    url,
+  };
+}
+
+/**
+ * Drive the backlink helper from the push command, returning warning
+ * strings for the caller to surface. Any thrown error (missing config,
+ * missing credentials, backend instantiation failure) becomes a single
+ * warning — the principle is the same one `bestEffortAuditLog` rests
+ * on: the remote ticket already exists, and a thrown error would
+ * mislead the user into a retry that the duplicate-push guard would
+ * then refuse.
+ */
+async function tryPostBacklinks(args: {
+  workspaceRoot: string;
+  createdBackend: string;
+  createdUrl: string;
+  taskPage: TaskPage;
+}): Promise<string[]> {
+  const other = findOtherBackendForBacklink(args.createdBackend, args.taskPage);
+  if (!other) return [];
+
+  if (args.createdBackend !== "asana" && args.createdBackend !== "jira") {
+    return [];
+  }
+  const createdType: "asana" | "jira" = args.createdBackend;
+
+  try {
+    const existingSide = resolveBacklinkSide(
+      args.workspaceRoot,
+      other.type,
+      other.url,
+    );
+    const createdSide = resolveBacklinkSide(
+      args.workspaceRoot,
+      createdType,
+      args.createdUrl,
+    );
+
+    // Stamp the freshly-minted URL on the TaskPage so the created-side
+    // `backend.comment()` can read its own ref out of the matching
+    // `<backend>_ref` field. The original taskPage object came off
+    // disk before the push wrote the ref — without this merge, the
+    // created-side comment call has no target to act on.
+    const refField = backendRefField(createdType);
+    const taskPageWithNewRef: TaskPage = {
+      ...args.taskPage,
+      [refField]: args.createdUrl,
+    } as TaskPage;
+
+    const result = await postBacklinks({
+      existing: existingSide,
+      created: createdSide,
+      taskPage: taskPageWithNewRef,
+    });
+
+    for (const warning of result.warnings) {
+      process.stderr.write(`warning: ${warning}\n`);
+    }
+    return result.warnings;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    const warning =
+      `Cross-backend backlink skipped: ${reason}. ` +
+      `The primary push succeeded; rerun push once the other backend is configured to add the link.`;
+    process.stderr.write(`warning: ${warning}\n`);
+    return [warning];
   }
 }
 
