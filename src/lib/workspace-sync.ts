@@ -171,6 +171,15 @@ export const DEPRECATED_FILES: Array<{ relativePath: string; reason: string }> =
     relativePath: `.claude/commands/${name}.md`,
     reason: `Moved to .claude/skills/${name}/SKILL.md — bundled skills are now directory-based so each skill can ship sibling files (templates, examples, workspace-local override stubs). Slash invocation (\`/${name}\`) is unchanged.`,
   })),
+  // `/pull-active` retired in favor of `/reconcile`. Both invoke the same
+  // `pull` primitive; `/reconcile` superset adds drift detection and the
+  // four-move resolution flow. Workspaces that already installed the
+  // directory-based skill need it removed.
+  {
+    relativePath: ".claude/skills/pull-active/SKILL.md",
+    reason:
+      "Retired in favor of /reconcile, which uses the same `pull` primitive but adds drift detection and per-ticket resolution. Use `/reconcile` to refresh active tasks and surface drift.",
+  },
 ];
 
 export interface UpdateFileResult {

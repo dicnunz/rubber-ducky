@@ -363,7 +363,7 @@ describe("Jira backend", () => {
       const result = await backend.pull(taskPage);
 
       expect(result.updated).toBe(true);
-      expect(result.changes).toContain("status: to-do -> in-progress");
+      expect(result.changes).toContain("status: to-do → in-progress");
     });
 
     it("detects no changes when up to date", async () => {
@@ -393,6 +393,9 @@ describe("Jira backend", () => {
       });
       const taskPage = makeTaskPage({
         status: "to-do",
+        // Mirror the freshly-pulled raw status field so the pull doesn't
+        // report drift on a field the wiki page simply hadn't recorded yet.
+        jira_status_raw: "To Do",
         description: "",
         comments: [],
         comment_count: 0,
@@ -445,7 +448,7 @@ describe("Jira backend", () => {
       const result = await backend.pull(taskPage);
 
       expect(result.updated).toBe(true);
-      expect(result.changes).toContain("comments: 1 new");
+      expect(result.changes).toContain("comment_count: 1 → 2");
     });
 
     it("throws when no jira_ref available", async () => {

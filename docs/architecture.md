@@ -117,7 +117,7 @@ Backends declare their `capabilities` honestly — if a backend can't `transitio
 
 This matters at two moments:
 
-1. **Adding a new backend.** You implement the interface once, and every skill that already uses a backend (push, comment, transition, reconcile, pull-active) works for your new system without modification.
+1. **Adding a new backend.** You implement the interface once, and every skill that already uses a backend (push, comment, transition, reconcile) works for your new system without modification.
 2. **Reasoning about feature parity.** The capability list tells you at a glance what each backend can do. Feature gaps are explicit, not lurking.
 
 ## The shared ingest layer

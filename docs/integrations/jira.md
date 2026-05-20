@@ -113,8 +113,7 @@ Every external write — `push`, `comment`, `transition` — goes through a safe
 | Push | `/push` | Create a Jira issue from a local wiki task page. |
 | Comment | `/comment` | Add a comment to an existing Jira issue from the wiki. |
 | Transition | `/transition` | Move a Jira issue through its workflow (to-do → in-progress → done, etc.). |
-| Pull | `/pull-active` | Refresh active wiki tasks from their Jira sources. |
-| Reconcile | `/reconcile` | Surface status drift and new comments between wiki and Jira. |
+| Reconcile | `/reconcile` | Refresh active wiki tasks from Jira, surface drift, and walk you through resolution. |
 
 Jira's transition workflow is project-specific. Rubber-Ducky fetches valid transitions from the Jira API before asking you to confirm, so you can't accidentally pick an invalid target status.
 

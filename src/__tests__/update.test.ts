@@ -618,30 +618,6 @@ describe("transition skill template", () => {
   });
 });
 
-describe("pull-active skill template", () => {
-  function getTemplate() {
-    return getBundledTemplates().find(
-      (t) => t.relativePath === ".claude/skills/pull-active/SKILL.md"
-    )!;
-  }
-
-  it("exists as a bundled template", () => {
-    expect(getTemplate()).toBeDefined();
-  });
-
-  it("describes pulling latest state for active tasks", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/pull/i);
-    expect(t.content).toMatch(/active/i);
-    expect(t.content).toMatch(/backend/i);
-  });
-
-  it("scans wiki/tasks for tasks with backend refs", () => {
-    const t = getTemplate();
-    expect(t.content).toMatch(/wiki\/tasks/i);
-  });
-});
-
 describe("reconcile skill template", () => {
   function getTemplate() {
     return getBundledTemplates().find(

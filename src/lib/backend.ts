@@ -90,9 +90,66 @@ export interface TaskPage {
   comments: string[];
 }
 
+/**
+ * The eight scalar fields the `pull` verb may write to a wiki task page.
+ * Locked during the reconciliation grill (issue #111, Q4). `description` is
+ * intentionally excluded — drift is detected and reported, never auto-written
+ * (Q10). Tags are intentionally excluded — workspace-managed after ingest.
+ */
+export type PullableField =
+  | "status"
+  | "asana_status_raw"
+  | "jira_status_raw"
+  | "assignee"
+  | "due"
+  | "priority"
+  | "closed"
+  | "comment_count";
+
+/**
+ * A typed pairwise delta the `pull` verb reports for one field.
+ *
+ * `field` discriminates the shape: every {@link PullableField} carries
+ * scalar `before` / `after`; `description` is special — it carries
+ * `{length, hash}` envelopes so the `--dry-run` JSON never leaks the full
+ * description body. Description drift is reported but never auto-written
+ * (issue #111, Q10) — the User merges it manually after seeing the flag.
+ */
+export type PullDelta =
+  | {
+      field: PullableField;
+      before: string | number | null;
+      after: string | number | null;
+    }
+  | {
+      field: "description";
+      before: { length: number; hash: string };
+      after: { length: number; hash: string };
+    };
+
 export interface PullResult {
+  /** True when at least one delta was produced. */
   updated: boolean;
+  /**
+   * Human-readable change summaries — kept for backwards compatibility
+   * with the prior `PullResult` shape and the activity-log line format
+   * (`"<field>: <before> → <after>"`).
+   */
   changes: string[];
+  /**
+   * Typed pairwise deltas for every drifted field. Populated by both
+   * Asana and Jira `pull()` implementations; consumed by the CLI to
+   * write back to the wiki page and to emit the `--dry-run` JSON
+   * envelope.
+   */
+  deltas: PullDelta[];
+  /**
+   * The freshly-pulled {@link TaskPage} from the backend. The CLI uses
+   * this to source the new field values when writing back — keeps the
+   * `pull()` implementation the single source of truth for how a
+   * backend response maps to wiki frontmatter.
+   */
+  fresh: TaskPage;
 }
 
 export interface PushResult {

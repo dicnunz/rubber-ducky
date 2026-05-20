@@ -95,13 +95,9 @@ Add a comment to the external ticket linked to a wiki task. Preview before posti
 
 Sync a task's status between wiki and backend. For Jira, fetches valid transitions from the workflow and asks you to pick. For Asana and GitHub, maps wiki status to the backend's open/closed concept.
 
-### `/pull-active`
-
-Refresh all active tasks (in-progress, in-review, pending, blocked) from their external backends. Pulls status, comments, and field updates.
-
 ### `/reconcile`
 
-Surface drift between wiki and backends. Shows status mismatches, new comments, new attachments since the last sync — without automatically pulling them.
+Refresh all active tasks (in-progress, in-review, pending, blocked) from their external backends and surface drift between the wiki and each backend. Runs `pull --dry-run` per linked backend, assembles a 3-way view per ticket, presents drift in plain English, and walks the User through resolution one ticket at a time via four moves (accept Asana / accept Jira / accept wiki / skip). The twice-daily ritual invoked by `/good-morning` and `/wrap-up`.
 
 ### `/release <repo-name> [version]`
 

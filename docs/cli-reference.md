@@ -52,6 +52,7 @@ Commands affected:
 | `update` | `counts`, plus `modified` / `newFiles` / `deprecated` lists | `unchanged` and full `comparisons` |
 | `wiki search` | `matches` capped to `--limit` (default 10) with `truncated` flag | every match (overrides `--limit`) |
 | `ingest asana` / `ingest jira` (bulk) | `ingested`, `skipped`, `errored`, `results: {count, sample}`, `errors: {count, sample}` | full `results[]` and `errors[]` |
+| `pull <backend> --all` / `--active` | `processed`, `updated`, `skipped`, `errored`, `results: {count, sample}`, `errors: {count, sample}` | full `results[]` and `errors[]` |
 
 Agents key on numeric exit codes instead of parsing error text. If you're scripting, prefer `if ! rubber-ducky page get foo; then case $? in 3) ... ;; esac; fi` over string-matching the error.
 
@@ -432,6 +433,25 @@ rubber-ducky ingest github label:myorg/project-a:bug    # filter by label
 rubber-ducky ingest github --mine                       # only items assigned to you
 rubber-ducky ingest github --all                        # all items
 ```
+
+---
+
+## Reconciliation
+
+### `pull <backend> [task-file]`
+
+Apply current backend state to an existing wiki task page's frontmatter. The reconciliation primitive — the `/reconcile` skill composes it. Pulls eight scalar fields: `status`, `asana_status_raw`, `jira_status_raw`, `assignee`, `due`, `priority`, `closed`, `comment_count`. Body content (description, comments, attachments, see-also) is preserved byte-for-byte except for one appended line under `## Activity log`.
+
+`<backend>` is one of `asana`, `jira`, or `github`. GitHub has no `pull` capability and is gracefully skipped (`{success: true, skipped: true, reason: "backend does not support pull (github)"}`, exit 0).
+
+```bash
+rubber-ducky pull asana wiki/tasks/foo.md          # single file
+rubber-ducky pull jira wiki/tasks/foo.md --dry-run # report deltas, write nothing
+rubber-ducky pull asana --all                      # every wiki page with an asana_ref
+rubber-ducky pull jira --active                    # filter to in-progress / in-review / pending / blocked
+```
+
+`--dry-run --json` emits typed `PullDelta[]` arrays. Description drift is reported as `{length, hash}` envelopes, never as the full text, and is never auto-written — manual resolution only (see [ADR 0005](./adr/0005-wiki-is-source-of-truth-reconciliation-makes-it-true.md)).
 
 ---
 
