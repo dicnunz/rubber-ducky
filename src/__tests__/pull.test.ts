@@ -242,24 +242,34 @@ describe("applyPullToFile", () => {
     applyPullToFile(fullPath, "jira", result);
     const after = fs.readFileSync(fullPath, "utf-8");
 
-    // Each preserved body chunk must survive verbatim.
-    const protectedSnippets = [
-      "Original description body — do not touch.",
-      "Background notes the user wrote by hand.",
-      "**@alice** — 2026-01-02:",
-      "Comment from upstream, preserved verbatim.",
-      "- 2026-01-01T00:00:00Z — Ingested from Jira (PROJ-1)",
-      "- [[some-related-page]]",
-    ];
-    for (const snippet of protectedSnippets) {
-      expect(after).toContain(snippet);
-    }
+    // Strip the frontmatter (which legitimately changes) and assert the body
+    // is byte-for-byte identical modulo exactly one new activity-log line.
+    const fmSplit = /^---\n[\s\S]*?\n---\n/;
+    const beforeBody = before.split(fmSplit)[1];
+    const afterBody = after.split(fmSplit)[1];
+    expect(beforeBody).toBeDefined();
+    expect(afterBody).toBeDefined();
 
-    // The activity-log addition is the only new line beyond frontmatter changes.
+    const newLogLineMatch = afterBody.match(
+      /- \d{4}-\d{2}-\d{2}T[^\n]*— Pulled from jira[^\n]*\n/,
+    );
+    expect(newLogLineMatch).not.toBeNull();
+    const newLogLine = newLogLineMatch![0];
+
+    // Load-bearing assertion: body bytes match exactly, except for the single
+    // inserted activity-log line.
+    expect(afterBody.replace(newLogLine, "")).toBe(beforeBody);
+
+    // Readable smoke checks — these would also pass under a body reformat, so
+    // they are NOT load-bearing; kept only for diagnostic clarity on failure.
+    expect(after).toContain("Original description body — do not touch.");
+    expect(after).toContain("- [[some-related-page]]");
+
+    // The activity-log addition matches the expected shape.
     expect(after).toMatch(/- \d{4}-\d{2}-\d{2}T.*— Pulled from jira \(status\)/);
 
     // Sanity: the after-content is strictly different from the before-content
-    // (frontmatter rewritten + log appended) but body sections still match.
+    // (frontmatter rewritten + log appended).
     expect(after).not.toBe(before);
   });
 
