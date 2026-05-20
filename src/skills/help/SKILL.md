@@ -33,9 +33,15 @@ verbs.
 ### Daily routines
 
 - **"good morning" / "morning" / "gm"** → `/good-morning` — generate today's
-  daily page and a prioritized brief.
+  daily page and a prioritized brief; sweeps backend drift via `/reconcile`
+  before gathering context.
 - **"wrap up" / "end of day" / "eod"** → `/wrap-up` — summarize the day, run
-  the linter, and update tomorrow's focus.
+  the linter, sweep backend drift via `/reconcile` after the day's local
+  writes, and update tomorrow's focus.
+
+Both routines invoke `/reconcile` as part of the twice-daily reconciliation
+ritual — see [Workflows at the wiki ↔ backend seam](../../../docs/workflows.html)
+for the full design walk-through.
 
 ### Tasks
 
