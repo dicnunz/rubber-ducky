@@ -8,7 +8,7 @@ risk_class: hard
 
 Detect drift between the wiki and its linked backends, surface it to the User per ticket, and apply the User's chosen resolution.
 
-This is the workflow that makes "the wiki is the source of truth" actually true. See [ADR 0005](../../../docs/adr/0005-wiki-is-source-of-truth-reconciliation-makes-it-true.md). See the **Rules** section at the bottom for the locked invariants.
+This is the workflow that makes "the wiki is the source of truth" actually true. See [ADR 0005](https://github.com/brandtam/rubber-ducky/blob/main/docs/adr/0005-wiki-is-source-of-truth-reconciliation-makes-it-true.md). See the **Rules** section at the bottom for the locked invariants.
 
 ## When to invoke
 

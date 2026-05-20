@@ -40,7 +40,7 @@ verbs.
   writes, and update tomorrow's focus.
 
 Both routines invoke `/reconcile` as part of the twice-daily reconciliation
-ritual — see [Workflows at the wiki ↔ backend seam](../../../docs/workflows.html)
+ritual — see [Workflows at the wiki ↔ backend seam](https://github.com/brandtam/rubber-ducky/blob/main/docs/workflows.html)
 for the full design walk-through.
 
 ### Tasks

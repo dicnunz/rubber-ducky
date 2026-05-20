@@ -114,6 +114,8 @@ What Claude should produce at the end.
 
 There's no schema enforcement on the body — skills are prompts. But consistent structure (`Behavior` → `Output`) makes them readable and maintainable. The frontmatter `description` is required: it's what Claude Code shows in skill-discovery and what `rubber-ducky update` uses for diff summaries.
 
+If a bundled skill links to repository docs, use a public `https://github.com/brandtam/rubber-ducky/blob/main/docs/...` URL instead of a relative `../../../docs/...` path. Bundled skills are copied into user vaults under `.claude/skills/<name>/`, where the source repo's `docs/` directory is not present.
+
 ### Bundled vs. developer-only skills
 
 - **Bundled skills** ship to every user workspace via `init` and `rubber-ducky update`. They live as real markdown files under `src/skills/<name>/SKILL.md` and are loaded by `getBundledSkills()` in `src/lib/update.ts` (a directory walker — no code change needed when you add a skill, just drop the directory in).
