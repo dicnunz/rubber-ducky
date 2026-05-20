@@ -33,3 +33,4 @@ Reference material for users and contributors. For the project pitch and quickst
 ### Background
 
 - [Architecture](./architecture.md) — why REST over MCP, the shared ingest layer, the three-layer model, the CLI-vs-Claude split
+- [Workflows at the wiki ↔ backend seam](./workflows.html) — the reconciliation story: pull primitive, four resolution moves, twice-daily ritual, cross-backend backlinks (shipped on `feature/gh-111`; ADRs 0004–0005)
