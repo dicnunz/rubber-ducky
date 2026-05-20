@@ -8,7 +8,7 @@ risk_class: hard
 
 Detect drift between the wiki and its linked backends, surface it to the User per ticket, and apply the User's chosen resolution.
 
-This is the workflow that makes "the wiki is the source of truth" actually true. See [ADR 0005](../../../docs/adr/0005-wiki-is-source-of-truth-reconciliation-makes-it-true.md). Resolution is always user-mediated, never policy-driven. The four moves are the only resolutions — no per-field hybrids, no skip-with-memory.
+This is the workflow that makes "the wiki is the source of truth" actually true. See [ADR 0005](../../../docs/adr/0005-wiki-is-source-of-truth-reconciliation-makes-it-true.md). See the **Rules** section at the bottom for the locked invariants.
 
 ## When to invoke
 
@@ -26,12 +26,15 @@ The skill runs in two phases: **read** (drift detection across active tasks) and
 
 #### Step 1a — Fan out one dry-run pull per linked backend
 
-The CLI does not compute a 3-way diff. This skill assembles one by merging two pairwise diffs in TypeScript (decision Q9 of issue #111). Run these in parallel:
+The CLI does not compute a 3-way diff. This skill assembles one by merging two pairwise diffs in TypeScript (decision Q9 of issue #111). Run these three in parallel:
 
 ```bash
-rubber-ducky pull asana --active --dry-run --json
-rubber-ducky pull jira  --active --dry-run --json
+rubber-ducky pull asana  --active --dry-run --json
+rubber-ducky pull jira   --active --dry-run --json
+rubber-ducky pull github --active --dry-run --json
 ```
+
+The asana and jira runs supply the per-field deltas the merge algorithm consumes. The github run is purely a capability probe — `pull github` walks every active page with a `gh_ref` and returns one `skipped: true, reason: "backend does not support pull (github)"` record per page. The skill uses that list to identify github-only pages (see Step 1d); without the third call, pages whose only backend ref is `gh_ref` would be invisible, since `selectPullTargets` for asana/jira only enumerates pages that have the corresponding ref.
 
 Each call emits a `BulkPullResult` JSON envelope:
 
@@ -75,7 +78,9 @@ Each call emits a `BulkPullResult` JSON envelope:
 - `{ field: <PullableField>, before: scalar|null, after: scalar|null }` for the eight scalar fields (`status`, `asana_status_raw`, `jira_status_raw`, `assignee`, `due`, `priority`, `closed`, `comment_count`).
 - `{ field: "description", before: { length, hash }, after: { length, hash } }` for description drift. The body is never in the envelope. Description drift is read-only (Q10).
 
-`updated: true` means at least one delta exists for that file — i.e. that backend disagrees with the wiki. `skipped: true` with reason `"task page has no <ref>"` is the normal case for a page that is only linked to the other backend. `skipped: true` with reason `"backend does not support pull (github)"` is the GitHub graceful-skip path (capability missing).
+`updated: true` means at least one delta exists for that file — i.e. that backend disagrees with the wiki. The records in `results` are the ones to fold into the merge. The top-level `success` field is informational and is always `true`; use `errored` for the bulk-failure check (any non-zero value means one or more per-file pulls threw).
+
+A note on what's *not* in each run: `selectPullTargets` only enumerates pages whose ref field for that backend is a string, so the asana run's `results` contain only pages with `asana_ref`, the jira run only pages with `jira_ref`, and the github run only pages with `gh_ref`. A page with only `gh_ref` is therefore invisible to the asana and jira runs entirely — it does not appear there as a skip, it just isn't there. That's why the github run is needed (Step 1d).
 
 #### Step 1b — Assemble the 3-way view per file
 
@@ -103,13 +108,17 @@ If zero tickets have drift after the merge, report:
 
 Where N is the union of files seen in either run (i.e. every active task with at least one backend ref). Then stop. Do not proceed to phase 2.
 
-#### Step 1d — Handle GitHub-only pages
+#### Step 1d — Handle GitHub-only pages (capability-skipped)
 
-A page whose only backend ref is `gh_ref` will appear `skipped` in both runs (asana run skips for "no asana_ref", jira run skips for "no jira_ref"). The GitHub backend itself has no pull capability. Surface these once at the bottom of the report as:
+Every record in the github run is `skipped: true, reason: "backend does not support pull (github)"` — that's the capability gate in `pullOne` short-circuiting before any network call. The set of files in the github run is exactly the set of active pages with a `gh_ref`.
 
-> N page(s) skipped — only backend is GitHub, which has no pull capability. Drift detection is unavailable for these.
+To find the *github-only* subset, take the github run's file set and subtract every file that appears in either the asana run or the jira run. What remains is pages whose only backend ref is `gh_ref` — drift detection is structurally unavailable for them.
 
-Do not crash. Do not retry. Move on.
+Surface these once at the bottom of the report as capability-skipped:
+
+> N page(s) capability-skipped — only backend is GitHub, which has no pull capability. Drift detection is unavailable for these.
+
+Do not crash. Do not retry. Move on. (Pages that have a `gh_ref` *alongside* an `asana_ref` or `jira_ref` are reconciled through those backends — the github capability-skip on them carries no new information and is dropped from the report.)
 
 #### Step 1e — Surface drift to the User in natural language
 
@@ -155,7 +164,7 @@ rubber-ducky --json transition <task-file> \
 
 The `<status-from-asana>` is the wiki status after the pull — i.e. the Asana `after` value from the original delta. The `transition` verb is the hard-write path and is fully gated by the confirm-token flow (same as the `/transition` skill).
 
-If the only drifted field was `status`, this is the full resolution. If other fields drifted (assignee, due, priority, etc.), they are now reconciled in the wiki by the pull, but the corresponding Jira fields are *not* automatically pushed — the four moves explicitly do not include per-field write-through to the non-status fields. If the User wants Jira's assignee to match, that's a separate manual action; flag it once if it applies and move on.
+If the only drifted field was `status`, this is the full resolution. Only status is pushed to the other backend; non-status field drift in the other backend is left for a separate manual action — flag once and move on.
 
 #### Move 2 — Accept Jira
 
