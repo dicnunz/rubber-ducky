@@ -65,9 +65,19 @@ rubber-ducky task close <wiki-path>
 
 ### Step 5 — Transition + comment in primary backend
 
-Use the appropriate backend's transition capability to set the external status to done. Per-backend specifics (status names, custom field IDs, comment posting) live in @references/backend-setup.md and the backend's own ticket template — check those.
+Run `/transition` (or its underlying CLI) to set the external status to done — the CLI path is gated by the confirm-token flow:
 
-Post the closing comment to the primary backend.
+```bash
+TOKEN=$(rubber-ducky --no-json confirm request \
+  --action <backend>.transition \
+  --preview "<preview-text>")
+rubber-ducky --json transition <wiki-path> \
+  --backend <backend> \
+  --to done \
+  --confirm-token "$TOKEN"
+```
+
+Then post the closing comment via `/comment` (same confirm-token gate, with `--action <backend>.comment`).
 
 If the primary transition fails before the wiki close, do not update the wiki — the user should know the external system is still open.
 

@@ -139,8 +139,7 @@ Every external write — `push`, `comment`, `transition` — goes through a safe
 | Push | `/push` | Create an Asana task from a local wiki task page. Fills title, description, assignee, tags. |
 | Comment | `/comment` | Add a comment to an existing Asana task from the wiki. |
 | Transition | `/transition` | Sync a task's status between wiki and Asana (open/closed). |
-| Pull | `/pull-active` | Refresh active wiki tasks from their Asana sources. |
-| Reconcile | `/reconcile` | Surface status drift and new comments between wiki and Asana. |
+| Reconcile | `/reconcile` | Refresh active wiki tasks from Asana, surface drift, and walk you through resolution. |
 
 ## Troubleshooting
 

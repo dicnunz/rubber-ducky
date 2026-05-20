@@ -48,12 +48,19 @@ Ask the user to confirm: "Also transition in <backend>? (yes/no)"
 
 ### Step 4 — Transition in backend
 
-Only after confirmation, use the backend's transition capability to set the external status to in-progress.
+Only after confirmation, run the `/transition` skill (or its underlying CLI directly) to set the external status to in-progress. The CLI path is gated by the confirm-token flow:
 
-Append an audit entry to `wiki/log.md`:
+```bash
+TOKEN=$(rubber-ducky --no-json confirm request \
+  --action <backend>.transition \
+  --preview "<preview-text>")
+rubber-ducky --json transition $ARGUMENTS \
+  --backend <backend> \
+  --to in-progress \
+  --confirm-token "$TOKEN"
 ```
-rubber-ducky log append "[write-back] transition → <backend> (<ref>): <from> → in-progress"
-```
+
+The `transition` verb writes the activity log and audit entry as part of the call — do not also call `log append` after a successful transition.
 
 ### Step 5 — Confirm
 

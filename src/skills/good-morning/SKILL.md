@@ -44,6 +44,16 @@ Agent({
 
 This is opportunistic — run it if the linter agent is configured; skip silently otherwise.
 
+### Step 1b — Reconcile drift before any new work starts
+
+Invoke `/reconcile` before gathering context. The morning brief is only useful if the wiki it's built from agrees with the backends — otherwise you'll prioritize a ticket that someone else already moved overnight.
+
+`/reconcile` runs the twice-daily ritual end-to-end: fans out `pull --dry-run` per linked backend, assembles a 3-way view across `{wiki, asana, jira}` per active task, surfaces drift in plain English, and walks the User through resolution one ticket at a time (see `src/skills/reconcile/SKILL.md`). When zero tickets drifted, it reports a one-line "no drift across N tasks" and returns immediately — the brief continues uninterrupted.
+
+When tickets *did* drift, the brief pauses here. Resolve them before moving on; the Step 2 context gather depends on accurate frontmatter.
+
+If no backends are configured, the user is offline, or `/reconcile` errors on connectivity, skip this step and note it in the brief ("Skipped morning reconcile — no backends configured.") rather than failing the routine.
+
 ### Step 2 — Gather context
 
 Read the following files to build situational awareness:

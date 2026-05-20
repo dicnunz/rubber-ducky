@@ -38,10 +38,6 @@ Agent({
 })
 ```
 
-### Step 1b — Refresh from backends (when configured)
-
-If backends are configured and the user wants accurate end-of-day state, run `/pull-active` (or invoke its underlying CLIs) to refresh task status from the backends. This catches any external transitions that happened during the day. Optional — skip if the user is wrapping up offline.
-
 ### Step 2 — Identify tasks touched today
 
 Scan `wiki/tasks/` and read activity logs and frontmatter. A task was "touched" if:
@@ -63,6 +59,14 @@ If a task was completed, also set:
 ```
 rubber-ducky frontmatter set wiki/tasks/<slug>.md closed <now-iso>
 ```
+
+### Step 3a — Reconcile drift after the day's local writes
+
+After the User's own changes are recorded (Step 3), invoke `/reconcile` to sweep for anything that drifted during the day — external transitions, comments, assignee changes the User didn't make. This is the second half of the twice-daily ritual (the first half runs in `/good-morning`).
+
+`/reconcile` fans out `pull --dry-run` per linked backend, assembles a 3-way view across `{wiki, asana, jira}` per active task, and walks the User through resolution one ticket at a time (see `src/skills/reconcile/SKILL.md`). When nothing drifted, it reports a one-line summary and wrap-up continues. When drift surfaces, resolve it now — the daily log entry in Step 4 and the status snapshot in Step 5 should reflect the reconciled state, not the pre-reconcile guess.
+
+Skip cleanly when no backends are configured, the user is wrapping up offline, or `/reconcile` errors on connectivity. Note the skip in the wrap-up output ("Skipped wrap-up reconcile — no backends configured.") rather than failing the routine.
 
 ### Step 4 — Update daily log
 
