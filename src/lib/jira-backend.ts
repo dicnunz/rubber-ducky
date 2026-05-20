@@ -10,6 +10,7 @@ import type {
   ConnectivityResult,
 } from "./backend.js";
 import type { JiraClient, JiraIssue, JiraComment } from "./jira-client.js";
+import { computePullDeltas, formatDelta } from "./pull-deltas.js";
 
 /**
  * Default mapping from Jira status names (lowercased) to controlled vocabulary statuses.
@@ -70,7 +71,16 @@ export function mapStatusToJiraTransition(status: Status): string {
 
 /**
  * Convert a Jira issue + comments from the REST API into a TaskPage.
- * Uses actual Jira timestamps for created/updated (not ingest time).
+ *
+ * `created` comes from the Jira issue's own creation timestamp (immutable
+ * upstream fact). `updated` is stamped to "now" per ADR 0004 \u2014 the field
+ * means "the last time the wiki touched the backend," not "the backend
+ * item's modified-at." Before this change, Jira ingest was the lone
+ * outlier that used the backend mtime, breaking parity with Asana and the
+ * new `pull` verb. `closed` falls back to `issue.fields.updated` only as
+ * a stand-in for the resolution timestamp when Jira itself doesn't carry
+ * a `resolutiondate` \u2014 that mtime is still meaningful as a closure marker
+ * even though we're no longer using it for `updated`.
  */
 export function jiraIssueToPage(
   issue: JiraIssue,
@@ -80,6 +90,7 @@ export function jiraIssueToPage(
 ): TaskPage {
   const status = mapJiraStatusToStatus(issue.fields.status.name, statusMap);
   const normalizedUrl = serverUrl.replace(/\/+$/, "");
+  const now = new Date().toISOString();
   const formattedComments = comments.map(
     (c) => `**${c.author.displayName}** \u2014 ${c.created}:\n${c.body}`
   );
@@ -93,7 +104,7 @@ export function jiraIssueToPage(
     assignee: issue.fields.assignee?.displayName ?? null,
     tags: issue.fields.labels,
     created: issue.fields.created,
-    updated: issue.fields.updated,
+    updated: now,
     closed: issue.fields.resolutiondate ?? (status === "done" ? issue.fields.updated : null),
     pushed: null,
     due: issue.fields.duedate ?? null,
@@ -157,21 +168,14 @@ export function createJiraBackend(options: JiraBackendOptions): Backend {
       const issue = await client.getIssue(issueKey);
       const comments = await client.getComments(issueKey);
 
-      const changes: string[] = [];
-      const newStatus = mapJiraStatusToStatus(issue.fields.status.name, statusMap);
-
-      if (newStatus !== taskPage.status) {
-        changes.push(`status: ${taskPage.status} -> ${newStatus}`);
-      }
-
-      const newCommentCount = comments.length;
-      if (newCommentCount > taskPage.comment_count) {
-        changes.push(`comments: ${newCommentCount - taskPage.comment_count} new`);
-      }
+      const fresh = jiraIssueToPage(issue, comments, serverUrl, statusMap);
+      const deltas = computePullDeltas(taskPage, fresh);
 
       return {
-        updated: changes.length > 0,
-        changes,
+        updated: deltas.length > 0,
+        changes: deltas.map(formatDelta),
+        deltas,
+        fresh,
       };
     },
 

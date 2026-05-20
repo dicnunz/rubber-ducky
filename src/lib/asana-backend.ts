@@ -11,6 +11,7 @@ import type {
 } from "./backend.js";
 import { VALID_STATUSES } from "./backend.js";
 import type { AsanaClient, AsanaTask, AsanaStory } from "./asana-client.js";
+import { computePullDeltas, formatDelta } from "./pull-deltas.js";
 
 /**
  * Map an Asana task's completion state and section name to the controlled vocabulary status.
@@ -243,33 +244,13 @@ export function createAsanaBackend(options: AsanaBackendOptions): Backend {
       const stories = await client.getStories(taskGid);
 
       const fresh = asanaTaskToPage(task, stories, statusMapping);
-      const changes: string[] = [];
-
-      if (fresh.status !== taskPage.status) {
-        changes.push(`status: ${taskPage.status} → ${fresh.status}`);
-      }
-      if (fresh.assignee !== taskPage.assignee) {
-        changes.push(
-          `assignee: ${taskPage.assignee ?? "null"} → ${fresh.assignee ?? "null"}`
-        );
-      }
-      if (fresh.due !== taskPage.due) {
-        changes.push(
-          `due: ${taskPage.due ?? "null"} → ${fresh.due ?? "null"}`
-        );
-      }
-      if (fresh.comment_count !== taskPage.comment_count) {
-        changes.push(
-          `comments: ${taskPage.comment_count} → ${fresh.comment_count}`
-        );
-      }
-      if (fresh.description !== taskPage.description) {
-        changes.push("description: updated");
-      }
+      const deltas = computePullDeltas(taskPage, fresh);
 
       return {
-        updated: changes.length > 0,
-        changes,
+        updated: deltas.length > 0,
+        changes: deltas.map(formatDelta),
+        deltas,
+        fresh,
       };
     },
 
