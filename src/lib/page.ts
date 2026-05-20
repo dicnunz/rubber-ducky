@@ -117,7 +117,6 @@ export function generateTaskPage(
     gh_ref: null,
     jira_needed: null,
     comment_count: 0,
-    gh_comment_count: null,
   };
 
   const yaml = yamlStringify(frontmatter).trimEnd();

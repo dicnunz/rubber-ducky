@@ -186,14 +186,6 @@ describe("generateTaskPage", () => {
     expect(parsed!.data.project).toBeNull();
   });
 
-  it("includes gh_comment_count field defaulting to null", () => {
-    const result = generateTaskPage("Fix login bug");
-    const parsed = parseFrontmatter(result.content);
-
-    expect(parsed!.data).toHaveProperty("gh_comment_count");
-    expect(parsed!.data.gh_comment_count).toBeNull();
-  });
-
   it("populates project from options", () => {
     const result = generateTaskPage("Fix login bug", {
       project: "storefront",
