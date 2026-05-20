@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>Rubber-Ducky · Workflows at the wiki ↔ backend seam</title>
+<title>Rubber-Ducky · Workflows at the wiki ↔ backend seam (shipped)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..700;1,8..60,300..700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -743,8 +743,8 @@
     </div>
     <div class="meta">
       <div><b>Author</b>&nbsp;&nbsp;Brandt</div>
-      <div><b>Date</b>&nbsp;&nbsp;2026-05-19</div>
-      <div><b>Status</b>&nbsp;&nbsp;Working draft</div>
+      <div><b>Published</b>&nbsp;&nbsp;2026-05-19</div>
+      <div><b>Status</b>&nbsp;&nbsp;Published · shipped in <b>issue #111</b></div>
       <div><b>Refs</b>&nbsp;&nbsp;issue #111 · ADRs 0004–0005</div>
     </div>
   </header>
@@ -1085,7 +1085,7 @@
         <div class="today">
           <h5>Confirmed in code</h5>
           <ul>
-            <li><code>transition</code> is per-backend, not fan-out — <code>writeback.ts:371</code></li>
+            <li><code>transition</code> is per-backend, not fan-out — <code>writeback.ts</code></li>
             <li>"Accept wiki" reconciliation = N transition calls (skill loops)</li>
             <li>Per-backend status mapping in <code>wiki/status-mapping.md</code></li>
           </ul>
@@ -1233,16 +1233,18 @@
         <div class="today">
           <h5>Today's verbs</h5>
           <ul>
-            <li>Push stamps <code>jira_ref</code> into the wiki frontmatter — wiki sees both</li>
-            <li>Asana ↔ Jira backlinks: <em>unclear</em>, needs code check</li>
+            <li>Push stamps <code>jira_ref</code> / <code>asana_ref</code> into the wiki frontmatter — wiki sees both</li>
+            <li>When push creates a second backend item for a page that already carries the other backend's ref, it posts a backlink comment on each side automatically — see <code>src/lib/backlinks.ts</code></li>
+            <li>Backlink posting is best-effort and idempotent via a <code>rubber-ducky-backlink:&lt;url&gt;</code> marker — re-running push never duplicates the comment</li>
             <li><code>/link</code> skill is same-backend (blocks, blocked-by), not cross-backend</li>
           </ul>
         </div>
-        <div class="strata gaps">
-          <h5 style="color:var(--amber)">Still open</h5>
+        <div class="strata locked">
+          <h5 class="locked">Shipped shape</h5>
           <ul>
-            <li>Comment-based backlinks? Custom field?</li>
-            <li>Separate feature from <code>pull</code>; flagged here so it lands somewhere</li>
+            <li>Comment-based, not custom-field. One comment per side, plain text, marker on its own line.</li>
+            <li>Scope is Asana ↔ Jira only. GitHub stays out of the matrix until it has a per-backend backlink config story.</li>
+            <li>Not a standalone CLI verb — backlinks fall out of <code>push</code>. No new user-facing surface.</li>
           </ul>
         </div>
       </div>
@@ -1514,10 +1516,10 @@
           <td class="dir">wiki → backend</td>
           <td class="desc">Post a comment to the backend item. Idempotent via marker search.</td>
         </tr>
-        <tr class="missing">
-          <td class="verb">(backlink)</td>
+        <tr>
+          <td class="verb">(backlink, via push)</td>
           <td class="dir">backend ↔ backend</td>
-          <td class="desc">Make Asana and Jira aware of each other for one wiki page. Story 6's open question.</td>
+          <td class="desc">Not a standalone verb. <code>push</code> auto-posts a backlink comment on each side when the wiki page already carries the other backend's ref. Best-effort, idempotent via marker. Asana ↔ Jira only.</td>
         </tr>
         <tr class="missing">
           <td class="verb">(compose)</td>
@@ -1592,19 +1594,11 @@
     <ol class="questions">
       <li>
         What's the configuration shape of <code class="inline">--active</code>?
-        <small>Hard-coded status set (in-progress / in-review / pending / blocked) or configurable in <code>workspace.md</code>? Workspaces may have custom lifecycle states.</small>
-      </li>
-      <li>
-        How should Asana ↔ Jira backlinks actually get created? (Story 6.)
-        <small>Comment-with-URL on each side? Custom field? Separate feature; flagged here so it lands somewhere.</small>
+        <small>Today: hard-coded to <code>{in-progress, in-review, pending, blocked}</code> as <code>ACTIVE_STATUSES</code> in <code>src/lib/pull.ts</code>. Workspaces with custom lifecycle states have no hook yet — open whether that moves into <code>workspace.md</code>.</small>
       </li>
       <li>
         Is there a verb missing for "bulk transition everything in-review to done"?
         <small>Story 3 mentioned "push everything done." Today: N transition calls per page. Skill territory or a real bulk verb?</small>
-      </li>
-      <li>
-        What's the exact shape of <code class="inline">PullDelta</code> on the evolved <code class="inline">PullResult</code>?
-        <small>Discriminated by field name? Typed by <code>keyof TaskPage</code>? Affects how the skill consumes <code>--dry-run</code> JSON.</small>
       </li>
     </ol>
   </section>
